@@ -6,8 +6,8 @@ Green command: `make check`. Status: `[ ]` todo · `[~]` in progress · `[x]` do
 
 | # | Step | Phase | Tier | After | Status |
 |---|------|-------|------|-------|--------|
-| 1 | Scaffold and Jira API | B1 | medium | — | [ ] |
-| 2 | Board UI | B1 | medium | 1, UI design | [ ] |
+| 1 | Scaffold and Jira API | B1 | medium | — | [x] |
+| 2 | Board UI | B1 | medium | 1, UI design | [x] |
 | 3 | Sessions backend | B2 | careful | 1 | [ ] |
 | 4 | Composer and terminal UI | B2 | medium | 2, 3 | [ ] |
 | 5 | Hooks and Sessions view | B3 | medium | 4 | [ ] |
