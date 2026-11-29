@@ -16,13 +16,13 @@ func init() {
 }
 
 type boardIssue struct {
-	Key      string `json:"key"`
-	Summary  string `json:"summary"`
-	Type     string `json:"type"`
-	Priority string `json:"priority"`
-	URL      string `json:"url"`
-	Updated  string `json:"updated"`
-	Session  any    `json:"session"`
+	Key      string              `json:"key"`
+	Summary  string              `json:"summary"`
+	Type     string              `json:"type"`
+	Priority string              `json:"priority"`
+	URL      string              `json:"url"`
+	Updated  string              `json:"updated"`
+	Session  *store.SessionBadge `json:"session"`
 }
 
 type boardColumn struct {
@@ -61,6 +61,11 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 		writeJiraError(w, err)
 		return
 	}
+	latest, err := s.Store.LatestSessions(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
 	columns := []*boardColumn{}
 	byName := map[string]*boardColumn{}
 	for _, is := range issues {
@@ -83,6 +88,7 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 		}
 		col.Issues = append(col.Issues, boardIssue{
 			Key: is.Key, Summary: m.Summary, Type: m.IssueType, Priority: prio, URL: m.URL, Updated: m.UpdatedAt,
+			Session: latest[is.Key].Badge(),
 		})
 	}
 	sort.SliceStable(columns, func(i, j int) bool {

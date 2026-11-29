@@ -34,3 +34,5 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/card/CardPanel.tsx` — `#/card/<KEY>` side panel
 - `web/src/features/auth/SetupScreen.tsx` — missing or rejected token setup
 - `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route)
+- `internal/server/routes_{config,compose,sessions,term}.go` — config, card settings/knowledge/preview/execute, sessions + startup `Reconcile`, `/ws/term/{key}`
+- `internal/store/sessions.go` — card settings, knowledge, sessions, prompts queries

@@ -1,0 +1,153 @@
+package tmux
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"claude-deck/internal/composer"
+)
+
+const Prefix = "deck-"
+
+type State string
+
+const (
+	Missing State = "missing"
+	Alive   State = "alive"
+	Dead    State = "dead"
+)
+
+// Tmux talks to one tmux server; an empty Socket means the default server.
+type Tmux struct {
+	Socket string
+}
+
+func SessionName(key string) string { return Prefix + key }
+
+// Targets are prefixed with "=" because tmux otherwise prefix-matches (deck-BO-1 would hit deck-BO-12).
+func sessionTarget(name string) string { return "=" + name }
+func paneTarget(name string) string    { return "=" + name + ":" }
+
+// Command builds a tmux invocation against this server.
+func (t Tmux) Command(ctx context.Context, args ...string) *exec.Cmd {
+	if t.Socket != "" {
+		args = append([]string{"-L", t.Socket}, args...)
+	}
+	return exec.CommandContext(ctx, "tmux", args...)
+}
+
+func (t Tmux) run(ctx context.Context, args ...string) (string, error) {
+	out, err := t.Command(ctx, args...).CombinedOutput()
+	if err != nil {
+		return string(out), fmt.Errorf("tmux %s: %w: %s", args[0], err, strings.TrimSpace(string(out)))
+	}
+	return string(out), nil
+}
+
+// Start runs script detached in a new session that keeps its pane after exit.
+func (t Tmux) Start(ctx context.Context, name, cwd, script string) error {
+	_, err := t.run(ctx,
+		"new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c", cwd, composer.ShellQuote(script),
+		";", "set-option", "-t", paneTarget(name), "remain-on-exit", "on",
+		";", "set-option", "-t", paneTarget(name), "window-size", "latest")
+	return err
+}
+
+// State reports whether the session exists and whether any of its panes still runs.
+func (t Tmux) State(ctx context.Context, name string) (State, error) {
+	out, err := t.Command(ctx, "list-panes", "-t", paneTarget(name), "-F", "#{pane_dead}").Output()
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return Missing, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	for _, l := range strings.Fields(string(out)) {
+		if l == "0" {
+			return Alive, nil
+		}
+	}
+	return Dead, nil
+}
+
+// Kill removes the session; a missing session is not an error.
+func (t Tmux) Kill(ctx context.Context, name string) error {
+	st, err := t.State(ctx, name)
+	if err != nil || st == Missing {
+		return err
+	}
+	_, err = t.run(ctx, "kill-session", "-t", sessionTarget(name))
+	return err
+}
+
+// List returns deck session names; no server means none.
+func (t Tmux) List(ctx context.Context) ([]string, error) {
+	out, err := t.Command(ctx, "list-sessions", "-F", "#{session_name}").Output()
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, n := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		if strings.HasPrefix(n, Prefix) {
+			names = append(names, n)
+		}
+	}
+	return names, nil
+}
+
+// AttachCommand attaches a UTF-8 client to the session; killing it never kills the session.
+func (t Tmux) AttachCommand(ctx context.Context, name string) *exec.Cmd {
+	return t.Command(ctx, "-u", "attach-session", "-t", sessionTarget(name))
+}
+
+// Shebang gives scripts the login PATH under launchd; tests swap it for a plain shell.
+var Shebang = "#!/bin/zsh -il"
+
+var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// WriteScript writes <dataDir>/run/<key>-<id>.sh, quoting every value.
+func WriteScript(dataDir, key, id string, env map[string]string, cwd string, argv []string) (string, error) {
+	if strings.ContainsAny(key+id, "/\\") || key == "" || id == "" {
+		return "", fmt.Errorf("invalid script name %q-%q", key, id)
+	}
+	dir := filepath.Join(dataDir, "run")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	names := make([]string, 0, len(env))
+	for k := range env {
+		if !envName.MatchString(k) {
+			return "", fmt.Errorf("invalid env name %q", k)
+		}
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	b.WriteString(Shebang + "\n")
+	for _, k := range names {
+		fmt.Fprintf(&b, "export %s=%s\n", k, composer.ShellQuote(env[k]))
+	}
+	fmt.Fprintf(&b, "cd %s || exit 1\n", composer.ShellQuote(cwd))
+	quoted := make([]string, len(argv))
+	for i, a := range argv {
+		quoted[i] = composer.ShellQuote(a)
+	}
+	fmt.Fprintf(&b, "exec %s\n", strings.Join(quoted, " "))
+	path := filepath.Join(dir, key+"-"+id+".sh")
+	if err := os.WriteFile(path, []byte(b.String()), 0o700); err != nil {
+		return "", err
+	}
+	return path, os.Chmod(path, 0o700)
+}

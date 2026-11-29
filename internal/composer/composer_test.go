@@ -1,0 +1,101 @@
+package composer
+
+import (
+	"os/exec"
+	"reflect"
+	"testing"
+
+	"claude-deck/internal/workspace"
+)
+
+func TestPrompt(t *testing.T) {
+	tests := []struct {
+		name string
+		in   Input
+		want string
+	}{
+		{"empty", Input{Key: "BO-1"}, ""},
+		{"full", Input{
+			Key: "BO-1", URL: "https://j/browse/BO-1", BaseBranch: "master", Branch: "feature/BO-1-x",
+			WorkspacePath: "/ws/bee", Repos: []string{"platforms/a", "bee-specs"},
+			ExtraInfo: "  line one\nline two\n", Files: []string{"spec.pdf"},
+			Links: []Link{{URL: "https://doc"}, {Label: "Figma", URL: "https://figma"}},
+		}, "https://j/browse/BO-1\n" +
+			"Root branch: master. Ticket branch: feature/BO-1-x.\n" +
+			"Workspace: /ws/bee\n" +
+			"Repos in scope: platforms/a, bee-specs\n" +
+			"Extra context:\nline one\nline two\n" +
+			"Knowledge:\n- tasks/BO-1/context/spec.pdf\n- https://doc\n- Figma: https://figma"},
+		{"partial", Input{Key: "BO-2", URL: "u", Branch: "b", ExtraInfo: "   "},
+			"u\nTicket branch: b."},
+		{"links only", Input{Key: "BO-3", Links: []Link{{Label: "x", URL: "x"}}},
+			"Knowledge:\n- x"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := Prompt(tc.in); got != tc.want {
+				t.Fatalf("got:\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestLaunchArgs(t *testing.T) {
+	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Summary: "Sửa lỗi", Cwd: "/ws", WorkspacePath: "/ws", Prompt: "p"})
+	want := []string{"claude", "--session-id", "u-1", "-n", "BO-1 · Sửa lỗi", "/savvy-flow:savvy-flow p"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
+	}
+	got = LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Cwd: "/cards/BO-1", WorkspacePath: "/ws", Prompt: "p"})
+	settings := `{"autoMemoryDirectory":"` + workspace.MemoryDir("/ws") + `"}`
+	want = []string{"claude", "--session-id", "u-1", "-n", "BO-1", "--settings", settings, "/savvy-flow:savvy-flow p"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
+	}
+	if got := ResumeArgs("u-1", "/ws", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--resume", "u-1"}) {
+		t.Fatalf("resume got %q", got)
+	}
+}
+
+func TestShellQuote(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"", "''"},
+		{"abc", "'abc'"},
+		{"it's", `'it'\''s'`},
+		{"$(rm -rf /)", "'$(rm -rf /)'"},
+		{"''", `''\'''\'''`},
+	}
+	for _, tc := range tests {
+		if got := ShellQuote(tc.in); got != tc.want {
+			t.Errorf("ShellQuote(%q) = %s, want %s", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestDisplayCommand(t *testing.T) {
+	got := DisplayCommand("/Users/x/.claude-ghn", []string{"claude", "-n", "BO-1 · it's"})
+	want := `CLAUDE_CONFIG_DIR='/Users/x/.claude-ghn' 'claude' '-n' 'BO-1 · it'\''s'`
+	if got != want {
+		t.Fatalf("got %s", got)
+	}
+}
+
+func TestShellQuoteRoundTrip(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs sh")
+	}
+	inputs := []string{
+		"", "plain", "it's", `"double"`, "$(echo pwned)", "`id`", "$HOME ${PATH}",
+		"line1\nline2\n", "tab\there", `back\slash`, "Đồng bộ dữ liệu — tiếng Việt", "'; echo hi; '", "!!", "*?[a]~",
+	}
+	for _, in := range inputs {
+		// The outer shell parses the quoted word; the inner one receives it as $1.
+		out, err := exec.Command("sh", "-c", `sh -c 'printf %s "$1"' _ `+ShellQuote(in)).Output()
+		if err != nil {
+			t.Fatalf("sh for %q: %v", in, err)
+		}
+		if string(out) != in {
+			t.Errorf("round trip %q -> %q", in, out)
+		}
+	}
+}

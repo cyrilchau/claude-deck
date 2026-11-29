@@ -1,0 +1,394 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/google/uuid"
+
+	"claude-deck/internal/composer"
+	"claude-deck/internal/config"
+	"claude-deck/internal/jira"
+	"claude-deck/internal/store"
+	"claude-deck/internal/tmux"
+	"claude-deck/internal/workspace"
+)
+
+const maxUpload = 50 << 20
+
+// launchMu serialises the state check and start of a card's tmux session.
+var launchMu sync.Mutex
+
+func init() {
+	register(func(s *Server, mux *http.ServeMux) {
+		mux.HandleFunc("PUT /api/cards/{key}", s.handleSaveCard)
+		mux.HandleFunc("POST /api/cards/{key}/knowledge", s.handleUploadKnowledge)
+		mux.HandleFunc("DELETE /api/cards/{key}/knowledge/{id}", s.handleDeleteKnowledge)
+		mux.HandleFunc("GET /api/cards/{key}/preview", s.handlePreview)
+		mux.HandleFunc("POST /api/cards/{key}/execute", s.handleExecute)
+	})
+}
+
+func cardKey(w http.ResponseWriter, r *http.Request) (string, bool) {
+	key := r.PathValue("key")
+	if !jira.ValidKey(key) {
+		writeError(w, http.StatusBadRequest, "invalid key")
+		return "", false
+	}
+	return key, true
+}
+
+func (s *Server) publish(typ string, data any) {
+	if s.Bus != nil {
+		s.Bus.Publish(typ, data)
+	}
+}
+
+func (s *Server) handleSaveCard(w http.ResponseWriter, r *http.Request) {
+	key, ok := cardKey(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		store.CardSettings
+		Links []store.Link `json:"links"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json: "+err.Error())
+		return
+	}
+	cs := body.CardSettings
+	if cs.AccountID != "" {
+		if _, ok := s.account(cs.AccountID); !ok {
+			writeError(w, http.StatusBadRequest, "unknown account "+cs.AccountID)
+			return
+		}
+	}
+	if cs.WorkspaceID != "" {
+		if _, ok := s.workspace(cs.WorkspaceID); !ok {
+			writeError(w, http.StatusBadRequest, "unknown workspace "+cs.WorkspaceID)
+			return
+		}
+	}
+	links := []store.Link{}
+	for _, l := range body.Links {
+		l.Label, l.URL = strings.TrimSpace(l.Label), strings.TrimSpace(l.URL)
+		if l.URL != "" {
+			links = append(links, l)
+		}
+	}
+	ctx := r.Context()
+	if err := s.Store.SaveCardSettings(ctx, key, cs); err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	if err := s.Store.ReplaceLinks(ctx, key, links); err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	card, err := s.Store.GetCard(ctx, key)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	kn, err := s.Store.ListKnowledge(ctx, key)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"card": card, "settings": card.Settings(), "knowledge": kn})
+}
+
+// contextDir is where a card's knowledge files are copied inside its workspace.
+func contextDir(ws config.Workspace, key string) string {
+	return filepath.Join(ws.Path, "tasks", key, "context")
+}
+
+func validFileName(name string) bool {
+	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\\x00")
+}
+
+func (s *Server) handleUploadKnowledge(w http.ResponseWriter, r *http.Request) {
+	key, ok := cardKey(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	card, err := s.Store.GetCard(ctx, key)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "card not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	ws, ok := s.workspace(card.WorkspaceID)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "save a workspace for the card first")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUpload+1<<20)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			writeError(w, http.StatusRequestEntityTooLarge, "file larger than 50 MB")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "invalid multipart form: "+err.Error())
+		return
+	}
+	defer r.MultipartForm.RemoveAll()
+	f, hdr, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "missing file")
+		return
+	}
+	defer f.Close()
+	if hdr.Size > maxUpload {
+		writeError(w, http.StatusRequestEntityTooLarge, "file larger than 50 MB")
+		return
+	}
+	// FileHeader.Filename is already base-named by mime/multipart; check what the client actually sent.
+	_, params, _ := mime.ParseMediaType(hdr.Header.Get("Content-Disposition"))
+	if !validFileName(params["filename"]) || !validFileName(hdr.Filename) {
+		writeError(w, http.StatusBadRequest, "invalid file name")
+		return
+	}
+	dir := contextDir(ws, key)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		writeError(w, http.StatusInternalServerError, "mkdir: "+err.Error())
+		return
+	}
+	dst := filepath.Join(dir, hdr.Filename)
+	if err := copyAtomic(dst, f); err != nil {
+		writeError(w, http.StatusInternalServerError, "copy: "+err.Error())
+		return
+	}
+	k, err := s.Store.PutKnowledgeFile(ctx, key, hdr.Filename, dst)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, k)
+}
+
+func copyAtomic(dst string, src io.Reader) error {
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".upload-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := io.Copy(tmp, src); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), dst)
+}
+
+func (s *Server) handleDeleteKnowledge(w http.ResponseWriter, r *http.Request) {
+	key, ok := cardKey(w, r)
+	if !ok {
+		return
+	}
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	ctx := r.Context()
+	k, err := s.Store.GetKnowledge(ctx, id)
+	if errors.Is(err, store.ErrNotFound) || (err == nil && k.CardKey != key) {
+		writeError(w, http.StatusNotFound, "knowledge not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	// Only files this server copied (tasks/<KEY>/context/<name>) are ever removed.
+	if k.Kind == "file" && filepath.Base(filepath.Dir(k.PathOrURL)) == "context" &&
+		strings.Contains(k.PathOrURL, string(filepath.Separator)+filepath.Join("tasks", key, "context")+string(filepath.Separator)) {
+		if err := os.Remove(k.PathOrURL); err != nil && !errors.Is(err, os.ErrNotExist) {
+			writeError(w, http.StatusInternalServerError, "remove: "+err.Error())
+			return
+		}
+	}
+	if err := s.Store.DeleteKnowledge(ctx, id); err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type composed struct {
+	card      *store.Card
+	account   config.Account
+	accountOK bool
+	ws        config.Workspace
+	wsOK      bool
+	prompt    string
+	branch    string
+	cwd       string
+	argv      []string
+	command   string
+}
+
+// compose builds the prompt and launch command from the saved settings and the card mirror.
+func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed, error) {
+	card, err := s.Store.GetCard(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	kn, err := s.Store.ListKnowledge(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	cs := card.Settings()
+	c := &composed{card: card}
+	c.account, c.accountOK = s.account(cs.AccountID)
+	c.ws, c.wsOK = s.workspace(cs.WorkspaceID)
+	c.branch = cs.Branch
+	if c.branch == "" && c.wsOK {
+		c.branch = workspace.Branch(c.ws.BranchTemplate, key, card.Summary)
+	}
+	base := cs.BaseBranch
+	if base == "" {
+		base = "master"
+	}
+	in := composer.Input{
+		Key: key, URL: card.URL, BaseBranch: base, Branch: c.branch, WorkspacePath: c.ws.Path,
+		Repos: cs.Repos, ExtraInfo: cs.ExtraInfo,
+	}
+	for _, k := range kn {
+		switch k.Kind {
+		case "file":
+			in.Files = append(in.Files, filepath.Base(k.PathOrURL))
+		case "link":
+			in.Links = append(in.Links, composer.Link{Label: k.Label, URL: k.PathOrURL})
+		}
+	}
+	c.prompt = composer.Prompt(in)
+	c.cwd = c.ws.Path
+	c.argv = composer.LaunchArgs(composer.Launch{
+		SessionID: sessionID, Key: key, Summary: card.Summary, Cwd: c.cwd, WorkspacePath: c.ws.Path, Prompt: c.prompt,
+	})
+	c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
+	return c, nil
+}
+
+func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
+	key, ok := cardKey(w, r)
+	if !ok {
+		return
+	}
+	c, err := s.compose(r.Context(), key, "<session-id>")
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "card not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"prompt": c.prompt, "command": c.command, "branch": c.branch, "cwd": c.cwd})
+}
+
+// launch (re)starts the card's tmux session running argv; the caller holds launchMu.
+func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.Account, cwd string, argv []string) (string, int, error) {
+	name := tmux.SessionName(key)
+	st, err := s.Tmux.State(ctx, name)
+	if err != nil {
+		return "", http.StatusInternalServerError, err
+	}
+	switch st {
+	case tmux.Alive:
+		return "", http.StatusConflict, errors.New("a session is already running for " + key)
+	case tmux.Dead:
+		if err := s.Tmux.Kill(ctx, name); err != nil {
+			return "", http.StatusInternalServerError, err
+		}
+	}
+	if err := s.Store.CloseCardSessions(ctx, key); err != nil {
+		return "", http.StatusInternalServerError, err
+	}
+	env := map[string]string{"CLAUDE_CONFIG_DIR": acct.ConfigDir, "CLAUDE_DECK_CARD": key}
+	script, err := tmux.WriteScript(s.Config.DataDir, key, scriptID, env, cwd, argv)
+	if err != nil {
+		return "", http.StatusInternalServerError, err
+	}
+	if err := s.Tmux.Start(ctx, name, cwd, script); err != nil {
+		return "", http.StatusInternalServerError, err
+	}
+	return name, 0, nil
+}
+
+func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
+	key, ok := cardKey(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	id := uuid.NewString()
+	c, err := s.compose(ctx, key, id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "card not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if !c.accountOK {
+		writeError(w, http.StatusBadRequest, "unknown account")
+		return
+	}
+	if !c.wsOK {
+		writeError(w, http.StatusBadRequest, "save a workspace for the card first")
+		return
+	}
+	launchMu.Lock()
+	defer launchMu.Unlock()
+	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+	sess := store.Session{
+		ID: id, CardKey: key, TmuxName: name, AccountID: c.account.ID, WorkspaceID: c.ws.ID, Cwd: c.cwd, Status: "starting",
+	}
+	if err := s.Store.InsertSession(ctx, sess); err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	if err := s.Store.InsertPrompt(ctx, key, id, c.prompt, c.command); err != nil {
+		s.Log.Error("insert prompt", "key", key, "err", err)
+	}
+	s.respondSession(w, r, id)
+}
+
+// respondSession publishes the session's current row as an SSE event and returns it.
+func (s *Server) respondSession(w http.ResponseWriter, r *http.Request, id string) {
+	sess, err := s.Store.GetSession(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	s.publish("session", sess)
+	writeJSON(w, http.StatusOK, sess)
+}

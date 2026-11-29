@@ -64,6 +64,9 @@ func serve(log *slog.Logger) error {
 		Log:     log,
 	}
 	log.Info("starting", "version", version, "data", dataDir)
+	if err := s.Reconcile(ctx); err != nil {
+		log.Error("reconcile sessions", "err", err)
+	}
 	err = s.Run(ctx)
 	log.Info("stopped")
 	return err

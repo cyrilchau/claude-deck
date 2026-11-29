@@ -38,13 +38,30 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}
+	sessions, err := s.Store.CardSessions(r.Context(), key)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	latest, err := s.Store.LatestSession(r.Context(), key)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	knowledge, err := s.Store.ListKnowledge(r.Context(), key)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issue": map[string]any{
 			"key": is.Key, "summary": m.Summary, "status": m.Status, "type": m.IssueType,
 			"url": m.URL, "description": jira.ADFToText(is.Fields.Description),
 		},
 		"card":      card,
-		"sessions":  []any{},
-		"knowledge": []any{},
+		"settings":  card.Settings(),
+		"session":   latest.Badge(),
+		"sessions":  sessions,
+		"knowledge": knowledge,
 	})
 }

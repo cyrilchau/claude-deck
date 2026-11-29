@@ -1,0 +1,110 @@
+package composer
+
+import (
+	"encoding/json"
+	"strings"
+
+	"claude-deck/internal/workspace"
+)
+
+type Link struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+type Input struct {
+	Key, URL, BaseBranch, Branch, WorkspacePath string
+	Repos                                       []string
+	ExtraInfo                                   string
+	Files                                       []string // base names under tasks/<KEY>/context/
+	Links                                       []Link
+}
+
+// Prompt builds the default prompt template, omitting empty sections.
+func Prompt(in Input) string {
+	var lines []string
+	add := func(s string) {
+		if s != "" {
+			lines = append(lines, s)
+		}
+	}
+	add(strings.TrimSpace(in.URL))
+	var br []string
+	if in.BaseBranch != "" {
+		br = append(br, "Root branch: "+in.BaseBranch+".")
+	}
+	if in.Branch != "" {
+		br = append(br, "Ticket branch: "+in.Branch+".")
+	}
+	add(strings.Join(br, " "))
+	if in.WorkspacePath != "" {
+		add("Workspace: " + in.WorkspacePath)
+	}
+	if len(in.Repos) > 0 {
+		add("Repos in scope: " + strings.Join(in.Repos, ", "))
+	}
+	if extra := strings.TrimSpace(in.ExtraInfo); extra != "" {
+		add("Extra context:\n" + extra)
+	}
+	var kn []string
+	for _, f := range in.Files {
+		kn = append(kn, "- tasks/"+in.Key+"/context/"+f)
+	}
+	for _, l := range in.Links {
+		if l.Label != "" && l.Label != l.URL {
+			kn = append(kn, "- "+l.Label+": "+l.URL)
+		} else {
+			kn = append(kn, "- "+l.URL)
+		}
+	}
+	if len(kn) > 0 {
+		add("Knowledge:\n" + strings.Join(kn, "\n"))
+	}
+	return strings.Join(lines, "\n")
+}
+
+type Launch struct {
+	SessionID, Key, Summary, Cwd, WorkspacePath, Prompt string
+}
+
+// LaunchArgs is the argv for a new interactive claude session.
+func LaunchArgs(l Launch) []string {
+	name := l.Key
+	if l.Summary != "" {
+		name += " · " + l.Summary
+	}
+	args := []string{"claude", "--session-id", l.SessionID, "-n", name}
+	args = append(args, memorySettings(l.Cwd, l.WorkspacePath)...)
+	return append(args, "/savvy-flow:savvy-flow "+l.Prompt)
+}
+
+// ResumeArgs is the argv resuming session id in the same cwd.
+func ResumeArgs(id, cwd, workspacePath string) []string {
+	return append([]string{"claude", "--resume", id}, memorySettings(cwd, workspacePath)...)
+}
+
+// memorySettings keeps auto-memory on the workspace when claude runs elsewhere (card dirs).
+func memorySettings(cwd, workspacePath string) []string {
+	if cwd == "" || cwd == workspacePath {
+		return nil
+	}
+	b, _ := json.Marshal(map[string]string{"autoMemoryDirectory": workspace.MemoryDir(workspacePath)})
+	return []string{"--settings", string(b)}
+}
+
+// ShellQuote single-quotes s for POSIX shells.
+func ShellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// DisplayCommand renders argv with the account env prefix, every word quoted.
+func DisplayCommand(configDir string, argv []string) string {
+	parts := make([]string, 0, len(argv)+1)
+	if configDir != "" {
+		parts = append(parts, "CLAUDE_CONFIG_DIR="+ShellQuote(configDir))
+	}
+	for _, a := range argv {
+		parts = append(parts, ShellQuote(a))
+	}
+	return strings.Join(parts, " ")
+}

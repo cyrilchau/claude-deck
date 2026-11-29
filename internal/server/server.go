@@ -19,6 +19,7 @@ import (
 	"claude-deck/internal/jira"
 	"claude-deck/internal/keychain"
 	"claude-deck/internal/store"
+	"claude-deck/internal/tmux"
 )
 
 //go:embed all:dist
@@ -32,6 +33,7 @@ type Server struct {
 	Store   *store.Store
 	Bus     *events.Bus
 	Jira    JiraFactory
+	Tmux    tmux.Tmux
 	Version string
 	Log     *slog.Logger
 }
