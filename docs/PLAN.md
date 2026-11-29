@@ -9,7 +9,7 @@ Green command: `make check`. Status: `[ ]` todo · `[~]` in progress · `[x]` do
 | 1 | Scaffold and Jira API | B1 | medium | — | [x] |
 | 2 | Board UI | B1 | medium | 1, UI design | [x] |
 | 3 | Sessions backend | B2 | careful | 1 | [x] |
-| 4 | Composer and terminal UI | B2 | medium | 2, 3 | [ ] |
+| 4 | Composer and terminal UI | B2 | medium | 2, 3 | [x] |
 | 5 | Hooks and Sessions view | B3 | medium | 4 | [ ] |
 | 6 | Adhoc tickets and transitions | B4 | medium | 5 | [ ] |
 | 7 | Worktree isolation | B5 | careful | 6 | [ ] |

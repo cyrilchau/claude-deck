@@ -4,6 +4,7 @@ export type Auth =
 
 export type SessionStatus = 'starting' | 'running' | 'waiting' | 'done'
 
+/** Session badge as sent on board issues and `GET /api/cards/{key}` → `session`. */
 export interface Session {
   id: string
   status: SessionStatus
@@ -11,6 +12,17 @@ export interface Session {
   startedAt: string
   accountId: string
   workspaceId: string
+}
+
+/** Full session row from `GET /api/sessions`, execute, resume and stop. */
+export interface SessionRow extends Session {
+  cardKey: string
+  summary: string
+  tmuxName: string
+  cwd: string
+  lastEventAt: string
+  endedAt: string
+  resumedFrom: string
 }
 
 export interface BoardIssue {
@@ -34,6 +46,29 @@ export interface Board {
   fetchedAt: string
 }
 
+export interface CardSettings {
+  accountId: string
+  workspaceId: string
+  baseBranch: string
+  branch: string
+  repos: string[]
+  extraInfo: string
+}
+
+export interface Link {
+  label: string
+  url: string
+}
+
+export interface Knowledge {
+  id: number
+  cardKey: string
+  kind: 'file' | 'link'
+  label: string
+  pathOrUrl: string
+  createdAt: string
+}
+
 export interface CardDetail {
   issue: {
     key: string
@@ -44,6 +79,42 @@ export interface CardDetail {
     description: string
   }
   card: unknown
-  sessions: Session[]
-  knowledge: unknown[]
+  settings: CardSettings
+  session: Session | null
+  sessions: SessionRow[]
+  knowledge: Knowledge[]
+}
+
+export interface Preview {
+  prompt: string
+  command: string
+  branch: string
+  cwd: string
+}
+
+export interface Account {
+  id: string
+  label: string
+  configDir: string
+}
+
+export interface Repo {
+  rel: string
+  name: string
+  realPath: string
+  defaultBranch: string
+}
+
+export interface Workspace {
+  id: string
+  path: string
+  branchTemplate: string
+  repos: Repo[]
+  error?: string
+}
+
+export interface DeckConfig {
+  accounts: Account[]
+  workspaces: Workspace[]
+  defaultAccount: string
 }

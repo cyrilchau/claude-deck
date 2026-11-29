@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 
-const addCmd = 'security add-generic-password -s claude-deck-jira -a <your Atlassian email> -w'
+const addCmd = 'security add-generic-password -U -s claude-deck-jira -a <your Atlassian email> -w "$(pbpaste)"'
 const deleteCmd = 'security delete-generic-password -s claude-deck-jira'
 
 function Command({ text }: { text: string }) {
@@ -53,7 +53,7 @@ export function SetupScreen({ rejected, onCheck, checking }: {
           .
         </li>
         <li>
-          Store it in the Keychain (the command prompts for the token):
+          Copy the token, then run:
           <Command text={addCmd} />
         </li>
       </ol>

@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
-import { useCard } from '../../api/queries'
-import type { BoardIssue } from '../../api/types'
+import { ApiError, api } from '../../api/client'
+import { useCard, useConfig, usePreview } from '../../api/queries'
+import type { BoardIssue, SessionRow } from '../../api/types'
 import { Icon } from '../../components/Icon'
-import { PriorityIcon, StatusIcon, TypeIcon } from '../../components/JiraIcons'
+import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
+import { StatePill } from '../../components/StatePill'
 import { relAge } from '../../lib/time'
 import { closeCard } from '../../lib/route'
+import { workspaceColor } from '../../lib/workspace'
 import { ErrorBanner } from '../board/ErrorBanner'
+import { TerminalPane } from '../terminal/TerminalPane'
+import { useApplySession } from '../../api/useApplySession'
+import { ComposeTab } from './ComposeTab'
+import { useCardDraft } from './useCardDraft'
 
 type Tab = 'overview' | 'compose'
+
+const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export function CardPanel({ issueKey, boardIssue, category }: {
   issueKey: string
@@ -15,23 +24,65 @@ export function CardPanel({ issueKey, boardIssue, category }: {
   category: string | undefined
 }) {
   const card = useCard(issueKey)
-  const [tab, setTab] = useState<Tab>('overview')
+  const config = useConfig()
+  const cfg = config.data
+  const d = useCardDraft(issueKey, card.data, cfg)
+  const draft = d.draft
+  const preview = usePreview(issueKey, card.isSuccess)
+  const apply = useApplySession(issueKey)
+  const [tab, setTab] = useState<Tab>('compose')
+  const [wideOverride, setWide] = useState<boolean | null>(null)
+  const [executing, setExecuting] = useState(false)
+  const [executeError, setExecuteError] = useState<string | null>(null)
+  const [showRequired, setShowRequired] = useState(false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeCard()
+      // Escape belongs to claude inside the terminal.
+      if (e.key === 'Escape' && !(e.target instanceof Element && e.target.closest('.term-wrap'))) closeCard()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   const issue = card.data?.issue
+  const session = card.data ? card.data.session : (boardIssue?.session ?? null)
+  const wide = wideOverride ?? session !== null
   const type = issue?.type ?? boardIssue?.type ?? ''
   const url = issue?.url ?? boardIssue?.url
   const summary = issue?.summary ?? boardIssue?.summary
+  const missingWorkspace = draft !== null && !draft.workspaceId
+  const missingAccount = draft !== null && cfg !== undefined && !cfg.accounts.some((a) => a.id === draft.accountId)
+
+  const execute = async () => {
+    setTab('compose')
+    setExecuteError(null)
+    if (!draft) return
+    if (missingWorkspace || missingAccount) {
+      setShowRequired(true)
+      setExecuteError(missingWorkspace ? 'Pick a workspace before executing.' : 'Pick an account before executing.')
+      return
+    }
+    setExecuting(true)
+    try {
+      await d.flush(true)
+      const row = await api<SessionRow>(`/api/cards/${encodeURIComponent(issueKey)}/execute`, { method: 'POST' })
+      apply(row)
+      setWide(true)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setExecuteError('A session is already running for this card')
+        setWide(true)
+      } else {
+        setExecuteError(errText(e))
+      }
+    } finally {
+      setExecuting(false)
+    }
+  }
 
   return (
-    <div className="drawer" role="dialog" aria-label={issueKey}>
+    <div className={wide ? 'drawer wide' : 'drawer'} role="dialog" aria-label={issueKey}>
       <div className="d-bar">
         <div className="crumb">
           {type && <TypeIcon type={type} size={16} />}
@@ -43,6 +94,15 @@ export function CardPanel({ issueKey, boardIssue, category }: {
             <Icon name="ext" />
           </a>
         )}
+        <button
+          className="icon-btn"
+          aria-label={wide ? 'Hide terminal' : 'Show terminal'}
+          title={wide ? 'Hide terminal' : 'Show terminal'}
+          aria-pressed={wide}
+          onClick={() => setWide(!wide)}
+        >
+          <Icon name="expand" />
+        </button>
         <button className="icon-btn" aria-label="Close" title="Close" onClick={closeCard}>
           <Icon name="x" />
         </button>
@@ -55,6 +115,7 @@ export function CardPanel({ issueKey, boardIssue, category }: {
             <span className="skel" style={{ width: '70%', height: 18, marginBottom: 14 }} />
           )}
           {card.error && <ErrorBanner message={card.error.message} onRetry={() => card.refetch()} />}
+          {config.error && <ErrorBanner message={`Config: ${config.error.message}`} onRetry={() => config.refetch()} />}
           <dl className="props">
             <dt>Status</dt>
             <dd>
@@ -67,30 +128,91 @@ export function CardPanel({ issueKey, boardIssue, category }: {
                 <span className="muted">—</span>
               )}
             </dd>
-            <dt>Type</dt>
+            <dt>Session</dt>
             <dd>
-              {type ? (
-                <>
-                  <TypeIcon type={type} />
-                  {type}
-                </>
+              {session ? (
+                <span title={session.detail || undefined} style={{ display: 'contents' }}>
+                  <StatePill status={session.status} />
+                  <span className="muted">{relAge(session.startedAt)}</span>
+                </span>
+              ) : (
+                <span className="muted">None</span>
+              )}
+            </dd>
+            <dt>Account</dt>
+            <dd>
+              {draft && cfg ? (
+                cfg.accounts.length === 0 ? (
+                  <span className="err">No accounts in config.json</span>
+                ) : (
+                  <>
+                    <span className="select">
+                      <select
+                        aria-label="Account"
+                        value={draft.accountId}
+                        onChange={(e) => d.update({ accountId: e.target.value })}
+                      >
+                        {missingAccount && <option value={draft.accountId}>Pick an account</option>}
+                        {cfg.accounts.map((a) => (
+                          <option key={a.id} value={a.id}>{a.label || a.id}</option>
+                        ))}
+                      </select>
+                      <Icon name="chev" size={14} className="chev" />
+                    </span>
+                    {showRequired && missingAccount && <span className="err">Required</span>}
+                  </>
+                )
               ) : (
                 <span className="muted">—</span>
               )}
             </dd>
-            <dt>Priority</dt>
+            <dt>Workspace</dt>
             <dd>
-              {boardIssue?.priority ? (
-                <>
-                  <PriorityIcon priority={boardIssue.priority} />
-                  {boardIssue.priority}
-                </>
+              {draft && cfg ? (
+                cfg.workspaces.length === 0 ? (
+                  <span className="err">No workspaces in config.json</span>
+                ) : (
+                  <>
+                    <span className="select">
+                      {draft.workspaceId && <i className="sw" style={{ background: workspaceColor(cfg, draft.workspaceId) }} />}
+                      <select
+                        aria-label="Workspace"
+                        aria-invalid={missingWorkspace}
+                        value={draft.workspaceId}
+                        onChange={(e) => {
+                          const id = e.target.value
+                          if (id === draft.workspaceId) return
+                          d.update({ workspaceId: id, repos: [] })
+                          setExecuteError(null)
+                        }}
+                      >
+                        {!draft.workspaceId && <option value="">Pick a workspace</option>}
+                        {cfg.workspaces.map((w) => (
+                          <option key={w.id} value={w.id}>{w.id}</option>
+                        ))}
+                      </select>
+                      <Icon name="chev" size={14} className="chev" />
+                    </span>
+                    {missingWorkspace && (
+                      <span className={showRequired ? 'err' : 'muted'}>Required to execute</span>
+                    )}
+                  </>
+                )
               ) : (
                 <span className="muted">—</span>
               )}
             </dd>
-            <dt>Updated</dt>
-            <dd>{boardIssue ? `${relAge(boardIssue.updated)} ago` : <span className="muted">—</span>}</dd>
+            <dt>Branch</dt>
+            <dd>
+              {preview.data?.branch ? (
+                <span className="chip mono" title={preview.data.branch}>
+                  <Icon name="branch" size={13} />
+                  <span>{preview.data.branch}</span>
+                </span>
+              ) : (
+                <span className="muted">—</span>
+              )}
+            </dd>
           </dl>
           <div className="tabs" role="tablist">
             <button className={tab === 'overview' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>
@@ -112,10 +234,28 @@ export function CardPanel({ issueKey, boardIssue, category }: {
             ) : (
               issue && <p className="muted">No description.</p>
             )
+          ) : card.data && cfg && draft ? (
+            <ComposeTab
+              cardKey={issueKey}
+              card={card.data}
+              cfg={cfg}
+              draft={d}
+              preview={preview.data}
+              previewError={preview.error ? preview.error.message : null}
+              onExecute={execute}
+              executing={executing}
+              executeError={executeError}
+            />
           ) : (
-            <p className="muted">Compose and Execute arrive in the next step</p>
+            !card.error && !config.error && (
+              <div aria-busy="true">
+                <span className="skel" style={{ width: '60%', marginBottom: 8 }} />
+                <span className="skel" style={{ width: '90%', marginBottom: 8 }} />
+              </div>
+            )
           )}
         </div>
+        {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={execute} />}
       </div>
     </div>
   )

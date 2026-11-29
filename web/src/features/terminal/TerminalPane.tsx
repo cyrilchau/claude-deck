@@ -1,0 +1,109 @@
+import { useState } from 'react'
+import { api } from '../../api/client'
+import type { Session, SessionRow } from '../../api/types'
+import { useApplySession } from '../../api/useApplySession'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Icon } from '../../components/Icon'
+import { StatePill } from '../../components/StatePill'
+import { Terminal, type TermState } from './Terminal'
+
+export function TerminalPane({ cardKey, session, onExecute }: {
+  cardKey: string
+  session: Session | null
+  onExecute: () => void
+}) {
+  const apply = useApplySession(cardKey)
+  const [termState, setTermState] = useState<TermState>('connecting')
+  const [gen, setGen] = useState(0)
+  const [confirmStop, setConfirmStop] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const done = session?.status === 'done'
+  const tmuxName = `deck-${cardKey}`
+
+  const run = async (action: 'stop' | 'resume') => {
+    if (!session) return
+    setBusy(true)
+    setError(null)
+    try {
+      const row = await api<SessionRow>(`/api/sessions/${encodeURIComponent(session.id)}/${action}`, { method: 'POST' })
+      apply(row)
+      setConfirmStop(false)
+      if (action === 'resume') setGen((g) => g + 1)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const empty = termState === 'nosession' || termState === 'lost'
+
+  return (
+    <div className="term-wrap">
+      <div className="term-bar">
+        {session && <StatePill status={session.status} />}
+        <span className="mono" style={{ fontSize: 12 }}>{tmuxName}</span>
+        <span className="sp" />
+        {session && !done && (
+          <button className="term-btn" onClick={() => { setError(null); setConfirmStop(true) }}>
+            <Icon name="stop" size={14} />
+            Stop
+          </button>
+        )}
+        {session && done && (
+          <button className="term-btn" onClick={() => run('resume')} disabled={busy}>
+            <Icon name="play" size={14} />
+            {busy ? 'Resuming…' : 'Resume'}
+          </button>
+        )}
+      </div>
+      <div className="term-box">
+        <Terminal
+          key={`${gen}-${session?.id ?? 'none'}-${done ? 'done' : 'live'}`}
+          cardKey={cardKey}
+          status={session?.status ?? null}
+          onState={setTermState}
+        />
+        {empty && (
+          <div className="term-empty">
+            <b>{termState === 'lost' ? 'Connection lost' : 'No live session'}</b>
+            <span>
+              {termState === 'lost'
+                ? 'The terminal stopped answering after several tries.'
+                : `tmux has no session named ${tmuxName}.`}
+            </span>
+            {error && !confirmStop && <span className="err">{error}</span>}
+            {termState === 'lost' ? (
+              <button className="term-btn" onClick={() => setGen((g) => g + 1)}>Reconnect</button>
+            ) : session ? (
+              <button className="term-btn" onClick={() => run('resume')} disabled={busy}>
+                <Icon name="play" size={14} />
+                {busy ? 'Resuming…' : 'Resume'}
+              </button>
+            ) : (
+              <button className="term-btn" onClick={onExecute}>
+                <Icon name="play" size={14} />
+                Execute
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      {confirmStop && session && (
+        <ConfirmDialog
+          title={`Stop ${cardKey}?`}
+          confirmLabel="Stop session"
+          busy={busy}
+          error={error}
+          onConfirm={() => run('stop')}
+          onCancel={() => setConfirmStop(false)}
+        >
+          This kills the tmux session <span className="mono">{tmuxName}</span> and Claude stops right away. You can
+          resume the conversation later.
+        </ConfirmDialog>
+      )}
+    </div>
+  )
+}

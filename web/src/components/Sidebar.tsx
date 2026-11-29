@@ -1,4 +1,6 @@
+import { useConfig, useSessions } from '../api/queries'
 import type { Auth } from '../api/types'
+import { workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
 
 function initials(name: string) {
@@ -8,7 +10,17 @@ function initials(name: string) {
   return (first + last).toUpperCase()
 }
 
+function liveCounts(ids: string[]) {
+  const m = new Map<string, number>()
+  for (const id of ids) m.set(id, (m.get(id) ?? 0) + 1)
+  return m
+}
+
 export function Sidebar({ auth, ticketCount }: { auth: Auth | undefined; ticketCount: number | null }) {
+  const cfg = useConfig().data
+  const live = (useSessions().data ?? []).filter((s) => s.status !== 'done')
+  const byWorkspace = liveCounts(live.map((s) => s.workspaceId))
+  const byAccount = liveCounts(live.map((s) => s.accountId))
   return (
     <aside className="side">
       <div className="brand">
@@ -25,6 +37,29 @@ export function Sidebar({ auth, ticketCount }: { auth: Auth | undefined; ticketC
           Sessions<span className="count">Next step</span>
         </span>
       </nav>
+      {cfg && cfg.workspaces.length > 0 && (
+        <>
+          <h4>Workspaces</h4>
+          {cfg.workspaces.map((w) => (
+            <div className="ws" key={w.id} title={w.path}>
+              <i style={{ background: workspaceColor(cfg, w.id) }} />
+              <span className="name">{w.id}</span>
+              <span className="count" title="Live sessions">{byWorkspace.get(w.id) ?? 0}</span>
+            </div>
+          ))}
+        </>
+      )}
+      {cfg && cfg.accounts.length > 0 && (
+        <>
+          <h4>Accounts</h4>
+          {cfg.accounts.map((a) => (
+            <div className="ws" key={a.id}>
+              <span className="name">{a.label || a.id}</span>
+              <span className="count">{byAccount.get(a.id) ?? 0} live</span>
+            </div>
+          ))}
+        </>
+      )}
       <div className="me">
         {auth?.ok ? (
           <>

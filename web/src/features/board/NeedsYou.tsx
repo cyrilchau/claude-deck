@@ -1,12 +1,15 @@
 import type { BoardIssue, Session } from '../../api/types'
 import { Icon } from '../../components/Icon'
+import { useConfig } from '../../api/queries'
 import { Tag } from '../../components/Tag'
+import { accountLabel } from '../../lib/workspace'
 import { relAge } from '../../lib/time'
 import { cardHref } from '../../lib/route'
 
 export type Waiting = BoardIssue & { session: Session }
 
 export function NeedsYou({ issues }: { issues: Waiting[] }) {
+  const cfg = useConfig().data
   if (issues.length === 0) return null
   return (
     <div className="needs">
@@ -21,7 +24,7 @@ export function NeedsYou({ issues }: { issues: Waiting[] }) {
           <span className="ask">{is.session.detail}</span>
           <span>
             {is.session.workspaceId && <Tag>{is.session.workspaceId}</Tag>}{' '}
-            {is.session.accountId && <Tag>{is.session.accountId}</Tag>}
+            {is.session.accountId && <Tag>{accountLabel(cfg, is.session.accountId)}</Tag>}
           </span>
           <span className="when">{relAge(is.session.startedAt)}</span>
           <a className="btn" href={cardHref(is.key)}>

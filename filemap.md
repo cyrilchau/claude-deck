@@ -36,3 +36,8 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route)
 - `internal/server/routes_{config,compose,sessions,term}.go` — config, card settings/knowledge/preview/execute, sessions + startup `Reconcile`, `/ws/term/{key}`
 - `internal/store/sessions.go` — card settings, knowledge, sessions, prompts queries
+- `web/src/features/card/` — CardPanel (narrow/wide), ComposeTab, useCardDraft (debounced settings save)
+- `web/src/features/terminal/` — Terminal (xterm + WS bridge, reconnect), TerminalPane (toolbar, Stop/Resume, empty state)
+- `web/src/api/useApplySession.ts` — applies session results to the query cache
+- `web/src/components/ConfirmDialog.tsx` — confirm modal
+- `web/src/lib/workspace.ts` — workspace colours, account labels

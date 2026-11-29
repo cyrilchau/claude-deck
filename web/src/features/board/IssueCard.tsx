@@ -1,12 +1,15 @@
 import type { BoardIssue } from '../../api/types'
 import { PriorityIcon, TypeIcon } from '../../components/JiraIcons'
 import { StatePill } from '../../components/StatePill'
+import { useConfig } from '../../api/queries'
 import { Tag } from '../../components/Tag'
+import { accountLabel } from '../../lib/workspace'
 import { relAge } from '../../lib/time'
 import { cardHref } from '../../lib/route'
 
 export function IssueCard({ issue, selected }: { issue: BoardIssue; selected: boolean }) {
   const s = issue.session
+  const cfg = useConfig().data
   return (
     <a href={cardHref(issue.key)} className={selected ? 'card sel' : 'card'}>
       <div className="card-top">
@@ -19,7 +22,7 @@ export function IssueCard({ issue, selected }: { issue: BoardIssue; selected: bo
         {s && (s.workspaceId || s.accountId) ? (
           <>
             {s.workspaceId && <Tag>{s.workspaceId}</Tag>}
-            {s.accountId && <Tag>{s.accountId}</Tag>}
+            {s.accountId && <Tag>{accountLabel(cfg, s.accountId)}</Tag>}
           </>
         ) : (
           issue.priority && (
