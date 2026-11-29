@@ -1,0 +1,18 @@
+:root{
+  --page:#F6F6F7; --surface:#FFFFFF; --sunken:#F0F0F2; --hover:#EDEDEF; --selected:#E7E7EA;
+  --line:#E4E4E7; --line-strong:#D4D4D8;
+  --text:#18181B; --text-2:#52525B; --text-3:#8A8A93;
+  --primary:#18181B; --on-primary:#FFFFFF;
+  --running:#2563EB; --running-bg:#EFF4FF;
+  --waiting:#C2620A; --waiting-dot:#F59E0B; --waiting-bg:#FFF6E8; --waiting-line:#F5D9AE;
+  --done:#15803D; --done-bg:#ECF8F0;
+  --idle:#A1A1AA;
+  --danger:#DC2626;
+  --term-bg:#0E1015; --term-fg:#D7DAE0; --term-dim:#7C8290; --term-line:#23262E;
+  --radius:8px; --radius-sm:6px;
+  --shadow-panel:-12px 0 32px rgba(24,24,27,.08), -1px 0 0 var(--line);
+  font-family:"Geist",ui-sans-serif,system-ui,sans-serif; font-size:13px; color:var(--text);
+}
+*{box-sizing:border-box} body{margin:0;background:var(--page);height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}

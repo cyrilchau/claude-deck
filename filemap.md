@@ -27,3 +27,10 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/terminal/` — xterm.js component
 - `docs/SPEC.md`, `docs/PLAN.md` — spec and task plan
 - `Makefile` — dev/build/run/test/lint/check
+- `internal/jira/gateway_test.go` — scoped-token gateway fallback tests
+- `web/src/styles/` — `tokens.css` (mockup tokens), `app.css` (component classes)
+- `web/src/components/` — Icon sprite, JiraIcons, StatePill, Tag, Sidebar
+- `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, filter.ts
+- `web/src/features/card/CardPanel.tsx` — `#/card/<KEY>` side panel
+- `web/src/features/auth/SetupScreen.tsx` — missing or rejected token setup
+- `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route)

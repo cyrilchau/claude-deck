@@ -1,43 +1,96 @@
-import { useAuth, useBoard } from './api/queries'
+import { useMemo, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ApiError } from './api/client'
+import { useAuth, useBoard, useDeckEvents } from './api/queries'
+import type { BoardIssue } from './api/types'
+import { IconSprite } from './components/Icon'
+import { Sidebar } from './components/Sidebar'
+import { SetupScreen } from './features/auth/SetupScreen'
+import { BoardColumns, Toolbar } from './features/board/BoardView'
+import { BoardSkeleton } from './features/board/BoardSkeleton'
+import { ErrorBanner } from './features/board/ErrorBanner'
+import { filterBoard } from './features/board/filter'
+import { CardPanel } from './features/card/CardPanel'
+import { useCardRoute } from './lib/route'
+
+const setupReasons = new Set(['no token', 'token rejected'])
 
 export default function App() {
+  useDeckEvents()
+  const qc = useQueryClient()
   const auth = useAuth()
   const board = useBoard(auth.data?.ok === true)
+  const selected = useCardRoute()
+  const [query, setQuery] = useState('')
+
+  const filtered = useMemo(() => (board.data ? filterBoard(board.data, query) : null), [board.data, query])
+  const total = board.data ? board.data.columns.reduce((n, c) => n + c.issues.length, 0) : null
+  const shown = filtered ? filtered.columns.reduce((n, c) => n + c.issues.length, 0) : null
+
+  let found: { issue: BoardIssue; category: string } | undefined
+  for (const c of board.data?.columns ?? []) {
+    const is = c.issues.find((i) => i.key === selected)
+    if (is) found = { issue: is, category: c.category }
+  }
+
+  // A 401 on the board means the token went bad after /api/auth passed.
+  const boardAuthReason =
+    board.error instanceof ApiError && board.error.status === 401 ? board.error.message : null
+  const setupReason =
+    auth.data?.ok === false && setupReasons.has(auth.data.reason)
+      ? auth.data.reason
+      : boardAuthReason && setupReasons.has(boardAuthReason)
+        ? boardAuthReason
+        : null
+
+  const checkAgain = () => {
+    qc.invalidateQueries({ queryKey: ['auth'] })
+    qc.invalidateQueries({ queryKey: ['board'] })
+  }
+
+  let content
+  if (setupReason) {
+    content = (
+      <SetupScreen
+        rejected={setupReason === 'token rejected'}
+        onCheck={checkAgain}
+        checking={auth.isFetching || board.isFetching}
+      />
+    )
+  } else if (auth.error) {
+    content = <ErrorBanner message={auth.error.message} onRetry={() => auth.refetch()} />
+  } else if (auth.data?.ok === false) {
+    content = <ErrorBanner message={`Jira: ${auth.data.reason}`} onRetry={() => auth.refetch()} />
+  } else if (board.error) {
+    content = (
+      <>
+        <ErrorBanner message={board.error.message} onRetry={() => board.refetch()} />
+        {filtered && <BoardColumns board={filtered} selected={selected} />}
+      </>
+    )
+  } else if (filtered) {
+    content = <BoardColumns board={filtered} selected={selected} />
+  } else {
+    content = <BoardSkeleton />
+  }
 
   return (
-    <main className="p-4 font-mono text-sm">
-      <h1 className="font-bold">claude-deck</h1>
-      <section className="mt-2">
-        {auth.isPending && <p>Checking auth…</p>}
-        {auth.error && <p>Auth error: {auth.error.message}</p>}
-        {auth.data?.ok === true && (
-          <p>
-            Signed in as {auth.data.displayName} ({auth.data.email})
-          </p>
+    <div className="app">
+      <IconSprite />
+      <Sidebar auth={auth.data} ticketCount={total} />
+      <main className="main">
+        <Toolbar
+          count={query ? shown : total}
+          query={query}
+          onQuery={setQuery}
+          onRefresh={board.data ? () => board.refetch() : null}
+          refreshing={board.isFetching}
+        />
+        <div className="scroll">{content}</div>
+        {selected && (
+          <CardPanel key={selected} issueKey={selected} boardIssue={found?.issue} category={found?.category} />
         )}
-        {auth.data?.ok === false && <p>Not signed in: {auth.data.reason}</p>}
-      </section>
-      <section className="mt-4">
-        {board.isFetching && <p>Loading board…</p>}
-        {board.error && <p>Board error: {board.error.message}</p>}
-        {board.data?.columns.map((col) => (
-          <div key={col.name} className="mt-3">
-            <h2 className="font-bold">
-              {col.name} ({col.issues.length})
-            </h2>
-            <ul>
-              {col.issues.map((is) => (
-                <li key={is.key}>
-                  <a href={is.url} target="_blank" rel="noreferrer" className="underline">
-                    {is.key}
-                  </a>{' '}
-                  {is.summary}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
-    </main>
+      </main>
+    </div>
   )
 }

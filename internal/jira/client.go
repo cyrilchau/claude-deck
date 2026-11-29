@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -48,8 +49,64 @@ func New(baseURL, email, token string) *Client {
 
 func (c *Client) BrowseURL(key string) string { return c.baseURL + "/browse/" + key }
 
+// gatewayRoot hosts scoped API tokens, which the site URL rejects with 401.
+var gatewayRoot = "https://api.atlassian.com"
+
+// apiBases caches the working API base per site URL for the life of the process.
+var apiBases sync.Map
+
+func (c *Client) apiBase() string {
+	if b, ok := apiBases.Load(c.baseURL); ok {
+		return b.(string)
+	}
+	return c.baseURL
+}
+
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
-	u := c.baseURL + path
+	base := c.apiBase()
+	err := c.getFrom(ctx, base, path, q, out)
+	if !errors.Is(err, ErrUnauthorized) || base != c.baseURL {
+		return err
+	}
+	gw, gerr := c.gatewayBase(ctx)
+	if gerr != nil {
+		return ErrUnauthorized
+	}
+	err = c.getFrom(ctx, gw, path, q, out)
+	if err == nil {
+		apiBases.Store(c.baseURL, gw)
+	}
+	return err
+}
+
+// gatewayBase resolves the site's cloudId from the public tenant_info endpoint.
+func (c *Client) gatewayBase(ctx context.Context) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/_edge/tenant_info", nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("jira: tenant_info HTTP %d", resp.StatusCode)
+	}
+	var ti struct {
+		CloudID string `json:"cloudId"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&ti); err != nil {
+		return "", err
+	}
+	if ti.CloudID == "" || strings.ContainsAny(ti.CloudID, "/?#") {
+		return "", errors.New("jira: no cloudId")
+	}
+	return gatewayRoot + "/ex/jira/" + ti.CloudID, nil
+}
+
+func (c *Client) getFrom(ctx context.Context, base, path string, q url.Values, out any) error {
+	u := base + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
