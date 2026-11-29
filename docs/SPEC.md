@@ -245,37 +245,14 @@ Cleanup (`POST /cleanup`, also attempted when a refresh sees the ticket in a Don
 - B5: two cards in the same workspace run in parallel, each on its own branch in its own worktree; cleanup removes only clean, pushed worktrees.
 - B6: after login the deck is up at `localhost:7777` without manual start; "Open in iTerm" opens the session in iTerm tmux integration.
 
-## 9. UI design (draft — redo from Mobbin references before PLAN step 2)
+## 9. UI design
 
-Concept: a controller's **strip bay**. Columns are bays (one per Jira status); each ticket is a paper strip with a coloured holder edge showing its session state. A strip whose session is waiting for you is pulled 10px out of its bay, so what needs attention breaks the column line without any animation.
+Source of truth: `docs/design/mockup.html` (open it in a browser; the pill at the bottom switches views). Implement its tokens, layout and components in React; copy CSS values from it rather than inventing new ones. References it was built from (Mobbin): incident.io and hilos boards, Plain and Lightfield side panels, Devin and Cursor session/terminal layouts.
 
-### Tokens (CSS variables in `web/src/styles/tokens.css`)
-
-| Token | Value | Use |
-|-------|-------|-----|
-| `--bay` | `#1E2633` | App background, board |
-| `--bay-raised` | `#263142` | Top bar, drawer, column headers |
-| `--bay-line` | `#34425A` | Dividers on the bay |
-| `--paper` | `#E8ECF1` | Strip background |
-| `--ink` | `#1D2B3D` | Text on paper |
-| `--ink-soft` | `#5A6A80` | Secondary text on paper |
-| `--text-on-bay` | `#D5DEEA` / `--text-on-bay-soft` `#8E9BB0` | Text on the bay |
-| `--state-running` | `#3D7BE0` | Holder edge + label |
-| `--state-waiting` | `#F0A23A` | Holder edge + label, Sessions count chip |
-| `--state-done` | `#5E9E6E` | Session ended |
-| `--state-idle` | `#9AA6B5` | No session |
-| `--danger` | `#D9534F` | Errors, destructive confirms |
-| Terminal | bg `#151C27`, fg `#D5DEEA`, cursor `#F0A23A` | xterm theme |
-
-Type: **Atkinson Hyperlegible Next** for all UI text, **Atkinson Hyperlegible Mono** for the terminal and prompt preview (bundled via `@fontsource/*`, no network fonts; fall back to `system-ui` / `ui-monospace`). Scale 12 / 13 / 15 / 18px; weights 400 and 600 only. Ticket keys 13px/600 with `font-variant-numeric: tabular-nums`. Sentence case everywhere, no all-caps labels.
-
-### Layout
-
-- **Top bar** (44px, `--bay-raised`): app name, `Board` / `Sessions` nav (Sessions shows an amber "N waiting" chip when N>0), signed-in Jira name, `New ticket`, refresh icon button.
-- **Board**: horizontal row of 288px columns, horizontal scroll, column header "In progress" + count in `--text-on-bay-soft`. Strips: `--paper`, radius 0 (single-side holder edge), 6px left border in the state colour, padding 8px 10px, 6px gap. Row 1: key + issue-type chip + priority icon. Row 2: summary, 2-line clamp. Row 3 (only with a session): state label ("Running 12m", "Waiting: <notification message>", "Session ended") in the state colour + account and workspace chips. Waiting strips: `transform: translateX(-10px)`.
-- **Card drawer**: slides from the right over the board, width `min(760px, 60vw)`, widening to `85vw` on the Terminal tab; `Esc` closes; URL hash `#/card/<KEY>`. Header: key, summary, status chip, "Open in Jira" link. Tabs: **Ticket** (description, rendered as paragraphs/lists/code), **Compose** (two-column: pickers and fields left, live prompt preview right in mono; `Execute` primary button at the bottom; disabled-state replaced by inline reason text), **Terminal** (xterm fills the tab; toolbar with state, `Resume`, `Stop`, `Open in iTerm`).
-- **Sessions view**: tab strip of every non-ended session (state dot + key) plus a `Tabs` / `Grid` toggle; grid uses `repeat(auto-fit, minmax(560px, 1fr))`, each tile with a one-line header (key, state, actions) over a live terminal. Ended sessions listed below with `Resume`.
-- **Confirm dialogs** (create issue, transition, stop session, cleanup): centered modal on `--bay-raised`, states exactly what will happen ("Create Task in BO assigned to you: <summary>"), buttons "Create ticket" / "Cancel".
-- **Missing Jira token**: the board area shows the setup steps (create token link, the `security add-generic-password` command with a copy button, "Check again").
-
-Motion: only the drawer slide (180ms ease-out) and the waiting strip offset (120ms). `prefers-reduced-motion` disables both. Visible focus ring (2px `--state-waiting` outline) on all controls.
+- **Look**: light, quiet, neutral (Geist + Geist Mono, bundled via the `geist` npm package or `@fontsource/geist*`, no network fonts). Colour is reserved for session state: Running blue, Waiting amber, Ended green, no session = nothing. Terminals are dark panels.
+- **Shell**: 224px sidebar (My tickets, Sessions with "N need you", workspaces with counts, accounts with live counts, Jira connection at the bottom) + main area with a 48px toolbar.
+- **Board**: "Needs you" panel above the columns listing every waiting session (key, title, what Claude asks, workspace/account tags, age, Open). Columns per Jira status with a status icon and count; cards show type icon + key, session state pill (top-right), 2-line title, then workspace/account tags or priority, and age.
+- **Card panel**: slides over the board from the right. Narrow (620px) = ticket header, properties (Status, Session, Account, Workspace, Branch), tabs Overview / Compose. With a live or ended session it widens to ~1040px and shows the terminal on the right with a toolbar (state, tmux name, Open in iTerm, Stop/Resume). Compose: repo chips, root + ticket branch, extra info, knowledge list + drop zone, prompt preview, sticky Execute.
+- **Sessions**: left list grouped Needs you / Running / Ended (ended rows offer Resume); right a dark area with one tab per open session and a Tabs / Grid toggle (grid = `repeat(auto-fit, minmax(420px, 1fr))` of live terminals).
+- **Confirm dialogs** (create ticket, transition, stop, cleanup) and the missing-token setup screen follow the same tokens: white surface, 8px radius, one primary (near-black) button.
+- Motion only for the panel slide (160ms) and nothing else; respect `prefers-reduced-motion`.
