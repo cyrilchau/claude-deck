@@ -245,7 +245,7 @@ Cleanup (`POST /cleanup`, also attempted when a refresh sees the ticket in a Don
 - B5: two cards in the same workspace run in parallel, each on its own branch in its own worktree; cleanup removes only clean, pushed worktrees.
 - B6: after login the deck is up at `localhost:7777` without manual start; "Open in iTerm" opens the session in iTerm tmux integration.
 
-## 9. UI design
+## 9. UI design (draft — redo from Mobbin references before PLAN step 2)
 
 Concept: a controller's **strip bay**. Columns are bays (one per Jira status); each ticket is a paper strip with a coloured holder edge showing its session state. A strip whose session is waiting for you is pulled 10px out of its bay, so what needs attention breaks the column line without any animation.
 
