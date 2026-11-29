@@ -1,0 +1,162 @@
+package jira
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+)
+
+var keyRE = regexp.MustCompile(`^[A-Z][A-Z0-9_]+-[0-9]+$`)
+
+func ValidKey(k string) bool { return keyRE.MatchString(k) }
+
+// ErrUnauthorized is returned on HTTP 401 (bad or revoked token).
+var ErrUnauthorized = errors.New("jira: unauthorized")
+
+// APIError carries the status and a trimmed body; it never includes request headers.
+type APIError struct {
+	Status int
+	Body   string
+}
+
+func (e *APIError) Error() string { return fmt.Sprintf("jira: HTTP %d: %s", e.Status, e.Body) }
+
+type Client struct {
+	baseURL    string
+	email      string
+	token      string
+	http       *http.Client
+	maxPerPage int
+}
+
+func New(baseURL, email, token string) *Client {
+	return &Client{
+		baseURL:    strings.TrimRight(baseURL, "/"),
+		email:      email,
+		token:      token,
+		http:       &http.Client{Timeout: 15 * time.Second},
+		maxPerPage: 100,
+	}
+}
+
+func (c *Client) BrowseURL(key string) string { return c.baseURL + "/browse/" + key }
+
+func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
+	u := c.baseURL + path
+	if len(q) > 0 {
+		u += "?" + q.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(c.email, c.token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		// *url.Error includes only method and URL, never headers.
+		return fmt.Errorf("jira: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return ErrUnauthorized
+	}
+	if resp.StatusCode/100 != 2 {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return &APIError{Status: resp.StatusCode, Body: strings.TrimSpace(string(b))}
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+type User struct {
+	AccountID    string `json:"accountId"`
+	EmailAddress string `json:"emailAddress"`
+	DisplayName  string `json:"displayName"`
+}
+
+func (c *Client) Myself(ctx context.Context) (*User, error) {
+	var u User
+	if err := c.get(ctx, "/rest/api/3/myself", nil, &u); err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+type named struct {
+	Name string `json:"name"`
+}
+
+type Fields struct {
+	Summary string `json:"summary"`
+	Status  struct {
+		Name           string `json:"name"`
+		StatusCategory struct {
+			Key  string `json:"key"`
+			Name string `json:"name"`
+		} `json:"statusCategory"`
+	} `json:"status"`
+	IssueType named `json:"issuetype"`
+	Project   struct {
+		Key  string `json:"key"`
+		Name string `json:"name"`
+	} `json:"project"`
+	Updated     string          `json:"updated"`
+	Priority    *named          `json:"priority"`
+	Description json.RawMessage `json:"description"`
+}
+
+type Issue struct {
+	Key    string `json:"key"`
+	Fields Fields `json:"fields"`
+}
+
+const searchFields = "summary,status,issuetype,project,updated,priority"
+
+// Search runs jql through the enhanced search endpoint, following nextPageToken.
+func (c *Client) Search(ctx context.Context, jql string) ([]Issue, error) {
+	var all []Issue
+	token := ""
+	for page := 0; page < 50; page++ {
+		q := url.Values{
+			"jql":        {jql},
+			"fields":     {searchFields},
+			"maxResults": {fmt.Sprint(c.maxPerPage)},
+		}
+		if token != "" {
+			q.Set("nextPageToken", token)
+		}
+		var resp struct {
+			Issues        []Issue `json:"issues"`
+			NextPageToken string  `json:"nextPageToken"`
+			IsLast        bool    `json:"isLast"`
+		}
+		if err := c.get(ctx, "/rest/api/3/search/jql", q, &resp); err != nil {
+			return nil, err
+		}
+		all = append(all, resp.Issues...)
+		if resp.IsLast || resp.NextPageToken == "" {
+			return all, nil
+		}
+		token = resp.NextPageToken
+	}
+	return all, nil
+}
+
+func (c *Client) Issue(ctx context.Context, key string) (*Issue, error) {
+	if !ValidKey(key) {
+		return nil, fmt.Errorf("jira: invalid key %q", key)
+	}
+	var is Issue
+	q := url.Values{"fields": {searchFields + ",description"}}
+	if err := c.get(ctx, "/rest/api/3/issue/"+key, q, &is); err != nil {
+		return nil, err
+	}
+	return &is, nil
+}

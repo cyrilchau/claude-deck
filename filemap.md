@@ -6,8 +6,8 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/config/` — `config.json` load/seed, paths (data dir, log, cards dir)
 - `internal/store/` — SQLite open, migrations runner, queries
 - `internal/store/migrations/` — numbered SQL migrations (`0001_init.sql` = full schema)
-- `internal/server/` — HTTP server, middleware (host check, `X-Deck`), SPA embed, `routes_<area>.go` self-registering routes
-- `internal/server/dist/` — built web assets (generated, git-ignored except `.gitkeep`)
+- `internal/server/` — HTTP server, middleware (host check, `X-Deck`), SPA embed, `routes_<area>.go` self-registering routes (`health`, `auth`, `board`, `cards`, `events`)
+- `internal/server/dist/` — built web assets copied from `web/dist` by `make build` (git-ignored except `.gitkeep`)
 - `internal/events/` — pub/sub and SSE `/api/events`
 - `internal/keychain/` — `security` CLI wrapper for the Jira email + token
 - `internal/jira/` — Jira REST v3 client, ADF → text
@@ -18,7 +18,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/hooks/` — `/hook` handler, status machine, notifier, `hooks install`
 - `internal/isolation/` — per-card worktrees and cleanup (B5)
 - `internal/launchd/` — LaunchAgent install/uninstall, iTerm opener (B6)
-- `web/` — React + Vite + TS app
+- `web/` — React + Vite + TS app (builds to `web/dist`; `web/go.mod` only keeps `node_modules` out of `go ./...`)
 - `web/src/api/` — fetch client (always sends `X-Deck`), query hooks, types
 - `web/src/styles/tokens.css` — design tokens from SPEC §9
 - `web/src/features/board/` — board, strips, top bar
