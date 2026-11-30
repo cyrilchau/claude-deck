@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSessions } from '../../api/queries'
 import type { Board, SessionRow, Sprint } from '../../api/types'
 import { Icon } from '../../components/Icon'
@@ -7,6 +7,7 @@ import { Column } from './Column'
 import type { SprintFilter as Filter } from './filter'
 import { NeedsYou, type Waiting } from './NeedsYou'
 import { SprintFilter } from './SprintFilter'
+import { showToast } from '../../lib/toast'
 
 export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }: {
   count: number | null
@@ -17,12 +18,6 @@ export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }
   refreshing: boolean
 }) {
   const [creating, setCreating] = useState(false)
-  const [created, setCreated] = useState<string | null>(null)
-  useEffect(() => {
-    if (!created) return
-    const t = setTimeout(() => setCreated(null), 4000)
-    return () => clearTimeout(t)
-  }, [created])
   return (
     <div className="bar">
       <h1>
@@ -57,15 +52,9 @@ export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }
           onClose={() => setCreating(false)}
           onCreated={(key) => {
             setCreating(false)
-            setCreated(key)
+            showToast(`Created ${key}`)
           }}
         />
-      )}
-      {created && (
-        <div className="toast" role="status">
-          <Icon name="done" size={14} color="var(--done)" />
-          Created <b>{created}</b>
-        </div>
       )}
     </div>
   )

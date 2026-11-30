@@ -61,11 +61,12 @@ func TestChatLifecycle(t *testing.T) {
 	}
 	id := sess["id"].(string)
 	args := readArgs(t, f, "--session-id")
-	if len(args) != 5 || args[1] != id || args[2] != "-n" || args[3] != "w chat 1" || args[4] != "explain it's $(x)" {
+	if len(args) != 7 || args[1] != id || args[2] != "-n" || args[3] != "w chat 1" || args[4] != "--settings" ||
+		!strings.Contains(args[5], "autoMemoryDirectory") || args[6] != "explain it's $(x)" {
 		t.Fatalf("args = %q", args)
 	}
 	joined := strings.Join(args, " ")
-	if strings.Contains(joined, "savvy-flow") || strings.Contains(joined, "browse") || strings.Contains(joined, "--settings") {
+	if strings.Contains(joined, "savvy-flow") || strings.Contains(joined, "browse") {
 		t.Fatalf("chat argv has ticket bits: %q", args)
 	}
 
@@ -105,7 +106,7 @@ func TestChatLifecycle(t *testing.T) {
 		out["session"].(map[string]any)["permissionMode"] != "plan" {
 		t.Fatalf("second create %d %v", code, out)
 	}
-	if args := readArgs(t, f, "--session-id"); len(args) != 6 || args[3] != "Ideas" || args[4] != "--permission-mode" || args[5] != "plan" {
+	if args := readArgs(t, f, "--session-id"); len(args) != 8 || args[3] != "Ideas" || args[4] != "--permission-mode" || args[5] != "plan" || args[6] != "--settings" {
 		t.Fatalf("idle args = %q", args)
 	}
 
@@ -136,7 +137,7 @@ func TestChatLifecycle(t *testing.T) {
 	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil); code != 200 {
 		t.Fatalf("resume = %d", code)
 	}
-	if args := readArgs(t, f, "--resume"); args[1] != id || strings.Join(args[2:], " ") != "-n Renamed" {
+	if args := readArgs(t, f, "--resume"); args[1] != id || len(args) != 6 || args[2] != "--settings" || strings.Join(args[4:], " ") != "-n Renamed" {
 		t.Fatalf("resume args = %q", args)
 	}
 
@@ -201,11 +202,10 @@ func TestBoardSkipsChatKeys(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("board = %d %v", code, body)
 	}
-	cols := body["columns"].([]any)
-	if len(cols) != 1 {
-		t.Fatalf("columns = %v", cols)
+	var issues []any
+	for _, c := range body["columns"].([]any) {
+		issues = append(issues, c.(map[string]any)["issues"].([]any)...)
 	}
-	issues := cols[0].(map[string]any)["issues"].([]any)
 	if len(issues) != 1 || issues[0].(map[string]any)["key"] != "BO-1" {
 		t.Fatalf("issues = %v", issues)
 	}

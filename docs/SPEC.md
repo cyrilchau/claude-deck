@@ -52,7 +52,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
   "jira": {
     "baseUrl": "https://giaohangnhanh.atlassian.net",
     "keychainService": "claude-deck-jira",
-    "jql": "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC"
+    "jql": "assignee = currentUser() AND (statusCategory != Done OR (status in (Done, Live) AND updated >= -14d)) ORDER BY updated DESC"
   },
   "accounts": [
     { "id": "ghn", "label": "GHN", "configDir": "~/.claude-ghn" },
@@ -124,6 +124,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `GET /api/jira/projects`, `GET /api/jira/projects/{key}/issuetypes` | B4 | Adhoc form options |
 | `POST /api/jira/issues` | B4 | Create issue assigned to `/myself` (UI calls it only after confirm) |
 | `GET/POST /api/cards/{key}/transitions` | B4 | List / apply a transition (UI confirm required) |
+| `POST /api/cards/{key}/status` | — | Move to `Developing` or `Ready for Test` by target name (one click, no confirm) |
 | `POST /api/cards/{key}/cleanup` | B5 | Safe worktree removal |
 | `POST /api/cards/{key}/open-iterm` | B6 | `osascript` → iTerm window running `tmux -CC attach -t deck-<KEY>` |
 | `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` | — | `{app: vscode\|terminal, repo?}` → `open -a` on a server-resolved dir (§11) |
@@ -176,7 +177,9 @@ counters (name TEXT PRIMARY KEY, value INTEGER)  -- 'chat' → last CHAT-<n> han
 ## 7. Key flows
 
 ### 7.1 Board (B1)
-UI calls `/api/auth`; if the Keychain item is missing it shows the setup steps (create token at id.atlassian.com, `security add-generic-password -s claude-deck-jira -a <email> -w`). Otherwise `/api/board` runs the JQL (fields: summary, status, issuetype, project, updated, priority), upserts `cards`, and returns columns ordered by status category (To Do → In Progress → other) then by first appearance. Clicking a card opens the drawer with details.
+UI calls `/api/auth`; if the Keychain item is missing it shows the setup steps (create token at id.atlassian.com, `security add-generic-password -s claude-deck-jira -a <email> -w`). Otherwise `/api/board` runs the JQL (fields: summary, status, issuetype, project, updated, priority), upserts `cards`, and returns four fixed columns, always all of them: Todo (Todo), Developing (Developing), Testing (Ready for Test, Testing), Done (Reviewing, Done, Live). Names match case-insensitively; an unknown status falls back on its category (new → Todo, indeterminate → Developing, done → Done); Cancelled is dropped. Each issue carries its Jira `status` and `statusCategory`, and a card shows the status as a tag when it differs from the column name. The default JQL keeps Done/Live tickets updated in the last 14 days. Clicking a card opens the drawer with details.
+
+Moving tickets: Execute moves a ticket in the Todo column to Developing, and a card in Developing has a "Ready for test" button (on the board card and next to the status in the drawer) that moves it to Ready for Test; neither asks for confirmation. `POST /api/cards/{key}/status` (`{"status": "Developing" | "Ready for Test"}`, nothing else) picks the transition whose target name matches, applies it and refreshes the mirror (409 when the workflow has no such transition). The UI moves the card to its new column at once; if Jira refuses, the board is refetched (the card returns) and a toast shows the error. Execute never fails because of Jira: its response carries `jiraError` instead. Resume and chats never move tickets.
 
 Scope rules: cards are standard issues only (`issuetype.hierarchyLevel == 0`); epics are dropped. A sub-task from the JQL rolls up to its parent, which becomes the card (fetched with one `key in (...)` search when not in the result, whatever its status or assignee) carrying `subtasks` (the user's only, also stored in `cards.subtasks` and listed in the prompt). `mine` is true when the card itself matched the JQL. Each issue carries `sprint` (from the sprint field found via `/rest/api/3/field`, default `customfield_10020`): its active sprint, else its earliest future one, else `null`; a rolled-up parent without one takes its sub-tasks'. The response lists `sprints` (active first, then future by id). The toolbar sprint filter (Current sprint / each future sprint / Backlog / All tickets, saved in `localStorage`) filters on the client; it defaults to the current sprint, or All tickets when none is active, and hides empty columns. Needs you and sidebar counts ignore it.
 
@@ -190,9 +193,9 @@ Drawer: account picker (default `defaultAccount`), workspace picker, repos (mult
    export CLAUDE_CONFIG_DIR='/Users/ghn/.claude-ghn'
    export CLAUDE_DECK_CARD='BO-1234'
    cd '/path/to/cwd'
-   exec claude --session-id '<uuid>' -n 'BO-1234 · <summary>' [--settings '{"autoMemoryDirectory":"<mem>"}'] '/savvy-flow:savvy-flow <prompt>'
+   exec claude --session-id '<uuid>' -n 'BO-1234 · <summary>' --settings '{"autoMemoryDirectory":"<mem>"}' '/savvy-flow:savvy-flow <prompt>'
    ```
-   (`-il` gives the login PATH under launchd, where `~/.local/bin` is otherwise missing.)
+   (`-il` gives the login PATH under launchd, where `~/.local/bin` is otherwise missing.) `<mem>` is the workspace's real memory dir, `~/.claude/projects/<path with / as ->/memory`; every launch, resume and chat passes it, because account config dirs reach that dir through a symlink and Claude Code asks for permission to write through it.
 3. `tmux new-session -d -s deck-<KEY> -x 200 -y 50 '<script>'`, then `set-option -t deck-<KEY> remain-on-exit on` and `window-size latest`.
 4. Insert `sessions` (status `starting`) and `prompts`.
 5. UI opens the terminal panel → `WS /ws/term/<KEY>` → `tmux attach -t deck-<KEY>` under a PTY. Binary frames carry bytes; a JSON text frame `{"type":"resize","cols":N,"rows":M}` resizes the PTY.
@@ -248,7 +251,7 @@ Cleanup (`POST /cleanup`, also run by a background job every 10 min for cards wh
 Default is on demand: `claude-deck open` starts `serve` detached (new session, log appended to `~/Library/Logs/claude-deck.log`) when health does not answer, then opens the UI; `claude-deck stop` and the sidebar "Stop deck" call `POST /api/shutdown` (202, then graceful shutdown; tmux sessions keep running). `make app` wraps `open` in `Claude Deck.app`. Login autostart is optional: `claude-deck install` writes the LaunchAgent plist (`RunAtLoad`, `KeepAlive`, `AbandonProcessGroup` so tmux survives restarts, stdout/stderr → log), copies the binary to `~/.local/bin/claude-deck` and `launchctl bootstrap`s it. `claude-deck uninstall` reverses it. "Open in iTerm" runs AppleScript creating an iTerm window with `tmux -CC attach -t deck-<KEY>`.
 
 ### 7.7 Chats
-A chat is a ticket-free session in a workspace, stored as a local card: key `CHAT-<n>` (n from `counters`), `project = 'LOCAL'`, summary = the chat name (default `<workspace id> chat <n>`), the first message in `extra_info`, no repos, isolation off. `POST /api/chats` (optional `permissionMode`, validated and saved on the chat card as in §7.2) launches `claude --session-id <uuid> -n <name> [--permission-mode <mode>] [<message>]` in the workspace dir (no `/savvy-flow` prefix, no Jira URL, no `--settings`); an empty message starts claude at its prompt. tmux name, terminal bridge, hooks, stop and resume work as for tickets; resume adds `-n <name>` so a rename shows on the next resume. Local cards never reach Jira: `GET /api/cards/{key}` answers from the DB (`status`/`type` `Chat`, empty URL), the board and auto-cleanup skip `CHAT-` keys, transitions return 400. `GET /api/sessions` rows carry `kind: chat | ticket`. Delete removes the card and its sessions, aliases, prompts and knowledge rows; Claude's transcripts stay on disk. UI: "New chat" in the Sessions list header and the sidebar opens the dialog (workspace, account, mode, optional name and first message) and selects the new chat at `#/sessions/<KEY>`; chat rows show Chat + workspace tags with Rename and, once ended, Delete; "Needs you" lists waiting chats and opens them in the Sessions view.
+A chat is a ticket-free session in a workspace, stored as a local card: key `CHAT-<n>` (n from `counters`), `project = 'LOCAL'`, summary = the chat name (default `<workspace id> chat <n>`), the first message in `extra_info`, no repos, isolation off. `POST /api/chats` (optional `permissionMode`, validated and saved on the chat card as in §7.2) launches `claude --session-id <uuid> -n <name> [--permission-mode <mode>] --settings <memory dir> [<message>]` in the workspace dir (no `/savvy-flow` prefix, no Jira URL); an empty message starts claude at its prompt. tmux name, terminal bridge, hooks, stop and resume work as for tickets; resume adds `-n <name>` so a rename shows on the next resume. Local cards never reach Jira: `GET /api/cards/{key}` answers from the DB (`status`/`type` `Chat`, empty URL), the board and auto-cleanup skip `CHAT-` keys, transitions return 400. `GET /api/sessions` rows carry `kind: chat | ticket`. Delete removes the card and its sessions, aliases, prompts and knowledge rows; Claude's transcripts stay on disk. UI: "New chat" in the Sessions list header and the sidebar opens the dialog (workspace, account, mode, optional name and first message) and selects the new chat at `#/sessions/<KEY>`; chat rows show Chat + workspace tags with Rename and, once ended, Delete; "Needs you" lists waiting chats and opens them in the Sessions view.
 
 ## 8. Definition of done (MVP)
 

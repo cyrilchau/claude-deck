@@ -31,10 +31,10 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/board_test.go` — board scope: sub-task roll-up, epics dropped, sprint selection
 - `web/src/styles/` — `tokens.css` (mockup tokens), `app.css` (component classes)
 - `web/src/components/` — Icon sprite, JiraIcons, StatePill, Tag, Sidebar
-- `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, SprintFilter, filter.ts (search + sprint filter)
+- `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, SprintFilter, filter.ts (search + sprint filter), moveCard.ts (move a card between cached columns ahead of Jira), ReadyForTest (one-click Developing → Ready for Test)
 - `web/src/features/card/CardPanel.tsx` — `#/card/<KEY>` side panel
 - `web/src/features/auth/SetupScreen.tsx` — missing or rejected token setup
-- `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route)
+- `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route), `toast.ts` (one shared toast; rendered by `components/Toaster.tsx`)
 - `internal/server/routes_{config,compose,sessions,term}.go` — config, card settings/knowledge/preview/execute, sessions + startup `Reconcile`, `/ws/term/{key}`
 - `internal/store/sessions.go` — card settings, knowledge, sessions, prompts queries
 - `web/src/features/card/` — CardPanel (narrow/wide), ComposeTab, useCardDraft (debounced settings save)
@@ -47,7 +47,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/store/hooks.go` — capped `hook_events`, latest open session lookup
 - `web/src/features/sessions/SessionsView.tsx` — Sessions view (grouped list, tabs/grid terminals, Resume)
 - `internal/jira/write.go` — Jira writes and create-meta: projects, issue types, create issue (text → ADF), transitions; `ValidationError`
-- `internal/server/routes_jira.go` — `/api/jira/projects`, `/api/jira/projects/{key}/issuetypes`, `POST /api/jira/issues`, `/api/cards/{key}/transitions`
+- `internal/server/routes_jira.go` — `/api/jira/projects`, `/api/jira/projects/{key}/issuetypes`, `POST /api/jira/issues`, `/api/cards/{key}/transitions`, `POST /api/cards/{key}/status` (moveCard; `move_test.go`)
 - `internal/server/routes_iterm.go` — `POST /api/cards/{key}/open-iterm`
 - `internal/launchd/` — `launchd.go` (plist, `install|uninstall|status`), `iterm.go` (osascript iTerm opener)
 - `web/src/features/adhoc/NewTicketDialog.tsx` — New ticket form, project picker, create confirm

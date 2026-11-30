@@ -14,6 +14,9 @@ import { TerminalPane } from '../terminal/TerminalPane'
 import { useApplySession } from '../../api/useApplySession'
 import { ComposeTab } from './ComposeTab'
 import { MoveTo } from './MoveTo'
+import { boardColumnOf, moveOnBoard } from '../board/moveCard'
+import { ReadyForTest } from '../board/ReadyForTest'
+import { showToast } from '../../lib/toast'
 import { SessionState } from './SessionState'
 import { useCardDraft } from './useCardDraft'
 
@@ -21,10 +24,12 @@ type Tab = 'overview' | 'compose'
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function CardPanel({ issueKey, boardIssue, category }: {
+export function CardPanel({ issueKey, boardIssue, category, column }: {
   issueKey: string
   boardIssue: BoardIssue | undefined
   category: string | undefined
+  /** Board column holding the card; undefined for chats and cards off the board. */
+  column: string | undefined
 }) {
   const card = useCard(issueKey)
   const config = useConfig()
@@ -89,12 +94,19 @@ export function CardPanel({ issueKey, boardIssue, category }: {
       return
     }
     setExecuting(true)
+    // Execute moves a Todo ticket to Developing in Jira; the card moves first and returns if Jira refuses.
+    const fromTodo = boardColumnOf(qc, issueKey) === 'Todo'
+    if (fromTodo) moveOnBoard(qc, issueKey, 'Developing', 'Developing')
     try {
       await d.flush(true)
-      const row = await api<SessionRow>(`/api/cards/${encodeURIComponent(issueKey)}/execute`, { method: 'POST' })
+      const row = await api<SessionRow & { jiraError?: string }>(`/api/cards/${encodeURIComponent(issueKey)}/execute`, {
+        method: 'POST',
+      })
       apply(row)
       setWide(true)
+      if (row.jiraError) showToast(`Couldn't move ${issueKey} to Developing: ${row.jiraError}`, true)
     } catch (e) {
+      if (fromTodo) qc.invalidateQueries({ queryKey: ['board'] })
       if (e instanceof ApiError && e.status === 409) {
         setExecuteError('A session is already running for this card')
         setWide(true)
@@ -160,7 +172,10 @@ export function CardPanel({ issueKey, boardIssue, category }: {
             <dt>Status</dt>
             <dd>
               {issue ? (
-                <MoveTo issueKey={issueKey} status={issue.status} category={issue.statusCategory || category || 'new'} />
+                <span className="status-row">
+                  <MoveTo issueKey={issueKey} status={issue.status} category={issue.statusCategory || category || 'new'} />
+                  {column === 'Developing' && <ReadyForTest issueKey={issueKey} />}
+                </span>
               ) : (
                 <span className="muted">—</span>
               )}

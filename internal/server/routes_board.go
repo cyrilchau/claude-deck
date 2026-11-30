@@ -18,16 +18,18 @@ func init() {
 }
 
 type boardIssue struct {
-	Key      string              `json:"key"`
-	Summary  string              `json:"summary"`
-	Type     string              `json:"type"`
-	Priority string              `json:"priority"`
-	URL      string              `json:"url"`
-	Updated  string              `json:"updated"`
-	Session  *store.SessionBadge `json:"session"`
-	Mine     bool                `json:"mine"`
-	Subtasks []store.Subtask     `json:"subtasks"`
-	Sprint   *jira.Sprint        `json:"sprint"`
+	Key            string              `json:"key"`
+	Summary        string              `json:"summary"`
+	Type           string              `json:"type"`
+	Priority       string              `json:"priority"`
+	Status         string              `json:"status"`
+	StatusCategory string              `json:"statusCategory"`
+	URL            string              `json:"url"`
+	Updated        string              `json:"updated"`
+	Session        *store.SessionBadge `json:"session"`
+	Mine           bool                `json:"mine"`
+	Subtasks       []store.Subtask     `json:"subtasks"`
+	Sprint         *jira.Sprint        `json:"sprint"`
 }
 
 type boardColumn struct {
@@ -36,14 +38,42 @@ type boardColumn struct {
 	Issues   []boardIssue `json:"issues"`
 }
 
-func categoryRank(key string) int {
-	switch key {
+const (
+	colTodo       = "Todo"
+	colDeveloping = "Developing"
+	colTesting    = "Testing"
+	colDone       = "Done"
+)
+
+// boardColumns are the fixed columns in display order.
+var boardColumns = []boardColumn{
+	{Name: colTodo, Category: "new"},
+	{Name: colDeveloping, Category: "indeterminate"},
+	{Name: colTesting, Category: "indeterminate"},
+	{Name: colDone, Category: "done"},
+}
+
+// columnOf maps a Jira status to its board column; "" drops the issue.
+func columnOf(status, category string) string {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "todo", "to do":
+		return colTodo
+	case "developing":
+		return colDeveloping
+	case "ready for test", "testing":
+		return colTesting
+	case "reviewing", "done", "live":
+		return colDone
+	case "cancelled", "canceled":
+		return ""
+	}
+	switch category {
 	case "new":
-		return 0
-	case "indeterminate":
-		return 1
+		return colTodo
+	case "done":
+		return colDone
 	default:
-		return 2
+		return colDeveloping
 	}
 }
 
@@ -180,8 +210,12 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}
-	columns := []*boardColumn{}
+	columns := make([]*boardColumn, len(boardColumns))
 	byName := map[string]*boardColumn{}
+	for i, bc := range boardColumns {
+		columns[i] = &boardColumn{Name: bc.Name, Category: bc.Category, Issues: []boardIssue{}}
+		byName[bc.Name] = columns[i]
+	}
 	sprints := map[int]jira.Sprint{}
 	for _, e := range entries {
 		is := e.issue
@@ -197,28 +231,23 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 		if err := s.Store.SetCardSubtasks(ctx, is.Key, subs); err != nil {
 			s.Log.Error("card subtasks", "key", is.Key, "err", err)
 		}
+		col := byName[columnOf(m.Status, m.StatusCategory)]
+		if col == nil {
+			continue
+		}
 		sprint := entrySprint(e, sf)
 		if sprint != nil {
 			sprints[sprint.ID] = *sprint
-		}
-		col := byName[m.Status]
-		if col == nil {
-			col = &boardColumn{Name: m.Status, Category: m.StatusCategory, Issues: []boardIssue{}}
-			byName[m.Status] = col
-			columns = append(columns, col)
 		}
 		prio := ""
 		if is.Fields.Priority != nil {
 			prio = is.Fields.Priority.Name
 		}
 		col.Issues = append(col.Issues, boardIssue{
-			Key: is.Key, Summary: m.Summary, Type: m.IssueType, Priority: prio, URL: m.URL, Updated: m.UpdatedAt,
-			Session: latest[is.Key].Badge(), Mine: e.mine, Subtasks: subs, Sprint: sprint,
+			Key: is.Key, Summary: m.Summary, Type: m.IssueType, Priority: prio, Status: m.Status, StatusCategory: m.StatusCategory,
+			URL: m.URL, Updated: m.UpdatedAt, Session: latest[is.Key].Badge(), Mine: e.mine, Subtasks: subs, Sprint: sprint,
 		})
 	}
-	sort.SliceStable(columns, func(i, j int) bool {
-		return categoryRank(columns[i].Category) < categoryRank(columns[j].Category)
-	})
 	writeJSON(w, http.StatusOK, map[string]any{
 		"columns":   columns,
 		"sprints":   sortedSprints(sprints),

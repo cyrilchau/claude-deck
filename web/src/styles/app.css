@@ -68,6 +68,12 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stro
 .state.done{background:var(--done-bg);color:var(--done)} .state.done i{background:var(--done)}
 .prio{color:var(--text-3)}
 .card-foot .elapsed{margin-left:auto;font-variant-numeric:tabular-nums}
+.card-wrap{position:relative}
+.status-row{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card-wrap .card-action{position:absolute;right:12px;bottom:9px}
+.card-wrap .card-foot{min-height:22px;padding-right:96px}
+.status-tag{height:18px;font-size:11px;color:var(--text-3)}
+.btn.sm{height:22px;padding:0 8px;font-size:12px}
 .empty-col{color:var(--text-3);text-align:center;padding:18px 0;font-size:12px}
 
 /* skeleton */
@@ -230,7 +236,9 @@ button.select:hover{background:var(--hover)}
 .form-errors{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;line-height:1.5}
 .confirm-block{display:flex;flex-direction:column;gap:4px;margin-top:10px;color:var(--text)}
 .confirm-block .preview{max-height:140px}
-.toast{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(24,24,27,.12);z-index:35}
+.toast{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;max-width:min(520px,calc(100% - 32px));padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(24,24,27,.12);z-index:60}
+.toast.err{border-color:var(--danger)}
+.toast .icon-btn.sm{width:20px;height:20px;flex:none}
 
 /* chats */
 .sess-list .bar .new-chat{margin-left:auto}

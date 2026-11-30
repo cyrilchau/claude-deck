@@ -281,7 +281,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	}
 	if store.IsChatKey(key) {
 		c.cwd, c.prompt = c.ws.Path, strings.TrimSpace(cs.ExtraInfo)
-		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt, cs.PermissionMode)
+		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt, cs.PermissionMode, c.ws.Path)
 		c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
 		return c, nil
 	}
@@ -319,7 +319,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	}
 	c.prompt = composer.Prompt(in)
 	c.argv = composer.LaunchArgs(composer.Launch{
-		SessionID: sessionID, Key: key, Summary: card.Summary, Cwd: c.cwd, WorkspacePath: c.ws.Path, Prompt: c.prompt,
+		SessionID: sessionID, Key: key, Summary: card.Summary, WorkspacePath: c.ws.Path, Prompt: c.prompt,
 		PermissionMode: cs.PermissionMode,
 	})
 	c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
@@ -388,7 +388,33 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
-	s.respondSession(w, r, id)
+	jiraErr := s.startWork(r.Context(), key)
+	sess, err := s.Store.GetSession(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	s.publish("session", sess)
+	writeJSON(w, http.StatusOK, struct {
+		*store.Session
+		JiraError string `json:"jiraError,omitempty"`
+	}{sess, jiraErr})
+}
+
+// startWork moves a Todo ticket to Developing once its session runs; a failure is returned for the UI, not fatal.
+func (s *Server) startWork(ctx context.Context, key string) string {
+	if store.IsChatKey(key) {
+		return ""
+	}
+	card, err := s.Store.GetCard(ctx, key)
+	if err != nil || columnOf(card.Status, card.StatusCategory) != colTodo {
+		return ""
+	}
+	if err := s.moveCard(ctx, key, "Developing"); err != nil {
+		s.Log.Warn("move to developing", "key", key, "err", jiraReason(err))
+		return jiraReason(err)
+	}
+	return ""
 }
 
 // execute composes and launches a new session for the card and records it.

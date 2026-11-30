@@ -53,7 +53,7 @@ func Defaults() Config {
 		Jira: Jira{
 			BaseURL:         "https://giaohangnhanh.atlassian.net",
 			KeychainService: "claude-deck-jira",
-			JQL:             "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC",
+			JQL:             "assignee = currentUser() AND (statusCategory != Done OR (status in (Done, Live) AND updated >= -14d)) ORDER BY updated DESC",
 		},
 		Accounts: []Account{
 			{ID: "ghn", Label: "GHN", ConfigDir: "~/.claude-ghn"},

@@ -93,7 +93,7 @@ func permissionArgs(mode string) []string {
 }
 
 type Launch struct {
-	SessionID, Key, Summary, Cwd, WorkspacePath, Prompt, PermissionMode string
+	SessionID, Key, Summary, WorkspacePath, Prompt, PermissionMode string
 }
 
 // LaunchArgs is the argv for a new interactive claude session.
@@ -104,13 +104,14 @@ func LaunchArgs(l Launch) []string {
 	}
 	args := []string{"claude", "--session-id", l.SessionID, "-n", name}
 	args = append(args, permissionArgs(l.PermissionMode)...)
-	args = append(args, memorySettings(l.Cwd, l.WorkspacePath)...)
+	args = append(args, memorySettings(l.WorkspacePath)...)
 	return append(args, "/savvy-flow:savvy-flow "+l.Prompt)
 }
 
 // ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.
-func ChatArgs(sessionID, name, message, permissionMode string) []string {
+func ChatArgs(sessionID, name, message, permissionMode, workspacePath string) []string {
 	args := append([]string{"claude", "--session-id", sessionID, "-n", name}, permissionArgs(permissionMode)...)
+	args = append(args, memorySettings(workspacePath)...)
 	if message != "" {
 		args = append(args, message)
 	}
@@ -118,14 +119,15 @@ func ChatArgs(sessionID, name, message, permissionMode string) []string {
 }
 
 // ResumeArgs is the argv resuming session id in the same cwd.
-func ResumeArgs(id, cwd, workspacePath, permissionMode string) []string {
+func ResumeArgs(id, workspacePath, permissionMode string) []string {
 	args := append([]string{"claude", "--resume", id}, permissionArgs(permissionMode)...)
-	return append(args, memorySettings(cwd, workspacePath)...)
+	return append(args, memorySettings(workspacePath)...)
 }
 
-// memorySettings keeps auto-memory on the workspace when claude runs elsewhere (card dirs).
-func memorySettings(cwd, workspacePath string) []string {
-	if cwd == "" || cwd == workspacePath {
+// memorySettings names the workspace's real memory dir: account config dirs reach it through a
+// symlink into ~/.claude, and writing through that link makes Claude Code ask for permission.
+func memorySettings(workspacePath string) []string {
+	if workspacePath == "" {
 		return nil
 	}
 	b, _ := json.Marshal(map[string]string{"autoMemoryDirectory": workspace.MemoryDir(workspacePath)})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -18,6 +19,7 @@ func init() {
 		mux.HandleFunc("POST /api/jira/issues", s.handleCreateIssue)
 		mux.HandleFunc("GET /api/cards/{key}/transitions", s.handleTransitions)
 		mux.HandleFunc("POST /api/cards/{key}/transitions", s.handleTransition)
+		mux.HandleFunc("POST /api/cards/{key}/status", s.handleMoveCard)
 	})
 }
 
@@ -189,4 +191,71 @@ func (s *Server) handleTransition(w http.ResponseWriter, r *http.Request) {
 	s.Log.Info("transitioned issue", "key", key, "transition", body.ID)
 	s.refreshMirror(r.Context(), c, key)
 	writeJSON(w, http.StatusOK, map[string]string{"key": key})
+}
+
+// moveTargets are the statuses a click moves a ticket to without a confirm dialog.
+var moveTargets = []string{"Developing", "Ready for Test"}
+
+type noTransitionError struct{ key, target string }
+
+func (e noTransitionError) Error() string {
+	return fmt.Sprintf("%s has no transition to %s", e.key, e.target)
+}
+
+// moveCard transitions key to the status named target (case-insensitive) and refreshes its mirror.
+func (s *Server) moveCard(ctx context.Context, key, target string) error {
+	c, err := s.Jira(ctx)
+	if err != nil {
+		return err
+	}
+	ts, err := c.Transitions(ctx, key)
+	if err != nil {
+		return err
+	}
+	for _, t := range ts {
+		if !strings.EqualFold(t.To.Name, target) {
+			continue
+		}
+		if err := c.Transition(ctx, key, t.ID); err != nil {
+			return err
+		}
+		s.Log.Info("moved issue", "key", key, "to", t.To.Name)
+		s.refreshMirror(ctx, c, key)
+		return nil
+	}
+	return noTransitionError{key, target}
+}
+
+func (s *Server) handleMoveCard(w http.ResponseWriter, r *http.Request) {
+	key, ok := jiraCardKey(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json: "+err.Error())
+		return
+	}
+	target := ""
+	for _, t := range moveTargets {
+		if strings.EqualFold(strings.TrimSpace(body.Status), t) {
+			target = t
+		}
+	}
+	if target == "" {
+		writeError(w, http.StatusBadRequest, "status must be one of "+strings.Join(moveTargets, ", "))
+		return
+	}
+	err := s.moveCard(r.Context(), key, target)
+	var nt noTransitionError
+	switch {
+	case errors.As(err, &nt):
+		writeError(w, http.StatusConflict, nt.Error())
+	case err != nil:
+		writeJiraWriteError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]string{"key": key, "status": target})
+	}
 }

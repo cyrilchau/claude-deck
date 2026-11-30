@@ -253,7 +253,8 @@ func TestExecuteResumeStop(t *testing.T) {
 	}
 	id := sess["id"].(string)
 	args := readArgs(t, f, "--session-id")
-	if args[1] != id || args[3] != "BO-1 · Sửa lỗi it's" || !strings.HasPrefix(args[4], "/savvy-flow:savvy-flow https://j/browse/BO-1") {
+	if args[1] != id || args[3] != "BO-1 · Sửa lỗi it's" || args[4] != "--settings" || !strings.Contains(args[5], "autoMemoryDirectory") ||
+		!strings.HasPrefix(args[6], "/savvy-flow:savvy-flow https://j/browse/BO-1") {
 		t.Fatalf("args = %q", args)
 	}
 	if !strings.Contains(strings.Join(args, "\n"), "Extra context:\nit's $(echo no)") {

@@ -5,6 +5,7 @@ import { useAuth, useBoard, useDeckEvents } from './api/queries'
 import type { BoardIssue } from './api/types'
 import { IconSprite } from './components/Icon'
 import { Sidebar } from './components/Sidebar'
+import { Toaster } from './components/Toaster'
 import { SetupScreen } from './features/auth/SetupScreen'
 import { BoardColumns, Toolbar } from './features/board/BoardView'
 import { BoardSkeleton } from './features/board/BoardSkeleton'
@@ -34,10 +35,10 @@ export default function App() {
   const total = board.data ? board.data.columns.reduce((n, c) => n + c.issues.length, 0) : null
   const shown = filtered ? filtered.columns.reduce((n, c) => n + c.issues.length, 0) : null
 
-  let found: { issue: BoardIssue; category: string } | undefined
+  let found: { issue: BoardIssue; category: string; column: string } | undefined
   for (const c of board.data?.columns ?? []) {
     const is = c.issues.find((i) => i.key === selected)
-    if (is) found = { issue: is, category: c.category }
+    if (is) found = { issue: is, category: c.category, column: c.name }
   }
 
   // A 401 on the board means the token went bad after /api/auth passed.
@@ -119,10 +120,17 @@ export default function App() {
             />
             <div className="scroll">{content}</div>
             {selected && (
-              <CardPanel key={selected} issueKey={selected} boardIssue={found?.issue} category={found?.category} />
+              <CardPanel
+                key={selected}
+                issueKey={selected}
+                boardIssue={found?.issue}
+                category={found?.category}
+                column={found?.column}
+              />
             )}
           </>
         )}
+        <Toaster />
       </main>
     </div>
   )

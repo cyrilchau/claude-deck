@@ -46,5 +46,5 @@ export function filterBoard(board: Board, query: string, sprint: SprintFilter = 
       (is) => inSprint(is, sprint) && (!q || is.key.toLowerCase().includes(q) || is.summary.toLowerCase().includes(q)),
     ),
   }))
-  return { ...board, columns: sprint === 'all' ? columns : columns.filter((c) => c.issues.length > 0) }
+  return { ...board, columns }
 }

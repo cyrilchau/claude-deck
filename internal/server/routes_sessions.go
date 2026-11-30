@@ -73,7 +73,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}
-	argv := composer.ResumeArgs(sess.ID, cwd, ws.Path, mode)
+	argv := composer.ResumeArgs(sess.ID, ws.Path, mode)
 	if store.IsChatKey(sess.CardKey) && sess.Summary != "" {
 		argv = append(argv, "-n", sess.Summary)
 	}

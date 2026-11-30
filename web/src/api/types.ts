@@ -34,6 +34,9 @@ export interface BoardIssue {
   summary: string
   type: string
   priority: string
+  /** Jira status name; the column groups several (Testing holds Ready for Test and Testing). */
+  status: string
+  statusCategory: string
   url: string
   updated: string
   session: Session | null

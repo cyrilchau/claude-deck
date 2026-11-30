@@ -12,7 +12,7 @@ export function Column({ column, selected }: { column: BoardColumn; selected: st
       {column.issues.length === 0 ? (
         <div className="empty-col">No tickets in {column.name.toLowerCase()}</div>
       ) : (
-        column.issues.map((is) => <IssueCard key={is.key} issue={is} selected={is.key === selected} />)
+        column.issues.map((is) => <IssueCard key={is.key} issue={is} column={column.name} selected={is.key === selected} />)
       )}
     </div>
   )
