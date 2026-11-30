@@ -70,6 +70,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/store/chats.go` — local chat cards: create (counter-allocated key), rename, delete with their rows
 - `internal/store/migrations/0005_counters.sql` — `counters` (next chat number)
 - `internal/store/migrations/0006_permission_mode.sql` — `cards.permission_mode`, `sessions.permission_mode`
+- `internal/store/migrations/0007_session_plan.sql` — `sessions.plan`, `plan_at`, `plan_pending` (plan submitted for approval)
 - `web/src/lib/permissionMode.ts` — permission mode options, labels and the Bypass warning
 - `internal/server/chats_test.go` — chat create/rename/delete, no Jira calls, board skips chat keys
 - `web/src/features/chat/NewChatDialog.tsx` — New chat form (Sessions header and sidebar)
@@ -79,4 +80,6 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/routes_review.go` — `GET /api/cards/{key}/review`, `POST /api/cards/{key}/review/send` (tmux bracketed paste), card dir / repo dir resolution
 - `internal/server/routes_open.go` — `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` (VS Code / iTerm / Terminal via `open -a`)
 - `internal/server/review_test.go` — review route, send to a `cat` pane, open endpoints argv
+- `internal/server/routes_plan.go` — `GET /api/cards/{key}/plan`, `POST /api/cards/{key}/plan/feedback` (Escape, then bracketed paste); `plan_test.go`
+- `web/src/features/plan/` — PlanView (`#/plan/<KEY>`: plan lines with line comments, Feedback panel), plan.ts (line kinds, plan hash, message builder)
 - `web/src/features/review/` — ReviewView (`#/review/<KEY>`: header, repo tabs, file list, Review panel), FileDiff (unified diff, line comments), patch.ts (patch parser), store.ts (localStorage comments/viewed, message builder)

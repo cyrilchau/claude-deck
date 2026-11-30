@@ -227,3 +227,42 @@ func TestHookEventsCapped(t *testing.T) {
 		t.Fatalf("rows = %d", n)
 	}
 }
+
+func TestHandlerTracksPlan(t *testing.T) {
+	ctx := context.Background()
+	x := newHarness(t)
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read"}`)
+	pubs := len(x.pubs)
+
+	// Another tool's PreToolUse is ignored.
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}`)
+	if s := x.status(t, "s1"); s.HasPlan || s.PlanPending || len(x.pubs) != pubs {
+		t.Fatalf("Bash PreToolUse touched the plan: %+v, pubs %d", s, len(x.pubs))
+	}
+
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"PreToolUse","tool_name":"ExitPlanMode","tool_input":{"plan":"# Plan\n- step"}}`)
+	s := x.status(t, "s1")
+	if !s.HasPlan || !s.PlanPending || s.Status != "running" || len(x.pubs) != pubs+1 {
+		t.Fatalf("after ExitPlanMode: %+v, pubs %d", s, len(x.pubs))
+	}
+	if plan, at, err := x.st.SessionPlan(ctx, "s1"); err != nil || plan != "# Plan\n- step" || at == "" {
+		t.Fatalf("plan = %q %q %v", plan, at, err)
+	}
+	// The approval dialog's notification keeps the plan pending.
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"Notification","message":"Claude Code needs your approval for the plan"}`)
+	if s := x.status(t, "s1"); !s.PlanPending || s.Status != "waiting" {
+		t.Fatalf("after notification: %+v", s)
+	}
+
+	for _, ev := range []string{
+		`{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"ExitPlanMode"}`,
+		`{"session_id":"s1","hook_event_name":"UserPromptSubmit"}`,
+		`{"session_id":"s1","hook_event_name":"Stop"}`,
+	} {
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"PreToolUse","tool_name":"ExitPlanMode","tool_input":{"plan":"v2"}}`)
+		x.post(t, "none", ev)
+		if s := x.status(t, "s1"); s.PlanPending || !s.HasPlan {
+			t.Fatalf("%s left the plan pending: %+v", ev, s)
+		}
+	}
+}

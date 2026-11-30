@@ -15,7 +15,10 @@ import (
 )
 
 // Events are the hook events the deck subscribes to.
-var Events = []string{"SessionStart", "UserPromptSubmit", "PostToolUse", "Notification", "Stop", "SessionEnd"}
+var Events = []string{"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "Stop", "SessionEnd"}
+
+// matchers limits an event to some tools: PreToolUse is only there to read the plan ExitPlanMode submits.
+var matchers = map[string]string{"PreToolUse": "ExitPlanMode"}
 
 // Command is the hook command posting the payload to the deck on port.
 func Command(port int) string {
@@ -147,7 +150,12 @@ func Merge(src []byte, cmd string, install bool) ([]byte, error) {
 		Command string `json:"command"`
 		Async   bool   `json:"async"`
 	}
-	entry := marshal(map[string][]hook{"hooks": {{"command", cmd, true}}})
+	entryFor := func(event string) json.RawMessage {
+		return marshal(struct {
+			Matcher string `json:"matcher,omitempty"`
+			Hooks   []hook `json:"hooks"`
+		}{matchers[event], []hook{{"command", cmd, true}}})
+	}
 	strip := func(event string) ([]json.RawMessage, bool, error) {
 		raw, ok := hooks.get(event)
 		if !ok {
@@ -171,7 +179,7 @@ func Merge(src []byte, cmd string, install bool) ([]byte, error) {
 			if err != nil {
 				return nil, err
 			}
-			hooks.set(ev, marshal(append(kept, entry)))
+			hooks.set(ev, marshal(append(kept, entryFor(ev))))
 		}
 	} else {
 		removed := false

@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { StatePill } from '../../components/StatePill'
 import { permissionModeLabel } from '../../lib/permissionMode'
-import { reviewHref } from '../../lib/route'
+import { planHref, reviewHref } from '../../lib/route'
 import type { TermState } from './Terminal'
 
 const Terminal = lazy(() => import('./Terminal').then((m) => ({ default: m.Terminal })))
@@ -67,6 +67,16 @@ export function TerminalPane({ cardKey, session, onExecute }: {
         {modeLabel && <span className="term-chip" title="Permission mode">{modeLabel}</span>}
         <span className="sp" />
         {itermError && <span className="err" title={itermError}>{itermError}</span>}
+        {session?.hasPlan && (
+          <a
+            className={session.planPending && session.status === 'waiting' ? 'term-btn plan-due' : 'term-btn'}
+            href={planHref(cardKey)}
+            title="Read the plan and comment on it"
+          >
+            <Icon name="file" size={14} />
+            Plan
+          </a>
+        )}
         <a className="term-btn" href={reviewHref(cardKey)}>
           <Icon name="diff" size={14} />
           Review

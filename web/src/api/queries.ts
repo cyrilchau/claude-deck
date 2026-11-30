@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, IssueType, Preview, Project, Review, Session, SessionRow, Transition, Worktrees } from './types'
+import type { Auth, Board, CardDetail, DeckConfig, IssueType, PlanDoc, Preview, Project, Review, Session, SessionRow, Transition, Worktrees } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -78,7 +78,7 @@ export function useTransitions(key: string, enabled: boolean) {
 
 const badge = (r: SessionRow): Session => ({
   id: r.id, status: r.status, detail: r.detail, startedAt: r.startedAt, accountId: r.accountId, workspaceId: r.workspaceId,
-  permissionMode: r.permissionMode,
+  permissionMode: r.permissionMode, planPending: r.planPending, hasPlan: r.hasPlan,
 })
 
 /**
@@ -106,6 +106,7 @@ export function useDeckEvents() {
         return
       }
       if (!row.cardKey) return
+      qc.invalidateQueries({ queryKey: ['plan', row.cardKey] })
       const b = badge(row)
       qc.setQueryData<Board>(['board'], (old) =>
         old && {
@@ -135,5 +136,14 @@ export function useReview(key: string) {
     queryKey: ['review', key],
     queryFn: () => api<Review>(`/api/cards/${encodeURIComponent(key)}/review`),
     refetchOnWindowFocus: false,
+  })
+}
+
+export function usePlan(key: string) {
+  return useQuery({
+    queryKey: ['plan', key],
+    queryFn: () => api<PlanDoc>(`/api/cards/${encodeURIComponent(key)}/plan`),
+    refetchOnWindowFocus: false,
+    retry: false,
   })
 }

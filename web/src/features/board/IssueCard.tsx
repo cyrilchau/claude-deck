@@ -20,6 +20,7 @@ export function IssueCard({ issue, column, selected }: { issue: BoardIssue; colu
         <span className="key">{issue.key}</span>
         {!issue.mine && issue.subtasks.length > 0 && <span className="tag parent-tag">Parent</span>}
         {issue.status && issue.status.toLowerCase() !== column.toLowerCase() && <span className="tag status-tag">{issue.status}</span>}
+        {s?.planPending && s.status === 'waiting' && <span className="tag plan-tag">Plan to review</span>}
         {s && <StatePill status={s.status} />}
       </div>
       <div className="card-title">{issue.summary}</div>

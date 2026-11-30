@@ -83,7 +83,8 @@ func TestMergeInstallUninstall(t *testing.T) {
 	}
 	var s struct {
 		Hooks map[string][]struct {
-			Hooks []struct {
+			Matcher string `json:"matcher"`
+			Hooks   []struct {
 				Command string `json:"command"`
 				Async   bool   `json:"async"`
 			} `json:"hooks"`
@@ -102,8 +103,12 @@ func TestMergeInstallUninstall(t *testing.T) {
 	if n := len(s.Hooks["Notification"]); n != 2 {
 		t.Fatalf("Notification entries = %d", n)
 	}
-	if n := len(s.Hooks["PreToolUse"]); n != 1 {
-		t.Fatalf("PreToolUse entries = %d", n)
+	// The fixture's own PreToolUse hook stays; the deck's entry only matches ExitPlanMode.
+	if pre := s.Hooks["PreToolUse"]; len(pre) != 2 || pre[0].Hooks[0].Command == cmd || pre[1].Matcher != "ExitPlanMode" {
+		t.Fatalf("PreToolUse entries = %+v", pre)
+	}
+	if m := s.Hooks["PostToolUse"][len(s.Hooks["PostToolUse"])-1].Matcher; m != "" {
+		t.Fatalf("PostToolUse matcher = %q", m)
 	}
 	if !bytes.Contains(out, []byte(`"a": "<&>"`)) || !bytes.Contains(out, []byte(`2>&1 || true`)) {
 		t.Fatalf("HTML escaping leaked:\n%s", out)

@@ -4,7 +4,7 @@ import { useConfig } from '../../api/queries'
 import { Tag } from '../../components/Tag'
 import { accountLabel } from '../../lib/workspace'
 import { relAge } from '../../lib/time'
-import { cardHref, sessionHref } from '../../lib/route'
+import { cardHref, planHref, sessionHref } from '../../lib/route'
 
 /** A waiting session: a board ticket, or a chat that opens in the Sessions view. */
 export interface Waiting {
@@ -42,9 +42,15 @@ export function NeedsYou({ issues }: { issues: Waiting[] }) {
             {is.session.accountId && accountLabel(cfg, is.session.accountId) && <Tag>{accountLabel(cfg, is.session.accountId)}</Tag>}
           </span>
           <span className="when">{relAge(is.session.startedAt)}</span>
-          <a className="btn" href={is.chat ? sessionHref(is.key) : cardHref(is.key)}>
-            Open
-          </a>
+          {is.session.planPending ? (
+            <a className="btn primary" href={planHref(is.key)}>
+              Review plan
+            </a>
+          ) : (
+            <a className="btn" href={is.chat ? sessionHref(is.key) : cardHref(is.key)}>
+              Open
+            </a>
+          )}
         </div>
       ))}
     </div>

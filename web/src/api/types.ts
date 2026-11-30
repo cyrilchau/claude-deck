@@ -14,6 +14,20 @@ export interface Session {
   workspaceId: string
   /** Mode the session was last (re)started with; empty = account default. */
   permissionMode: string
+  /** Claude waits for approval of the plan it submitted (only meaningful while `waiting`). */
+  planPending: boolean
+  hasPlan: boolean
+}
+
+/** `GET /api/cards/{key}/plan`: the latest session's submitted plan. */
+export interface PlanDoc {
+  sessionId: string
+  plan: string
+  at: string
+  /** The approval dialog is open, so feedback can be sent. */
+  pending: boolean
+  summary: string
+  kind: 'chat' | 'ticket'
 }
 
 /** Full session row from `GET /api/sessions`, execute, resume and stop. */

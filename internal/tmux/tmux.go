@@ -176,6 +176,12 @@ func WriteScript(dataDir, key, id string, env map[string]string, cwd string, arg
 	return path, os.Chmod(path, 0o700)
 }
 
+// SendKey presses one tmux key name (e.g. Escape) in the session's pane.
+func (t Tmux) SendKey(ctx context.Context, name, key string) error {
+	_, err := t.run(ctx, "send-keys", "-t", paneTarget(name), key)
+	return err
+}
+
 // Paste delivers text as one bracketed paste into the session's pane, then presses Enter.
 func (t Tmux) Paste(ctx context.Context, name, buffer, text string) error {
 	load := t.Command(ctx, "load-buffer", "-b", buffer, "-")

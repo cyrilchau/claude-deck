@@ -9,11 +9,12 @@ function subscribe(cb: () => void) {
 
 const useHash = () => useSyncExternalStore(subscribe, () => window.location.hash)
 
-export type View = 'board' | 'sessions' | 'review'
+export type View = 'board' | 'sessions' | 'review' | 'plan'
 
 export function useView(): View {
   const hash = useHash()
   if (/^#\/sessions(\/|$)/.test(hash)) return 'sessions'
+  if (/^#\/plan\//.test(hash)) return 'plan'
   return /^#\/review\//.test(hash) ? 'review' : 'board'
 }
 
@@ -51,6 +52,15 @@ export const reviewHref = (key: string) => `#/review/${key}`
 /** Returns the card key from `#/review/<KEY>`, or null. */
 export function useReviewRoute(): string | null {
   const m = /^#\/review\/([^/]+)$/.exec(useHash())
+  const key = m?.[1] ? decodeURIComponent(m[1]) : ''
+  return keyRE.test(key) ? key : null
+}
+
+export const planHref = (key: string) => `#/plan/${key}`
+
+/** Returns the card key from `#/plan/<KEY>`, or null. */
+export function usePlanRoute(): string | null {
+  const m = /^#\/plan\/([^/]+)$/.exec(useHash())
   const key = m?.[1] ? decodeURIComponent(m[1]) : ''
   return keyRE.test(key) ? key : null
 }

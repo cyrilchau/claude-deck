@@ -8,6 +8,7 @@ export function useApplySession(key: string) {
     const badge: Session = {
       id: row.id, status: row.status, detail: row.detail, startedAt: row.startedAt,
       accountId: row.accountId, workspaceId: row.workspaceId, permissionMode: row.permissionMode,
+      planPending: row.planPending, hasPlan: row.hasPlan,
     }
     qc.setQueryData<CardDetail>(['card', key], (old) => (old ? { ...old, session: badge } : old))
     qc.invalidateQueries({ queryKey: ['card', key] })

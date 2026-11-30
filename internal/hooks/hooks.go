@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os/exec"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,14 +18,16 @@ import (
 
 // Payload holds the Claude Code hook input fields the deck reads.
 type Payload struct {
-	SessionID        string `json:"session_id"`
-	Event            string `json:"hook_event_name"`
-	Message          string `json:"message"`
-	NotificationType string `json:"notification_type"`
-	Source           string `json:"source"`
-	Reason           string `json:"reason"`
-	Cwd              string `json:"cwd"`
-	TranscriptPath   string `json:"transcript_path"`
+	SessionID        string          `json:"session_id"`
+	Event            string          `json:"hook_event_name"`
+	Message          string          `json:"message"`
+	NotificationType string          `json:"notification_type"`
+	Source           string          `json:"source"`
+	Reason           string          `json:"reason"`
+	Cwd              string          `json:"cwd"`
+	TranscriptPath   string          `json:"transcript_path"`
+	ToolName         string          `json:"tool_name"`
+	ToolInput        json.RawMessage `json:"tool_input"`
 }
 
 const turnDetail = "Your turn"
@@ -57,6 +60,7 @@ func Next(cur string, p Payload) (status, detail string, ok bool) {
 const (
 	maxBody    = 8 << 20
 	maxStored  = 64 << 10
+	maxPlan    = 200 << 10
 	notifyWait = 10 * time.Second
 )
 
@@ -102,7 +106,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := h.Store.InsertHookEvent(ctx, p.SessionID, p.Event, string(stored)); err != nil {
 		h.Log.Error("hook: store event", "err", err)
 	}
-	if err := h.apply(ctx, sess, p); err != nil {
+	planChanged, err := h.trackPlan(ctx, sess, p)
+	if err != nil {
+		h.Log.Error("hook: plan", "session", sess.ID, "err", err)
+	}
+	if err := h.apply(ctx, sess, p, planChanged); err != nil {
 		h.Log.Error("hook: apply", "session", sess.ID, "err", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -136,20 +144,45 @@ func (h *Handler) match(ctx context.Context, p Payload, card string) (*store.Ses
 	return sess, nil
 }
 
-func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload) error {
+// trackPlan keeps the plan ExitPlanMode submits and clears its pending flag once Claude moves on
+// (the approval dialog blocks every tool and prompt until it is answered); it reports a change.
+func (h *Handler) trackPlan(ctx context.Context, sess *store.Session, p Payload) (bool, error) {
+	if p.Event == "PreToolUse" && p.ToolName == "ExitPlanMode" {
+		var in struct {
+			Plan string `json:"plan"`
+		}
+		if json.Unmarshal(p.ToolInput, &in) != nil || strings.TrimSpace(in.Plan) == "" {
+			return false, nil
+		}
+		if len(in.Plan) > maxPlan {
+			in.Plan = strings.ToValidUTF8(in.Plan[:maxPlan], "")
+		}
+		return true, h.Store.SetSessionPlan(ctx, sess.ID, in.Plan)
+	}
+	switch p.Event {
+	case "PostToolUse", "UserPromptSubmit", "Stop", "SessionEnd":
+		if sess.PlanPending {
+			return true, h.Store.ClearPlanPending(ctx, sess.ID)
+		}
+	}
+	return false, nil
+}
+
+func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload, planChanged bool) error {
 	status, detail, ok := Next(sess.Status, p)
 	if !ok || (status == sess.Status && detail == sess.Detail) {
-		return h.Store.TouchSession(ctx, sess.ID)
+		if err := h.Store.TouchSession(ctx, sess.ID); err != nil || !planChanged {
+			return err
+		}
+		_, err := h.publish(ctx, sess.ID)
+		return err
 	}
 	if err := h.Store.SetSessionStatus(ctx, sess.ID, status, detail); err != nil {
 		return err
 	}
-	updated, err := h.Store.GetSession(ctx, sess.ID)
+	updated, err := h.publish(ctx, sess.ID)
 	if err != nil {
 		return err
-	}
-	if h.Publish != nil {
-		h.Publish("session", updated)
 	}
 	if status == "waiting" && sess.Status != "waiting" && h.Notify != nil {
 		title := updated.CardKey + " · " + updated.Summary
@@ -159,6 +192,17 @@ func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload) err
 		go h.Notify(detail, title)
 	}
 	return nil
+}
+
+func (h *Handler) publish(ctx context.Context, id string) (*store.Session, error) {
+	updated, err := h.Store.GetSession(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if h.Publish != nil {
+		h.Publish("session", updated)
+	}
+	return updated, nil
 }
 
 // Osascript shows a macOS notification; text goes in as argv, never into the script.

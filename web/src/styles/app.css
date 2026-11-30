@@ -329,3 +329,25 @@ button.select:hover{background:var(--hover)}
 .ws-err{display:block;padding:2px 8px 4px 24px;overflow-wrap:anywhere}
 a.term-btn{text-decoration:none}
 @media (max-width:1180px){.rv-body{grid-template-columns:minmax(0,1fr) 260px}.rv-split{grid-template-columns:200px minmax(0,1fr)}}
+
+/* Plan review */
+.pl-doc{overflow:auto;padding:12px 16px 24px;min-width:0}
+.pl-meta{font-size:12px;margin:0 0 8px}
+.pl-lines{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);table-layout:fixed}
+.pl-lines col.c-ln{width:48px}
+.pl-lines td{vertical-align:top}
+.pl-lines td.ln{padding:0;text-align:right;border-right:1px solid var(--line);background:var(--sunken)}
+.pl-lines td.ln button{width:100%;border:0;background:none;padding:3px 8px;font:12px/20px "Geist Mono",ui-monospace,monospace;color:var(--text-3);text-align:right;cursor:pointer}
+.pl-lines td.ln button:hover{color:var(--text);background:var(--hover)}
+.pl-text{padding:3px 12px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pl-h1 .pl-text{font-size:17px;font-weight:600;padding-top:10px}
+.pl-h2 .pl-text{font-size:15px;font-weight:600;padding-top:8px}
+.pl-h3 .pl-text{font-weight:600}
+.pl-code .pl-text,.pl-fence .pl-text,.pl-table .pl-text{font:12px/20px "Geist Mono",ui-monospace,monospace;background:var(--sunken)}
+.pl-fence .pl-text{color:var(--text-3)}
+.pl-quote .pl-text{color:var(--text-2);border-left:3px solid var(--line-strong)}
+.pl-lines tr.cm-row td{padding:6px 12px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pl-waiting{border-color:var(--waiting);color:var(--waiting)}
+.pl-note{font-size:12px;margin:10px 0 0}
+.plan-tag{height:18px;font-size:11px;border-color:var(--waiting);color:var(--waiting)}
+.term-btn.plan-due{color:var(--waiting);border-color:var(--waiting)}
