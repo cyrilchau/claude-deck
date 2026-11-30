@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Board } from '../../api/types'
+import type { Board, Sprint } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { NewTicketDialog } from '../adhoc/NewTicketDialog'
 import { Column } from './Column'
+import type { SprintFilter as Filter } from './filter'
 import { NeedsYou, type Waiting } from './NeedsYou'
+import { SprintFilter } from './SprintFilter'
 
-export function Toolbar({ count, query, onQuery, onRefresh, refreshing }: {
+export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }: {
   count: number | null
+  sprint: { sprints: Sprint[]; value: Filter; onChange: (f: Filter) => void } | null
   query: string
   onQuery: (q: string) => void
   onRefresh: (() => void) | null
@@ -24,6 +27,7 @@ export function Toolbar({ count, query, onQuery, onRefresh, refreshing }: {
       <h1>
         My tickets{count !== null && <span>{count}</span>}
       </h1>
+      {sprint && <SprintFilter {...sprint} />}
       <label className="search">
         <Icon name="search" />
         <input
@@ -66,10 +70,11 @@ export function Toolbar({ count, query, onQuery, onRefresh, refreshing }: {
   )
 }
 
-export function BoardColumns({ board, selected }: { board: Board; selected: string | null }) {
+/** `needs` feeds the Needs you panel, which ignores the sprint filter. */
+export function BoardColumns({ board, needs, selected }: { board: Board; needs: Board; selected: string | null }) {
   const waiting = useMemo(
-    () => board.columns.flatMap((c) => c.issues).filter((is): is is Waiting => is.session?.status === 'waiting'),
-    [board],
+    () => needs.columns.flatMap((c) => c.issues).filter((is): is is Waiting => is.session?.status === 'waiting'),
+    [needs],
   )
   return (
     <>

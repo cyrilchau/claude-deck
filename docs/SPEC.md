@@ -149,6 +149,7 @@ cards (
   repos TEXT,                        -- JSON array of repo rel-paths to isolate (B5)
   extra_info TEXT,
   card_dir TEXT,                     -- B5
+  subtasks TEXT,                     -- JSON [{key, summary, status, statusCategory}], the user's sub-tasks
   created_at TEXT, modified_at TEXT
 )
 sessions (
@@ -170,6 +171,8 @@ hook_events (id INTEGER PRIMARY KEY, session_id TEXT, event TEXT, payload TEXT, 
 
 ### 7.1 Board (B1)
 UI calls `/api/auth`; if the Keychain item is missing it shows the setup steps (create token at id.atlassian.com, `security add-generic-password -s claude-deck-jira -a <email> -w`). Otherwise `/api/board` runs the JQL (fields: summary, status, issuetype, project, updated, priority), upserts `cards`, and returns columns ordered by status category (To Do → In Progress → other) then by first appearance. Clicking a card opens the drawer with details.
+
+Scope rules: cards are standard issues only (`issuetype.hierarchyLevel == 0`); epics are dropped. A sub-task from the JQL rolls up to its parent, which becomes the card (fetched with one `key in (...)` search when not in the result, whatever its status or assignee) carrying `subtasks` (the user's only, also stored in `cards.subtasks` and listed in the prompt). `mine` is true when the card itself matched the JQL. Each issue carries `sprint` (from the sprint field found via `/rest/api/3/field`, default `customfield_10020`): its active sprint, else its earliest future one, else `null`; a rolled-up parent without one takes its sub-tasks'. The response lists `sprints` (active first, then future by id). The toolbar sprint filter (Current sprint / each future sprint / Backlog / All tickets, saved in `localStorage`) filters on the client; it defaults to the current sprint, or All tickets when none is active, and hides empty columns. Needs you and sidebar counts ignore it.
 
 ### 7.2 Compose and execute (B2)
 Drawer: account picker (default `defaultAccount`), workspace picker, repos (multi-select from discovery, used in prompt in B2 and for worktrees in B5), base branch (free text, default `master`), ticket branch (from template, editable), extra info textarea, knowledge (file upload + links), live prompt preview. Execute:

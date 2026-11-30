@@ -9,7 +9,7 @@ import { SetupScreen } from './features/auth/SetupScreen'
 import { BoardColumns, Toolbar } from './features/board/BoardView'
 import { BoardSkeleton } from './features/board/BoardSkeleton'
 import { ErrorBanner } from './features/board/ErrorBanner'
-import { filterBoard } from './features/board/filter'
+import { effectiveFilter, filterBoard, loadSprintFilter, saveSprintFilter } from './features/board/filter'
 import { CardPanel } from './features/card/CardPanel'
 import { SessionsView } from './features/sessions/SessionsView'
 import { useCardRoute, useView } from './lib/route'
@@ -24,8 +24,11 @@ export default function App() {
   const selected = useCardRoute()
   const view = useView()
   const [query, setQuery] = useState('')
+  const [savedSprint, setSavedSprint] = useState(loadSprintFilter)
+  const sprint = board.data ? effectiveFilter(board.data, savedSprint) : 'all'
 
-  const filtered = useMemo(() => (board.data ? filterBoard(board.data, query) : null), [board.data, query])
+  const searched = useMemo(() => (board.data ? filterBoard(board.data, query) : null), [board.data, query])
+  const filtered = useMemo(() => (board.data ? filterBoard(board.data, query, sprint) : null), [board.data, query, sprint])
   const total = board.data ? board.data.columns.reduce((n, c) => n + c.issues.length, 0) : null
   const shown = filtered ? filtered.columns.reduce((n, c) => n + c.issues.length, 0) : null
 
@@ -67,11 +70,11 @@ export default function App() {
     content = (
       <>
         <ErrorBanner message={board.error.message} onRetry={() => board.refetch()} />
-        {filtered && <BoardColumns board={filtered} selected={selected} />}
+        {filtered && searched && <BoardColumns board={filtered} needs={searched} selected={selected} />}
       </>
     )
-  } else if (filtered) {
-    content = <BoardColumns board={filtered} selected={selected} />
+  } else if (filtered && searched) {
+    content = <BoardColumns board={filtered} needs={searched} selected={selected} />
   } else {
     content = <BoardSkeleton />
   }
@@ -86,7 +89,19 @@ export default function App() {
         ) : (
           <>
             <Toolbar
-              count={query ? shown : total}
+              count={shown}
+              sprint={
+                board.data
+                  ? {
+                      sprints: board.data.sprints,
+                      value: sprint,
+                      onChange: (f) => {
+                        saveSprintFilter(f)
+                        setSavedSprint(f)
+                      },
+                    }
+                  : null
+              }
               query={query}
               onQuery={setQuery}
               onRefresh={board.data ? () => board.refetch() : null}

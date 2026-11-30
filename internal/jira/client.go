@@ -191,8 +191,13 @@ type Fields struct {
 			Name string `json:"name"`
 		} `json:"statusCategory"`
 	} `json:"status"`
-	IssueType named `json:"issuetype"`
-	Project   struct {
+	IssueType struct {
+		Name           string `json:"name"`
+		Subtask        bool   `json:"subtask"`
+		HierarchyLevel int    `json:"hierarchyLevel"`
+	} `json:"issuetype"`
+	Parent  *Parent `json:"parent"`
+	Project struct {
 		Key  string `json:"key"`
 		Name string `json:"name"`
 	} `json:"project"`
@@ -201,21 +206,109 @@ type Fields struct {
 	Description json.RawMessage `json:"description"`
 }
 
+type Parent struct {
+	Key    string `json:"key"`
+	Fields struct {
+		Summary string `json:"summary"`
+		Status  struct {
+			Name           string `json:"name"`
+			StatusCategory struct {
+				Key string `json:"key"`
+			} `json:"statusCategory"`
+		} `json:"status"`
+	} `json:"fields"`
+}
+
 type Issue struct {
 	Key    string `json:"key"`
 	Fields Fields `json:"fields"`
+	raw    map[string]json.RawMessage
 }
 
-const searchFields = "summary,status,issuetype,project,updated,priority"
+func (is *Issue) UnmarshalJSON(b []byte) error {
+	var v struct {
+		Key    string          `json:"key"`
+		Fields json.RawMessage `json:"fields"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	is.Key = v.Key
+	if len(v.Fields) == 0 || string(v.Fields) == "null" {
+		return nil
+	}
+	if err := json.Unmarshal(v.Fields, &is.Fields); err != nil {
+		return err
+	}
+	return json.Unmarshal(v.Fields, &is.raw)
+}
+
+// Standard is a work item executed as one unit: not a sub-task, not an epic.
+func (is Issue) Standard() bool {
+	return !is.IsSubtask() && is.Fields.IssueType.HierarchyLevel == 0
+}
+
+func (is Issue) IsSubtask() bool {
+	return is.Fields.IssueType.Subtask || is.Fields.IssueType.HierarchyLevel < 0
+}
+
+type Sprint struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	State string `json:"state"`
+}
+
+// Sprints decodes the sprint custom field; malformed values read as none.
+func (is Issue) Sprints(field string) []Sprint {
+	var out []Sprint
+	if raw, ok := is.raw[field]; ok {
+		_ = json.Unmarshal(raw, &out)
+	}
+	return out
+}
+
+const (
+	searchFields        = "summary,status,issuetype,project,updated,priority"
+	defaultSprintField  = "customfield_10020"
+	greenhopperSprintID = "com.pyxis.greenhopper.jira:gh-sprint"
+)
+
+var sprintFields sync.Map
+
+// SprintField finds the sprint custom field id once per site, falling back to customfield_10020.
+func (c *Client) SprintField(ctx context.Context) string {
+	if f, ok := sprintFields.Load(c.baseURL); ok {
+		return f.(string)
+	}
+	var fields []struct {
+		ID     string `json:"id"`
+		Schema struct {
+			Custom string `json:"custom"`
+		} `json:"schema"`
+	}
+	if err := c.get(ctx, "/rest/api/3/field", nil, &fields); err != nil {
+		return defaultSprintField
+	}
+	id := defaultSprintField
+	for _, f := range fields {
+		if f.Schema.Custom == greenhopperSprintID && f.ID != "" {
+			id = f.ID
+			break
+		}
+	}
+	sprintFields.Store(c.baseURL, id)
+	return id
+}
 
 // Search runs jql through the enhanced search endpoint, following nextPageToken.
-func (c *Client) Search(ctx context.Context, jql string) ([]Issue, error) {
+func (c *Client) Search(ctx context.Context, jql string, extraFields ...string) ([]Issue, error) {
 	var all []Issue
 	token := ""
+	fields := strings.Join(append([]string{searchFields}, extraFields...), ",")
 	for page := 0; page < 50; page++ {
 		q := url.Values{
 			"jql":        {jql},
-			"fields":     {searchFields},
+			"fields":     {fields},
 			"maxResults": {fmt.Sprint(c.maxPerPage)},
 		}
 		if token != "" {

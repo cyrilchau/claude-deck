@@ -33,6 +33,8 @@ func TestPrompt(t *testing.T) {
 			"Worktrees (already on feature/BO-4): /cards/BO-4/platforms/a, /cards/BO-4/svc"},
 		{"partial", Input{Key: "BO-2", URL: "u", Branch: "b", ExtraInfo: "   "},
 			"u\nTicket branch: b."},
+		{"subtasks", Input{Key: "BO-5", URL: "u", Subtasks: []string{"BO-6 [BE] api", "BO-7 ui"}, Branch: "b"},
+			"u\nSub-tasks assigned to me: BO-6 [BE] api, BO-7 ui\nTicket branch: b."},
 		{"links only", Input{Key: "BO-3", Links: []Link{{Label: "x", URL: "x"}}},
 			"Knowledge:\n- x"},
 	}

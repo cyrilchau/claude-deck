@@ -143,6 +143,8 @@ func TestAutoCleanupDoneCards(t *testing.T) {
 		switch r.URL.Path {
 		case "/rest/api/3/search/jql":
 			w.Write([]byte(`{"issues":[],"isLast":true}`))
+		case "/rest/api/3/field":
+			w.Write([]byte(`[]`))
 		case "/rest/api/3/issue/BO-1":
 			w.Write([]byte(`{"key":"BO-1","fields":{"summary":"S","status":{"name":"Closed","statusCategory":{"key":"done"}}}}`))
 		case "/rest/api/3/issue/BO-3":

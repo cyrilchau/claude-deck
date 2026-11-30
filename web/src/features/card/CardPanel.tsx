@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../../api/client'
 import { useCard, useConfig, usePreview } from '../../api/queries'
-import type { BoardIssue, SessionRow } from '../../api/types'
+import type { BoardIssue, SessionRow, Subtask } from '../../api/types'
 import { Icon } from '../../components/Icon'
-import { TypeIcon } from '../../components/JiraIcons'
+import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
 import { closeCard } from '../../lib/route'
 import { workspaceColor } from '../../lib/workspace'
 import { ErrorBanner } from '../board/ErrorBanner'
@@ -222,10 +222,15 @@ export function CardPanel({ issueKey, boardIssue, category }: {
                 <span className="skel" style={{ width: '85%', marginBottom: 8 }} />
                 <span className="skel" style={{ width: '60%' }} />
               </div>
-            ) : issue?.description ? (
-              <div className="desc">{issue.description}</div>
             ) : (
-              issue && <p className="muted">No description.</p>
+              <>
+                {issue && issue.subtasks.length > 0 && <YourSubtasks subtasks={issue.subtasks} url={issue.url} />}
+                {issue?.description ? (
+                  <div className="desc">{issue.description}</div>
+                ) : (
+                  issue && <p className="muted">No description.</p>
+                )}
+              </>
             )
           ) : card.data && cfg && draft ? (
             <ComposeTab
@@ -250,6 +255,27 @@ export function CardPanel({ issueKey, boardIssue, category }: {
         </div>
         {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={execute} />}
       </div>
+    </div>
+  )
+}
+
+function YourSubtasks({ subtasks, url }: { subtasks: Subtask[]; url: string }) {
+  const browse = url.slice(0, url.lastIndexOf('/') + 1)
+  return (
+    <div className="subtasks">
+      <div className="subtasks-h">Your sub-tasks</div>
+      {subtasks.map((st) => (
+        <div className="subtask" key={st.key}>
+          <a className="key" href={browse + st.key} target="_blank" rel="noreferrer">
+            {st.key}
+          </a>
+          <span className="subtask-title">{st.summary}</span>
+          <span className="subtask-status">
+            <StatusIcon category={st.statusCategory} size={14} />
+            {st.status}
+          </span>
+        </div>
+      ))}
     </div>
   )
 }

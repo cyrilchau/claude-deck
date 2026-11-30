@@ -15,6 +15,7 @@ type Link struct {
 
 type Input struct {
 	Key, URL, BaseBranch, Branch, WorkspacePath string
+	Subtasks                                    []string // "KEY summary" of the user's own sub-tasks
 	Repos                                       []string
 	CardDir                                     string // set when the repos run as worktrees in the card dir
 	ExtraInfo                                   string
@@ -31,6 +32,9 @@ func Prompt(in Input) string {
 		}
 	}
 	add(strings.TrimSpace(in.URL))
+	if len(in.Subtasks) > 0 {
+		add("Sub-tasks assigned to me: " + strings.Join(in.Subtasks, ", "))
+	}
 	var br []string
 	if in.BaseBranch != "" {
 		br = append(br, "Root branch: "+in.BaseBranch+".")

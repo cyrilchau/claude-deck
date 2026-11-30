@@ -280,6 +280,9 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 		Key: key, URL: card.URL, BaseBranch: base, Branch: c.branch, WorkspacePath: c.ws.Path,
 		Repos: cs.Repos, ExtraInfo: cs.ExtraInfo,
 	}
+	for _, st := range card.Subtasks {
+		in.Subtasks = append(in.Subtasks, st.Key+" "+st.Summary)
+	}
 	c.cwd = c.ws.Path
 	if cs.Isolate && len(cs.Repos) > 0 && c.wsOK && s.Config.CardsDir != "" {
 		c.iso = &isolation.Spec{

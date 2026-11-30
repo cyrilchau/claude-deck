@@ -33,6 +33,23 @@ export interface BoardIssue {
   url: string
   updated: string
   session: Session | null
+  /** Assigned to the user directly; false for a parent shown only for the user's sub-tasks. */
+  mine: boolean
+  subtasks: Subtask[]
+  sprint: Sprint | null
+}
+
+export interface Subtask {
+  key: string
+  summary: string
+  status: string
+  statusCategory: string
+}
+
+export interface Sprint {
+  id: number
+  name: string
+  state: 'active' | 'future' | 'closed'
 }
 
 export interface BoardColumn {
@@ -43,6 +60,8 @@ export interface BoardColumn {
 
 export interface Board {
   columns: BoardColumn[]
+  /** Active sprints first, then future ones by id. */
+  sprints: Sprint[]
   fetchedAt: string
 }
 
@@ -79,6 +98,7 @@ export interface CardDetail {
     type: string
     url: string
     description: string
+    subtasks: Subtask[]
   }
   card: { cardDir: string }
   settings: CardSettings

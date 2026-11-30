@@ -28,9 +28,10 @@ Planned layout; tasks update this file as they add or move files.
 - `docs/SPEC.md`, `docs/PLAN.md` — spec and task plan
 - `Makefile` — dev/build/run/test/lint/check
 - `internal/jira/gateway_test.go` — scoped-token gateway fallback tests
+- `internal/server/board_test.go` — board scope: sub-task roll-up, epics dropped, sprint selection
 - `web/src/styles/` — `tokens.css` (mockup tokens), `app.css` (component classes)
 - `web/src/components/` — Icon sprite, JiraIcons, StatePill, Tag, Sidebar
-- `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, filter.ts
+- `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, SprintFilter, filter.ts (search + sprint filter)
 - `web/src/features/card/CardPanel.tsx` — `#/card/<KEY>` side panel
 - `web/src/features/auth/SetupScreen.tsx` — missing or rejected token setup
 - `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route)
@@ -57,3 +58,4 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/store/migrations/0002_isolate.sql` — `cards.isolate`
 - `internal/server/server.go` — also `RunBackground`: 30s reconcile, Done-card auto-cleanup (1 min, then every 10 min)
 - `internal/store/migrations/0003_session_aliases.sql` — resumed/cleared session ids → deck session
+- `internal/store/migrations/0004_card_subtasks.sql` — `cards.subtasks` (rolled-up sub-tasks, JSON)
