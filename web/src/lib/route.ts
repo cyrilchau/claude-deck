@@ -7,9 +7,19 @@ function subscribe(cb: () => void) {
   return () => window.removeEventListener('hashchange', cb)
 }
 
+const useHash = () => useSyncExternalStore(subscribe, () => window.location.hash)
+
+export type View = 'board' | 'sessions'
+
+export function useView(): View {
+  return /^#\/sessions(\/|$)/.test(useHash()) ? 'sessions' : 'board'
+}
+
+export const sessionsHref = '#/sessions'
+
 /** Returns the Jira key from `#/card/<KEY>`, or null on the board. */
 export function useCardRoute(): string | null {
-  const hash = useSyncExternalStore(subscribe, () => window.location.hash)
+  const hash = useHash()
   const m = /^#\/card\/([^/]+)$/.exec(hash)
   const key = m?.[1] ? decodeURIComponent(m[1]) : ''
   return keyRE.test(key) ? key : null

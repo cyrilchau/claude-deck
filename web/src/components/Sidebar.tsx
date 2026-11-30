@@ -1,5 +1,6 @@
 import { useConfig, useSessions } from '../api/queries'
 import type { Auth } from '../api/types'
+import { sessionsHref, type View } from '../lib/route'
 import { workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
 
@@ -16,9 +17,14 @@ function liveCounts(ids: string[]) {
   return m
 }
 
-export function Sidebar({ auth, ticketCount }: { auth: Auth | undefined; ticketCount: number | null }) {
+export function Sidebar({ auth, ticketCount, view }: {
+  auth: Auth | undefined
+  ticketCount: number | null
+  view: View
+}) {
   const cfg = useConfig().data
   const live = (useSessions().data ?? []).filter((s) => s.status !== 'done')
+  const waiting = live.filter((s) => s.status === 'waiting').length
   const byWorkspace = liveCounts(live.map((s) => s.workspaceId))
   const byAccount = liveCounts(live.map((s) => s.accountId))
   return (
@@ -27,15 +33,16 @@ export function Sidebar({ auth, ticketCount }: { auth: Auth | undefined; ticketC
         <span className="brand-mark">cd</span>claude-deck
       </div>
       <nav className="nav">
-        <a href="#/" className="on">
+        <a href="#/" className={view === 'board' ? 'on' : undefined}>
           <Icon name="board" />
           My tickets
           {ticketCount !== null && <span className="count">{ticketCount}</span>}
         </a>
-        <span className="item" aria-disabled="true">
+        <a href={sessionsHref} className={view === 'sessions' ? 'on' : undefined}>
           <Icon name="term" />
-          Sessions<span className="count">Next step</span>
-        </span>
+          Sessions
+          {waiting > 0 ? <span className="count warn">{waiting} need you</span> : <span className="count">{live.length}</span>}
+        </a>
       </nav>
       {cfg && cfg.workspaces.length > 0 && (
         <>

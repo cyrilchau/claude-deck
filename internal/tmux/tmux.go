@@ -56,7 +56,8 @@ func (t Tmux) Start(ctx context.Context, name, cwd, script string) error {
 	_, err := t.run(ctx,
 		"new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c", cwd, composer.ShellQuote(script),
 		";", "set-option", "-t", paneTarget(name), "remain-on-exit", "on",
-		";", "set-option", "-t", paneTarget(name), "window-size", "latest")
+		";", "set-option", "-t", paneTarget(name), "window-size", "latest",
+		";", "set-option", "-t", paneTarget(name), "status", "off")
 	return err
 }
 

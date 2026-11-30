@@ -10,7 +10,7 @@ import { Terminal, type TermState } from './Terminal'
 export function TerminalPane({ cardKey, session, onExecute }: {
   cardKey: string
   session: Session | null
-  onExecute: () => void
+  onExecute?: () => void
 }) {
   const apply = useApplySession(cardKey)
   const [termState, setTermState] = useState<TermState>('connecting')
@@ -82,7 +82,7 @@ export function TerminalPane({ cardKey, session, onExecute }: {
                 <Icon name="play" size={14} />
                 {busy ? 'Resuming…' : 'Resume'}
               </button>
-            ) : (
+            ) : onExecute && (
               <button className="term-btn" onClick={onExecute}>
                 <Icon name="play" size={14} />
                 Execute

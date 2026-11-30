@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"log/slog"
 	"os"
@@ -10,6 +11,7 @@ import (
 
 	"claude-deck/internal/config"
 	"claude-deck/internal/events"
+	"claude-deck/internal/hooks"
 	"claude-deck/internal/server"
 	"claude-deck/internal/store"
 )
@@ -31,10 +33,44 @@ func main() {
 		}
 	case "version":
 		fmt.Println(version)
+	case "hooks":
+		if err := hooksCmd(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "claude-deck hooks:", err)
+			os.Exit(1)
+		}
 	default:
-		fmt.Fprintf(os.Stderr, "usage: claude-deck [serve|version]\n")
+		fmt.Fprintf(os.Stderr, "usage: claude-deck [serve|version|hooks install|hooks uninstall]\n")
 		os.Exit(2)
 	}
+}
+
+func hooksCmd(args []string) error {
+	if len(args) == 0 || (args[0] != "install" && args[0] != "uninstall") {
+		return fmt.Errorf("usage: claude-deck hooks install|uninstall [--dry-run] [--settings <path>] [--no-sync]")
+	}
+	fs := flag.NewFlagSet("hooks "+args[0], flag.ContinueOnError)
+	settings := fs.String("settings", config.ExpandHome("~/.claude/settings.json"), "Claude Code settings file")
+	dry := fs.Bool("dry-run", false, "print the diff and write nothing")
+	noSync := fs.Bool("no-sync", false, "skip ~/.claude/bin/sync-claude-accounts.sh")
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	dataDir, err := config.DataDir()
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load(dataDir)
+	if err != nil {
+		return err
+	}
+	return hooks.Run(hooks.Options{
+		Install:  args[0] == "install",
+		Settings: config.ExpandHome(*settings),
+		Sync:     config.ExpandHome("~/.claude/bin/sync-claude-accounts.sh"),
+		Port:     cfg.Port,
+		DryRun:   *dry,
+		NoSync:   *noSync,
+	}, os.Stdout, os.Stderr)
 }
 
 func serve(log *slog.Logger) error {

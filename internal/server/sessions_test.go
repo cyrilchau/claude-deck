@@ -312,3 +312,19 @@ func TestUploadTooLarge(t *testing.T) {
 		t.Fatalf("big upload = %d %v", code, out)
 	}
 }
+
+func TestHookRoute(t *testing.T) {
+	f := newFixture(t, false)
+	if err := f.s.Store.InsertSession(context.Background(), store.Session{ID: "s1", CardKey: "BO-1", Status: "starting"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := f.json(t, "POST", "/hook", map[string]string{"session_id": "nope", "hook_event_name": "Stop"}); code != http.StatusNoContent {
+		t.Fatalf("unknown code = %d", code)
+	}
+	if code, _ := f.json(t, "POST", "/hook", map[string]string{"session_id": "s1", "hook_event_name": "Stop"}); code != http.StatusNoContent {
+		t.Fatalf("known code = %d", code)
+	}
+	if sess, _ := f.s.Store.GetSession(context.Background(), "s1"); sess.Status != "waiting" {
+		t.Fatalf("status = %q", sess.Status)
+	}
+}

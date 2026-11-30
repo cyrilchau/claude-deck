@@ -1,0 +1,185 @@
+package hooks
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"claude-deck/internal/store"
+)
+
+func TestNext(t *testing.T) {
+	cases := []struct {
+		name, cur string
+		p         Payload
+		status    string
+		detail    string
+		ok        bool
+	}{
+		{"start", "starting", Payload{Event: "SessionStart", Source: "startup"}, "running", "", true},
+		{"prompt clears detail", "waiting", Payload{Event: "UserPromptSubmit"}, "running", "", true},
+		{"tool", "waiting", Payload{Event: "PostToolUse"}, "running", "", true},
+		{"notification", "running", Payload{Event: "Notification", Message: "Claude needs your permission", NotificationType: "permission_prompt"}, "waiting", "Claude needs your permission", true},
+		{"auth success ignored", "running", Payload{Event: "Notification", NotificationType: "auth_success"}, "", "", false},
+		{"stop", "running", Payload{Event: "Stop"}, "waiting", "Your turn", true},
+		{"end", "waiting", Payload{Event: "SessionEnd", Reason: "prompt_input_exit"}, "done", "", true},
+		{"end by clear ignored", "running", Payload{Event: "SessionEnd", Reason: "clear"}, "", "", false},
+		{"unknown event", "running", Payload{Event: "PreToolUse"}, "", "", false},
+		{"done stays done", "done", Payload{Event: "UserPromptSubmit"}, "", "", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s, d, ok := Next(c.cur, c.p)
+			if s != c.status || d != c.detail || ok != c.ok {
+				t.Fatalf("Next = (%q, %q, %v), want (%q, %q, %v)", s, d, ok, c.status, c.detail, c.ok)
+			}
+		})
+	}
+}
+
+type note struct{ msg, title string }
+
+type harness struct {
+	st     *store.Store
+	h      *Handler
+	pubs   []any
+	notify chan note
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "deck.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	ctx := context.Background()
+	if err := st.UpsertCardMirror(ctx, store.CardMirror{Key: "BO-1", Summary: "Fix it"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []store.Session{
+		{ID: "old", CardKey: "BO-1", Status: "done", StartedAt: "2026-01-01T00:00:00Z"},
+		{ID: "s1", CardKey: "BO-1", Status: "starting", StartedAt: "2026-01-02T00:00:00Z"},
+	} {
+		if err := st.InsertSession(ctx, s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x := &harness{st: st, notify: make(chan note, 4)}
+	x.h = &Handler{
+		Store:   st,
+		Publish: func(_ string, d any) { x.pubs = append(x.pubs, d) },
+		Notify:  func(m, ti string) { x.notify <- note{m, ti} },
+		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	return x
+}
+
+func (x *harness) post(t *testing.T, card, body string) int {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/hook", strings.NewReader(body))
+	req.Header.Set("X-Deck", card)
+	rec := httptest.NewRecorder()
+	x.h.ServeHTTP(rec, req)
+	return rec.Code
+}
+
+func (x *harness) status(t *testing.T, id string) *store.Session {
+	t.Helper()
+	s, err := x.st.GetSession(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestHandler(t *testing.T) {
+	ctx := context.Background()
+	t.Run("unknown session without card is ignored", func(t *testing.T) {
+		x := newHarness(t)
+		for _, card := range []string{"none", "bad key", ""} {
+			if code := x.post(t, card, `{"session_id":"nope","hook_event_name":"Stop"}`); code != http.StatusNoContent {
+				t.Fatalf("code = %d", code)
+			}
+		}
+		if n, _ := x.st.CountHookEvents(ctx); n != 0 || len(x.pubs) != 0 {
+			t.Fatalf("events = %d, pubs = %d", n, len(x.pubs))
+		}
+		if s := x.status(t, "s1"); s.Status != "starting" {
+			t.Fatalf("status = %q", s.Status)
+		}
+	})
+	t.Run("fallback by card header picks latest open session", func(t *testing.T) {
+		x := newHarness(t)
+		if code := x.post(t, "BO-1", `{"session_id":"forked","hook_event_name":"SessionStart","source":"resume"}`); code != http.StatusNoContent {
+			t.Fatalf("code = %d", code)
+		}
+		if s := x.status(t, "s1"); s.Status != "running" {
+			t.Fatalf("s1 = %q", s.Status)
+		}
+		if s := x.status(t, "old"); s.Status != "done" {
+			t.Fatalf("old = %q", s.Status)
+		}
+		if n, _ := x.st.CountHookEvents(ctx); n != 1 || len(x.pubs) != 1 {
+			t.Fatalf("events = %d, pubs = %d", n, len(x.pubs))
+		}
+	})
+	t.Run("waiting notifies once, repeats only publish", func(t *testing.T) {
+		x := newHarness(t)
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"UserPromptSubmit"}`)
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"PostToolUse"}`)
+		if len(x.pubs) != 1 {
+			t.Fatalf("pubs after running = %d", len(x.pubs))
+		}
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"Notification","message":"Allow Bash?","notification_type":"permission_prompt"}`)
+		select {
+		case n := <-x.notify:
+			if n.msg != "Allow Bash?" || n.title != "BO-1 · Fix it" {
+				t.Fatalf("notify = %+v", n)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("no notification")
+		}
+		if s := x.status(t, "s1"); s.Status != "waiting" || s.Detail != "Allow Bash?" {
+			t.Fatalf("s1 = %q %q", s.Status, s.Detail)
+		}
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"Stop"}`)
+		select {
+		case n := <-x.notify:
+			t.Fatalf("unexpected notify %+v", n)
+		case <-time.After(50 * time.Millisecond):
+		}
+		if s := x.status(t, "s1"); s.Detail != "Your turn" || len(x.pubs) != 3 {
+			t.Fatalf("detail = %q, pubs = %d", s.Detail, len(x.pubs))
+		}
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"SessionEnd","reason":"other"}`)
+		if s := x.status(t, "s1"); s.Status != "done" || s.EndedAt == "" {
+			t.Fatalf("end = %q ended %q", s.Status, s.EndedAt)
+		}
+	})
+	t.Run("bad json", func(t *testing.T) {
+		x := newHarness(t)
+		if code := x.post(t, "BO-1", `{`); code != http.StatusBadRequest {
+			t.Fatalf("code = %d", code)
+		}
+	})
+}
+
+func TestHookEventsCapped(t *testing.T) {
+	x := newHarness(t)
+	ctx := context.Background()
+	for i := 0; i < 505; i++ {
+		if err := x.st.InsertHookEvent(ctx, "s1", "PostToolUse", "{}"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, _ := x.st.CountHookEvents(ctx); n != 500 {
+		t.Fatalf("rows = %d", n)
+	}
+}

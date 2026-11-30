@@ -36,6 +36,8 @@ type Server struct {
 	Tmux    tmux.Tmux
 	Version string
 	Log     *slog.Logger
+	// Notify overrides the macOS notifier used by /hook (tests).
+	Notify func(msg, title string)
 }
 
 type registrar func(s *Server, mux *http.ServeMux)

@@ -11,7 +11,8 @@ import { BoardSkeleton } from './features/board/BoardSkeleton'
 import { ErrorBanner } from './features/board/ErrorBanner'
 import { filterBoard } from './features/board/filter'
 import { CardPanel } from './features/card/CardPanel'
-import { useCardRoute } from './lib/route'
+import { SessionsView } from './features/sessions/SessionsView'
+import { useCardRoute, useView } from './lib/route'
 
 const setupReasons = new Set(['no token', 'token rejected'])
 
@@ -21,6 +22,7 @@ export default function App() {
   const auth = useAuth()
   const board = useBoard(auth.data?.ok === true)
   const selected = useCardRoute()
+  const view = useView()
   const [query, setQuery] = useState('')
 
   const filtered = useMemo(() => (board.data ? filterBoard(board.data, query) : null), [board.data, query])
@@ -77,18 +79,24 @@ export default function App() {
   return (
     <div className="app">
       <IconSprite />
-      <Sidebar auth={auth.data} ticketCount={total} />
+      <Sidebar auth={auth.data} ticketCount={total} view={view} />
       <main className="main">
-        <Toolbar
-          count={query ? shown : total}
-          query={query}
-          onQuery={setQuery}
-          onRefresh={board.data ? () => board.refetch() : null}
-          refreshing={board.isFetching}
-        />
-        <div className="scroll">{content}</div>
-        {selected && (
-          <CardPanel key={selected} issueKey={selected} boardIssue={found?.issue} category={found?.category} />
+        {view === 'sessions' ? (
+          <SessionsView />
+        ) : (
+          <>
+            <Toolbar
+              count={query ? shown : total}
+              query={query}
+              onQuery={setQuery}
+              onRefresh={board.data ? () => board.refetch() : null}
+              refreshing={board.isFetching}
+            />
+            <div className="scroll">{content}</div>
+            {selected && (
+              <CardPanel key={selected} issueKey={selected} boardIssue={found?.issue} category={found?.category} />
+            )}
+          </>
         )}
       </main>
     </div>

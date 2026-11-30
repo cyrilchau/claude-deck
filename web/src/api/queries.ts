@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, Preview, SessionRow } from './types'
+import type { Auth, Board, CardDetail, DeckConfig, Preview, Session, SessionRow } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -38,18 +38,52 @@ export function usePreview(key: string, enabled: boolean) {
   })
 }
 
-/** Invalidates board, card and session queries on server `card` / `session` events. */
+const badge = (r: SessionRow): Session => ({
+  id: r.id, status: r.status, detail: r.detail, startedAt: r.startedAt, accountId: r.accountId, workspaceId: r.workspaceId,
+})
+
+/**
+ * Refreshes queries on server `card` / `session` events. Session events patch the board and card
+ * caches in place, since refetching those would call Jira on every hook transition.
+ */
 export function useDeckEvents() {
   const qc = useQueryClient()
   useEffect(() => {
     const es = new EventSource('/api/events')
-    const refresh = () => {
+    es.addEventListener('card', () => {
       qc.invalidateQueries({ queryKey: ['board'] })
       qc.invalidateQueries({ queryKey: ['card'] })
       qc.invalidateQueries({ queryKey: ['sessions'] })
-    }
-    es.addEventListener('card', refresh)
-    es.addEventListener('session', refresh)
+    })
+    es.addEventListener('session', (ev: MessageEvent<string>) => {
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+      let row: SessionRow
+      try {
+        row = JSON.parse(ev.data) as SessionRow
+      } catch {
+        return
+      }
+      if (!row.cardKey) return
+      const b = badge(row)
+      qc.setQueryData<Board>(['board'], (old) =>
+        old && {
+          ...old,
+          columns: old.columns.map((c) => ({
+            ...c,
+            issues: c.issues.map((is) => (is.key === row.cardKey ? { ...is, session: b } : is)),
+          })),
+        },
+      )
+      qc.setQueryData<CardDetail>(['card', row.cardKey], (old) =>
+        old && {
+          ...old,
+          session: b,
+          sessions: old.sessions.some((s) => s.id === row.id)
+            ? old.sessions.map((s) => (s.id === row.id ? row : s))
+            : [row, ...old.sessions],
+        },
+      )
+    })
     return () => es.close()
   }, [qc])
 }
