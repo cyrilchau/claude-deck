@@ -349,17 +349,18 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// launch (re)starts the card's tmux session running argv; the caller holds launchMu.
-func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.Account, cwd string, argv []string) (string, int, error) {
+// launch (re)starts the card's tmux session running argv; restart kills a live one first. The caller holds launchMu.
+func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.Account, cwd string, argv []string, restart bool) (string, int, error) {
 	name := tmux.SessionName(key)
 	st, err := s.Tmux.State(ctx, name)
 	if err != nil {
 		return "", http.StatusInternalServerError, err
 	}
-	switch st {
-	case tmux.Alive:
+	if st == tmux.Alive && !restart {
 		return "", http.StatusConflict, errors.New("a session is already running for " + key)
-	case tmux.Dead:
+	}
+	switch st {
+	case tmux.Alive, tmux.Dead:
 		if err := s.Tmux.Kill(ctx, name); err != nil {
 			return "", http.StatusInternalServerError, err
 		}
@@ -383,7 +384,14 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	id, status, err := s.execute(r.Context(), key)
+	var body struct {
+		Restart bool `json:"restart"` // stop a running session first instead of answering 409
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		writeError(w, http.StatusBadRequest, "invalid json: "+err.Error())
+		return
+	}
+	id, status, err := s.execute(r.Context(), key, body.Restart)
 	if err != nil {
 		writeError(w, status, err.Error())
 		return
@@ -417,8 +425,8 @@ func (s *Server) startWork(ctx context.Context, key string) string {
 	return ""
 }
 
-// execute composes and launches a new session for the card and records it.
-func (s *Server) execute(ctx context.Context, key string) (string, int, error) {
+// execute composes and launches a new session for the card and records it; restart replaces a running one.
+func (s *Server) execute(ctx context.Context, key string, restart bool) (string, int, error) {
 	id := uuid.NewString()
 	c, err := s.compose(ctx, key, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -443,7 +451,7 @@ func (s *Server) execute(ctx context.Context, key string) (string, int, error) {
 			return "", status, err
 		}
 	}
-	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv)
+	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv, restart)
 	if err != nil {
 		return "", status, err
 	}

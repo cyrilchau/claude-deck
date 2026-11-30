@@ -29,7 +29,10 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
   const tmuxName = `deck-${cardKey}`
   const modeLabel = permissionModeLabel(session?.permissionMode ?? '')
 
-  const run = async (action: 'stop' | 'resume') => {
+  // Claude sits at an empty prompt only after a Stop hook; any dialog would swallow the typed /exit.
+  const idle = session?.status === 'waiting' && session.detail === 'Your turn'
+
+  const run = async (action: 'stop' | 'resume' | 'end') => {
     if (!session) return
     setBusy(true)
     setError(null)
@@ -69,6 +72,7 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
         {modeLabel && <span className="term-chip" title="Permission mode">{modeLabel}</span>}
         <span className="sp" />
         {itermError && <span className="err" title={itermError}>{itermError}</span>}
+        {error && !confirmStop && !empty && <span className="err" title={error}>{error}</span>}
         {session?.hasPlan && (
           <a
             className={session.planPending && session.status === 'waiting' ? 'term-btn plan-due' : 'term-btn'}
@@ -89,6 +93,17 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
           <button className="term-btn" onClick={openITerm} disabled={itermBusy}>
             <Icon name="iterm" size={14} />
             Open in iTerm
+          </button>
+        )}
+        {session && !done && (
+          <button
+            className="term-btn"
+            onClick={() => run('end')}
+            disabled={busy || !idle}
+            title={idle ? 'Type /exit so Claude closes cleanly; you can resume later' : 'Claude is busy or asking something; use Stop to kill it'}
+          >
+            <Icon name="done" size={14} />
+            {busy && idle ? 'Ending…' : 'End session'}
           </button>
         )}
         {session && !done && (

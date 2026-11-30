@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"claude-deck/internal/composer"
+	"claude-deck/internal/hooks"
 	"claude-deck/internal/store"
 	"claude-deck/internal/tmux"
 )
@@ -20,6 +21,8 @@ func init() {
 		mux.HandleFunc("GET /api/sessions", s.handleSessions)
 		mux.HandleFunc("POST /api/sessions/{id}/resume", s.handleResume)
 		mux.HandleFunc("POST /api/sessions/{id}/stop", s.handleStop)
+		mux.HandleFunc("POST /api/sessions/{id}/end", s.handleEnd)
+		mux.HandleFunc("DELETE /api/cards/{key}/sessions", s.handleDeleteSessions)
 	})
 }
 
@@ -83,7 +86,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
-	name, status, err := s.launch(ctx, sess.CardKey, sess.ID+"-resume", acct, cwd, argv)
+	name, status, err := s.launch(ctx, sess.CardKey, sess.ID+"-resume", acct, cwd, argv, false)
 	if err != nil {
 		writeError(w, status, err.Error())
 		return
@@ -201,6 +204,92 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.respondSession(w, r, sess.ID)
+}
+
+// endWait is how long End session gives claude to exit after /exit before killing tmux.
+var endWait = 5 * time.Second
+
+// handleEnd types /exit so claude closes cleanly; only at an idle prompt, since a dialog would take the text.
+func (s *Server) handleEnd(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ctx := r.Context()
+	launchMu.Lock()
+	defer launchMu.Unlock()
+	sendMu.Lock()
+	defer sendMu.Unlock()
+	sess, ok := s.sessionByPath(w, r)
+	if !ok {
+		return
+	}
+	if sess.Status != "waiting" || sess.Detail != hooks.TurnDetail || sess.TmuxName == "" {
+		writeError(w, http.StatusConflict, "Claude is busy or asking something; use Stop")
+		return
+	}
+	st, err := s.Tmux.State(ctx, sess.TmuxName)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if st != tmux.Alive {
+		writeError(w, http.StatusConflict, "The session is not running")
+		return
+	}
+	if err := s.Tmux.Paste(ctx, sess.TmuxName, "deck-end", "/exit"); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	for deadline := time.Now().Add(endWait); ; {
+		if st, err := s.Tmux.State(ctx, sess.TmuxName); err != nil || st != tmux.Alive {
+			break
+		}
+		if time.Now().After(deadline) {
+			if err := s.Tmux.Kill(ctx, sess.TmuxName); err != nil {
+				writeError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			break
+		}
+		select {
+		case <-time.After(100 * time.Millisecond):
+		case <-ctx.Done():
+			return
+		}
+	}
+	s.closeSession(ctx, sess, "")
+	s.respondSession(w, r, id)
+}
+
+// handleDeleteSessions drops a ticket card's sessions from the deck, stopping a live one; transcripts stay.
+func (s *Server) handleDeleteSessions(w http.ResponseWriter, r *http.Request) {
+	key, ok := cardKey(w, r)
+	if !ok {
+		return
+	}
+	if store.IsChatKey(key) {
+		writeError(w, http.StatusBadRequest, "delete the chat instead")
+		return
+	}
+	ctx := r.Context()
+	launchMu.Lock()
+	defer launchMu.Unlock()
+	name := tmux.SessionName(key)
+	st, err := s.Tmux.State(ctx, name)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if st != tmux.Missing {
+		if err := s.Tmux.Kill(ctx, name); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+	if err := s.Store.DeleteCardSessions(ctx, key); err != nil {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	s.publish("card", map[string]string{"key": key})
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // Reconcile marks open sessions done when their tmux session is gone or its pane has exited.

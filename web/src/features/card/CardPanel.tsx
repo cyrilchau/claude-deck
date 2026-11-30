@@ -16,6 +16,7 @@ import { ComposeTab } from './ComposeTab'
 import { MoveTo } from './MoveTo'
 import { boardColumnOf, moveOnBoard } from '../board/moveCard'
 import { ReadyForTest } from '../board/ReadyForTest'
+import { DeleteSessionsDialog } from '../sessions/DeleteSessionsDialog'
 import { showToast } from '../../lib/toast'
 import { SessionState } from './SessionState'
 import { useCardDraft } from './useCardDraft'
@@ -46,6 +47,8 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
   const [showRequired, setShowRequired] = useState(false)
   const [openError, setOpenError] = useState<string | null>(null)
   const [confirmBypass, setConfirmBypass] = useState(false)
+  const [confirmRestart, setConfirmRestart] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
 
   const openIn = async (app: 'vscode' | 'terminal') => {
     setOpenError(null)
@@ -74,8 +77,16 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
   const missingWorkspace = draft !== null && !draft.workspaceId
   const missingAccount = draft !== null && cfg !== undefined && !cfg.accounts.some((a) => a.id === draft.accountId)
 
+  const live = session !== null && session.status !== 'done'
+  const bypass = draft?.permissionMode === bypassMode
+
   const requestExecute = () => {
-    if (draft?.permissionMode === bypassMode) {
+    if (live) {
+      setTab('compose')
+      setConfirmRestart(true)
+      return
+    }
+    if (bypass) {
       setTab('compose')
       setConfirmBypass(true)
       return
@@ -83,8 +94,9 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
     void execute()
   }
 
-  const execute = async () => {
+  const execute = async (restart = false) => {
     setConfirmBypass(false)
+    setConfirmRestart(false)
     setTab('compose')
     setExecuteError(null)
     if (!draft) return
@@ -101,6 +113,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
       await d.flush(true)
       const row = await api<SessionRow & { jiraError?: string }>(`/api/cards/${encodeURIComponent(issueKey)}/execute`, {
         method: 'POST',
+        body: JSON.stringify({ restart }),
       })
       apply(row)
       setWide(true)
@@ -183,6 +196,9 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
             <dt>Session</dt>
             <dd>
               <SessionState session={session} rows={card.data?.sessions ?? []} />
+              {session && !issueKey.startsWith('CHAT-') && (
+                <button className="link" onClick={() => setConfirmDelete(true)}>Delete</button>
+              )}
             </dd>
             <dt>Account</dt>
             <dd>
@@ -293,6 +309,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
               preview={preview.data}
               previewError={preview.error ? preview.error.message : null}
               onExecute={requestExecute}
+              restart={live}
               executing={executing}
               executeError={executeError}
             />
@@ -307,6 +324,27 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
         </div>
         {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={requestExecute} inDrawer />}
       </div>
+      {confirmRestart && (
+        <ConfirmDialog
+          title={`Restart ${issueKey}?`}
+          confirmLabel="Restart"
+          busy={executing}
+          error={null}
+          onConfirm={() => void execute(true)}
+          onCancel={() => setConfirmRestart(false)}
+        >
+          Claude stops right away and a new session starts with the prompt in Compose. The old conversation stays in
+          Claude&apos;s history.
+          {bypass && (
+            <>
+              <br />
+              <br />
+              <b>Bypass permissions:</b> {bypassWarning}
+            </>
+          )}
+        </ConfirmDialog>
+      )}
+      {confirmDelete && <DeleteSessionsDialog cardKey={issueKey} live={live} onClose={() => setConfirmDelete(false)} />}
       {confirmBypass && (
         <ConfirmDialog
           title="Execute with Bypass permissions?"

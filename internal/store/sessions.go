@@ -324,6 +324,28 @@ func (s *Store) SetSessionPlan(ctx context.Context, id, plan string) error {
 	return err
 }
 
+// DeleteCardSessions removes a card's sessions with their aliases, hook events and prompts; the card stays.
+func (s *Store) DeleteCardSessions(ctx context.Context, key string) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, q := range []string{
+		`DELETE FROM hook_events WHERE session_id IN (
+  SELECT id FROM sessions WHERE card_key = ?1
+  UNION SELECT alias_id FROM session_aliases WHERE session_id IN (SELECT id FROM sessions WHERE card_key = ?1))`,
+		`DELETE FROM session_aliases WHERE session_id IN (SELECT id FROM sessions WHERE card_key = ?1)`,
+		`DELETE FROM sessions WHERE card_key = ?1`,
+		`DELETE FROM prompts WHERE card_key = ?1`,
+	} {
+		if _, err := tx.ExecContext(ctx, q, key); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // SetSessionMode records the permission mode Claude reports in its hooks.
 func (s *Store) SetSessionMode(ctx context.Context, id, mode string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET permission_mode = ? WHERE id = ?`, mode, id)

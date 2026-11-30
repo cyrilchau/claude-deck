@@ -70,7 +70,7 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}
-	id, status, err := s.execute(ctx, card.Key)
+	id, status, err := s.execute(ctx, card.Key, false)
 	if err != nil {
 		if derr := s.Store.DeleteLocalCard(ctx, card.Key); derr != nil {
 			s.Log.Error("drop chat card", "key", card.Key, "err", derr)
@@ -148,7 +148,7 @@ func (s *Server) handleDeleteChat(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// deleteChat refuses while the chat's claude still runs; Claude's own transcripts are left alone.
+// deleteChat stops the chat's claude if it still runs; Claude's own transcripts are left alone.
 func (s *Server) deleteChat(ctx context.Context, key string) (int, error) {
 	launchMu.Lock()
 	defer launchMu.Unlock()
@@ -162,10 +162,7 @@ func (s *Server) deleteChat(ctx context.Context, key string) (int, error) {
 	if err != nil {
 		return http.StatusInternalServerError, err
 	}
-	switch st {
-	case tmux.Alive:
-		return http.StatusConflict, errors.New("stop the chat before deleting it")
-	case tmux.Dead:
+	if st != tmux.Missing {
 		if err := s.Tmux.Kill(ctx, name); err != nil {
 			return http.StatusInternalServerError, err
 		}

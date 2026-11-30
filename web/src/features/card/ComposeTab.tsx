@@ -12,7 +12,7 @@ const urlRE = /^https?:\/\/\S+$/i
 
 const cardDirLine = (r: CleanupReport) => (r.cardDirRemoved ? 'removed' : `kept: ${r.kept ?? ''}`)
 
-export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError, onExecute, executing, executeError }: {
+export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError, onExecute, restart, executing, executeError }: {
   cardKey: string
   card: CardDetail
   cfg: DeckConfig
@@ -20,6 +20,8 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
   preview: Preview | undefined
   previewError: string | null
   onExecute: () => void
+  /** A session is open, so the button restarts it. */
+  restart: boolean
   executing: boolean
   executeError: string | null
 }) {
@@ -396,7 +398,7 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
       <div className="exec">
         <button className="btn primary" onClick={onExecute} disabled={executing}>
           <Icon name="play" />
-          {executing ? 'Starting…' : 'Execute'}
+          {executing ? 'Starting…' : restart ? 'Restart' : 'Execute'}
         </button>
         {executeError ? (
           <span className="err" role="alert">{executeError}</span>
@@ -404,7 +406,8 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
           <span className="err">Not saved: {d.saveError}</span>
         ) : (
           <span className="note">
-            Starts claude in tmux as <span className="mono">deck-{cardKey}</span>
+            {restart ? 'Stops the running session and starts a new one in ' : 'Starts claude in tmux as '}
+            <span className="mono">deck-{cardKey}</span>
           </span>
         )}
       </div>

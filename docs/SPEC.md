@@ -114,9 +114,11 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `POST /api/cards/{key}/knowledge` | B2 | Multipart upload → `<workspace>/tasks/<KEY>/context/<file>` |
 | `DELETE /api/cards/{key}/knowledge/{id}` | B2 | Remove a knowledge entry (and the copied file) |
 | `GET /api/cards/{key}/preview` | B2 | Composed prompt + launch command (shell-quoted, for display) |
-| `POST /api/cards/{key}/execute` | B2 | Start session (refuse if a live tmux session exists) |
+| `POST /api/cards/{key}/execute` | B2 | Start session; optional `{restart: true}` kills a live tmux session first, otherwise 409 while one is alive |
 | `POST /api/sessions/{id}/resume` | B3 | `claude --resume <id>` in a fresh tmux session for the card |
 | `POST /api/sessions/{id}/stop` | B3 | `tmux kill-session` |
+| `POST /api/sessions/{id}/end` | B3 | Paste `/exit` + Enter, wait up to 5s for claude to exit, else kill; 409 unless waiting with detail "Your turn" |
+| `DELETE /api/cards/{key}/sessions` | B3 | Kill the card's tmux session if any, delete its sessions, aliases, hook events and prompts (400 for chats) |
 | `GET /api/sessions` | B3 | All sessions with status |
 | `GET /api/events` | B3 | SSE: `card`, `session` change events |
 | `WS /ws/term/{key}` | B2 | Terminal bridge for the card's live tmux session |
@@ -131,7 +133,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `GET /api/cards/{key}/review` | — | Per-repo changes of the ticket branch: commits, files, patches, notes (§11) |
 | `POST /api/cards/{key}/review/send` | — | `{message}` (≤ 20 KB) pasted into the live tmux session; 409 when it is not alive (§11) |
 | `POST /api/chats` | — | `{workspaceId, accountId, name?, message?}` → local `CHAT-<n>` card + launched session `{card, session}` (§7.7) |
-| `PATCH /api/chats/{key}`, `DELETE /api/chats/{key}` | — | Rename a chat; delete it (409 while its tmux session is alive) |
+| `PATCH /api/chats/{key}`, `DELETE /api/chats/{key}` | — | Rename a chat; delete it (kills its tmux session first) |
 
 ### Hard constraints (security)
 
@@ -237,6 +239,8 @@ On a transition into `waiting`, if `notify` is on: `osascript -e 'display notifi
 
 The server reconciles at startup and every 30s: sessions not `done` whose tmux pane is missing or dead → `done` (SSE published). A launch whose pane dies within ~1s is marked `done` ("exited immediately").
 
+Ending and removing sessions. Claude cannot quit itself, so asking it to "end the session" leaves it waiting at its prompt. The terminal toolbar has **End session**, enabled only while waiting with detail "Your turn" (a dialog would take the text): it types `/exit`, so claude exits cleanly (SessionEnd → done, resumable); a claude still alive after 5s is killed. **Stop** still kills tmux at once after a confirm. In Compose, Execute reads **Restart** while the card's session is open: a confirm (with the Bypass warning when that mode is set) sends `restart: true`, the old session ends and a new one starts with the current prompt (Todo → Developing applies as for Execute). **Delete** (Sessions list rows, and next to the drawer's Session property) confirms, then removes every session of a ticket card from the deck, stopping a live one; worktrees, knowledge and Claude's transcripts stay. On a chat row Delete removes the chat as in §7.7.
+
 ### 7.4 Adhoc (B4)
 "New ticket" form: project, issue type (from create-meta), summary, description (plain text → ADF paragraphs). Submit shows a confirm dialog listing exactly what will be created; only the confirm click calls `POST /api/jira/issues`, which sets `assignee.accountId` from `/myself`. The new key appears on the board and opens in the drawer. The drawer also offers "Move to…" (transitions), again behind a confirm dialog.
 
@@ -251,7 +255,7 @@ Cleanup (`POST /cleanup`, also run by a background job every 10 min for cards wh
 Default is on demand: `claude-deck open` starts `serve` detached (new session, log appended to `~/Library/Logs/claude-deck.log`) when health does not answer, then opens the UI; `claude-deck stop` and the sidebar "Stop deck" call `POST /api/shutdown` (202, then graceful shutdown; tmux sessions keep running). `make app` wraps `open` in `Claude Deck.app`. Login autostart is optional: `claude-deck install` writes the LaunchAgent plist (`RunAtLoad`, `KeepAlive`, `AbandonProcessGroup` so tmux survives restarts, stdout/stderr → log), copies the binary to `~/.local/bin/claude-deck` and `launchctl bootstrap`s it. `claude-deck uninstall` reverses it. "Open in iTerm" runs AppleScript creating an iTerm window with `tmux -CC attach -t deck-<KEY>`.
 
 ### 7.7 Chats
-A chat is a ticket-free session in a workspace, stored as a local card: key `CHAT-<n>` (n from `counters`), `project = 'LOCAL'`, summary = the chat name (default `<workspace id> chat <n>`), the first message in `extra_info`, no repos, isolation off. `POST /api/chats` (optional `permissionMode`, validated and saved on the chat card as in §7.2) launches `claude --session-id <uuid> -n <name> [--permission-mode <mode>] --settings <memory dir> [<message>]` in the workspace dir (no `/savvy-flow` prefix, no Jira URL); an empty message starts claude at its prompt. tmux name, terminal bridge, hooks, stop and resume work as for tickets; resume adds `-n <name>` so a rename shows on the next resume. Local cards never reach Jira: `GET /api/cards/{key}` answers from the DB (`status`/`type` `Chat`, empty URL), the board and auto-cleanup skip `CHAT-` keys, transitions return 400. `GET /api/sessions` rows carry `kind: chat | ticket`. Delete removes the card and its sessions, aliases, prompts and knowledge rows; Claude's transcripts stay on disk. UI: "New chat" in the Sessions list header and the sidebar opens the dialog (workspace, account, mode, optional name and first message) and selects the new chat at `#/sessions/<KEY>`; chat rows show Chat + workspace tags with Rename and, once ended, Delete; "Needs you" lists waiting chats and opens them in the Sessions view.
+A chat is a ticket-free session in a workspace, stored as a local card: key `CHAT-<n>` (n from `counters`), `project = 'LOCAL'`, summary = the chat name (default `<workspace id> chat <n>`), the first message in `extra_info`, no repos, isolation off. `POST /api/chats` (optional `permissionMode`, validated and saved on the chat card as in §7.2) launches `claude --session-id <uuid> -n <name> [--permission-mode <mode>] --settings <memory dir> [<message>]` in the workspace dir (no `/savvy-flow` prefix, no Jira URL); an empty message starts claude at its prompt. tmux name, terminal bridge, hooks, stop and resume work as for tickets; resume adds `-n <name>` so a rename shows on the next resume. Local cards never reach Jira: `GET /api/cards/{key}` answers from the DB (`status`/`type` `Chat`, empty URL), the board and auto-cleanup skip `CHAT-` keys, transitions return 400. `GET /api/sessions` rows carry `kind: chat | ticket`. Delete stops the chat's tmux session if it runs, then removes the card and its sessions, aliases, prompts and knowledge rows; Claude's transcripts stay on disk. UI: "New chat" in the Sessions list header and the sidebar opens the dialog (workspace, account, mode, optional name and first message) and selects the new chat at `#/sessions/<KEY>`; chat rows show Chat + workspace tags with Rename and Delete (a running chat is stopped first); "Needs you" lists waiting chats and opens them in the Sessions view.
 
 ## 8. Definition of done (MVP)
 

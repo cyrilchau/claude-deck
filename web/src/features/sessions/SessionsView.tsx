@@ -11,6 +11,7 @@ import { selectSession, useSessionRoute } from '../../lib/route'
 import { relAge } from '../../lib/time'
 import { NewChatDialog } from '../chat/NewChatDialog'
 import { TerminalPane } from '../terminal/TerminalPane'
+import { DeleteSessionsDialog } from './DeleteSessionsDialog'
 
 type Mode = 'tabs' | 'grid'
 
@@ -168,7 +169,7 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
             </button>
           </>
         )}
-        {chat && s.status === 'done' && (
+        {!renaming && (
           <>
             {' · '}
             <button
@@ -187,16 +188,21 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
       {error && <div className="err">{error}</div>}
       {confirmDelete && (
         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <ConfirmDialog
-            title="Delete chat?"
-            confirmLabel="Delete chat"
-            busy={deleting}
-            error={deleteError}
-            onConfirm={() => void remove()}
-            onCancel={() => setConfirmDelete(false)}
-          >
-            Delete chat <b>{s.summary || s.cardKey}</b>? The conversation transcript stays in Claude&apos;s history.
-          </ConfirmDialog>
+          {chat ? (
+            <ConfirmDialog
+              title="Delete chat?"
+              confirmLabel="Delete chat"
+              busy={deleting}
+              error={deleteError}
+              onConfirm={() => void remove()}
+              onCancel={() => setConfirmDelete(false)}
+            >
+              {s.status !== 'done' && 'The running chat is stopped first. '}
+              Delete chat <b>{s.summary || s.cardKey}</b>? The conversation transcript stays in Claude&apos;s history.
+            </ConfirmDialog>
+          ) : (
+            <DeleteSessionsDialog cardKey={s.cardKey} live={s.status !== 'done'} onClose={() => setConfirmDelete(false)} />
+          )}
         </span>
       )}
     </div>

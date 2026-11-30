@@ -127,9 +127,6 @@ func TestChatLifecycle(t *testing.T) {
 		t.Fatalf("rename %d %v", code, ren)
 	}
 
-	if code, _ := f.json(t, "DELETE", "/api/chats/CHAT-1", nil); code != http.StatusConflict {
-		t.Fatalf("delete while alive = %d", code)
-	}
 	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/stop", nil); code != 200 {
 		t.Fatalf("stop = %d", code)
 	}
@@ -164,11 +161,15 @@ func TestChatLifecycle(t *testing.T) {
 		t.Fatalf("second delete = %d", code)
 	}
 
-	// Numbers are never reused, even after a delete.
-	f.s.Tmux.Command(ctx, "kill-session", "-t", "=deck-CHAT-2").Run()
-	f.s.Store.CloseCardSessions(ctx, "CHAT-2")
+	// A running chat is stopped, then deleted. Numbers are never reused, even after a delete.
+	if st, _ := f.s.Tmux.State(ctx, "deck-CHAT-2"); st != tmux.Alive {
+		t.Fatalf("CHAT-2 before delete = %s", st)
+	}
 	if code, _ := f.json(t, "DELETE", "/api/chats/CHAT-2", nil); code != http.StatusNoContent {
 		t.Fatalf("delete CHAT-2 = %d", code)
+	}
+	if st, _ := f.s.Tmux.State(ctx, "deck-CHAT-2"); st != tmux.Missing {
+		t.Fatalf("CHAT-2 tmux after delete = %s", st)
 	}
 	if code, out := f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w"}); code != 200 || out["card"].(map[string]any)["key"] != "CHAT-3" {
 		t.Fatalf("third create %d %v", code, out)

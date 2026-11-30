@@ -45,7 +45,9 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/hooks/` — `hooks.go` (`/hook` handler, state machine, osascript notifier), `install.go` + `diff.go` (`hooks install|uninstall`: merge, backup, dry-run diff, sync)
 - `internal/server/routes_hook.go` — `POST /hook`
 - `internal/store/hooks.go` — capped `hook_events`, latest open session lookup
-- `web/src/features/sessions/SessionsView.tsx` — Sessions view (grouped list, tabs/grid terminals, Resume)
+- `web/src/features/sessions/SessionsView.tsx` — Sessions view (grouped list, tabs/grid terminals, Resume, Delete)
+- `web/src/features/sessions/DeleteSessionsDialog.tsx` — confirm + `DELETE /api/cards/{key}/sessions` (Sessions rows, drawer Session property)
+- `internal/server/end_test.go` — End session (`/exit`, kill fallback), Restart, Delete sessions
 - `internal/jira/write.go` — Jira writes and create-meta: projects, issue types, create issue (text → ADF), transitions; `ValidationError`
 - `internal/server/routes_jira.go` — `/api/jira/projects`, `/api/jira/projects/{key}/issuetypes`, `POST /api/jira/issues`, `/api/cards/{key}/transitions`, `POST /api/cards/{key}/status` (moveCard; `move_test.go`)
 - `internal/server/routes_iterm.go` — `POST /api/cards/{key}/open-iterm`
