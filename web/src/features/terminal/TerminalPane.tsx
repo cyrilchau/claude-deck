@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { api } from '../../api/client'
 import type { Session, SessionRow } from '../../api/types'
 import { useApplySession } from '../../api/useApplySession'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { StatePill } from '../../components/StatePill'
-import { Terminal, type TermState } from './Terminal'
+import type { TermState } from './Terminal'
+
+const Terminal = lazy(() => import('./Terminal').then((m) => ({ default: m.Terminal })))
 
 export function TerminalPane({ cardKey, session, onExecute }: {
   cardKey: string
@@ -81,12 +83,14 @@ export function TerminalPane({ cardKey, session, onExecute }: {
         )}
       </div>
       <div className="term-box">
-        <Terminal
-          key={`${gen}-${session?.id ?? 'none'}-${done ? 'done' : 'live'}`}
-          cardKey={cardKey}
-          status={session?.status ?? null}
-          onState={setTermState}
-        />
+        <Suspense fallback={null}>
+          <Terminal
+            key={`${gen}-${session?.id ?? 'none'}-${done ? 'done' : 'live'}`}
+            cardKey={cardKey}
+            status={session?.status ?? null}
+            onState={setTermState}
+          />
+        </Suspense>
         {empty && (
           <div className="term-empty">
             <b>{termState === 'lost' ? 'Connection lost' : 'No live session'}</b>

@@ -8,6 +8,8 @@ export function workspaceColor(cfg: DeckConfig | undefined, id: string): string 
   return i < 0 ? 'var(--idle)' : (palette[i % palette.length] ?? 'var(--idle)')
 }
 
+/** Empty until the config has loaded, so a raw account id never flashes in the UI. */
 export function accountLabel(cfg: DeckConfig | undefined, id: string): string {
-  return cfg?.accounts.find((a) => a.id === id)?.label || id
+  if (!cfg) return ''
+  return cfg.accounts.find((a) => a.id === id)?.label || id
 }

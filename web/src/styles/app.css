@@ -78,8 +78,8 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stro
 .d-body{flex:1;display:grid;grid-template-columns:1fr;min-height:0}
 .d-left{overflow:auto;padding:18px 20px 24px}
 .d-title{font-size:18px;font-weight:600;line-height:1.35;margin:0 0 14px}
-.props{display:grid;grid-template-columns:96px 1fr;row-gap:4px;column-gap:12px;align-items:center;margin:0 0 16px}
-.props dt{color:var(--text-3)} .props dd{margin:0;display:flex;align-items:center;gap:6px;min-height:28px}
+.props{display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:4px;column-gap:12px;align-items:center;margin:0 0 16px}
+.props dt{color:var(--text-3)} .props dd{margin:0;display:flex;align-items:center;gap:6px;min-height:28px;min-width:0}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:0 -20px 16px;padding:0 20px}
 .tab{padding:8px 10px;border:0;background:none;color:var(--text-3);border-bottom:2px solid transparent;margin-bottom:-1px;display:inline-flex;align-items:center;gap:6px}
 .tab.on{color:var(--text);border-bottom-color:var(--text);font-weight:500}

@@ -24,7 +24,7 @@ export function NeedsYou({ issues }: { issues: Waiting[] }) {
           <span className="ask">{is.session.detail}</span>
           <span>
             {is.session.workspaceId && <Tag>{is.session.workspaceId}</Tag>}{' '}
-            {is.session.accountId && <Tag>{accountLabel(cfg, is.session.accountId)}</Tag>}
+            {is.session.accountId && accountLabel(cfg, is.session.accountId) && <Tag>{accountLabel(cfg, is.session.accountId)}</Tag>}
           </span>
           <span className="when">{relAge(is.session.startedAt)}</span>
           <a className="btn" href={cardHref(is.key)}>

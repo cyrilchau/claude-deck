@@ -22,7 +22,7 @@ export function IssueCard({ issue, selected }: { issue: BoardIssue; selected: bo
         {s && (s.workspaceId || s.accountId) ? (
           <>
             {s.workspaceId && <Tag>{s.workspaceId}</Tag>}
-            {s.accountId && <Tag>{accountLabel(cfg, s.accountId)}</Tag>}
+            {s.accountId && accountLabel(cfg, s.accountId) && <Tag>{accountLabel(cfg, s.accountId)}</Tag>}
           </>
         ) : (
           issue.priority && (
