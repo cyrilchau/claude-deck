@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
+	"sort"
 	"time"
 
 	"claude-deck/internal/isolation"
@@ -119,8 +120,8 @@ func (s *Server) cleanupCard(ctx context.Context, key string) (isolation.Report,
 	return rep, 0, nil
 }
 
-// autoCleanup checks, in the background, whether cards with worktrees that left the board are Done, and cleans those up.
-func (s *Server) autoCleanup(ctx context.Context, c *jira.Client, onBoard map[string]bool) {
+// AutoCleanup looks up cards that still have worktrees (each at most once per autoCleanEvery) and cleans up the Done ones.
+func (s *Server) AutoCleanup(ctx context.Context) {
 	dirs, err := s.Store.CardDirs(ctx)
 	if err != nil {
 		s.Log.Error("auto-cleanup: card dirs", "err", err)
@@ -132,7 +133,7 @@ func (s *Server) autoCleanup(ctx context.Context, c *jira.Client, onBoard map[st
 		s.autoChecked = map[string]time.Time{}
 	}
 	for key := range dirs {
-		if onBoard[key] || !jira.ValidKey(key) {
+		if !jira.ValidKey(key) {
 			continue
 		}
 		if t, ok := s.autoChecked[key]; ok && time.Since(t) < autoCleanEvery {
@@ -145,32 +146,32 @@ func (s *Server) autoCleanup(ctx context.Context, c *jira.Client, onBoard map[st
 	if len(due) == 0 {
 		return
 	}
-	s.bg.Add(1)
-	go func() {
-		defer s.bg.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		for _, key := range due {
-			is, err := c.Issue(ctx, key)
-			if err != nil {
-				s.Log.Warn("auto-cleanup: issue", "key", key, "err", err)
-				continue
-			}
-			if err := s.Store.UpsertCardMirror(ctx, mirrorOf(c, *is)); err != nil {
-				s.Log.Error("auto-cleanup: upsert card", "key", key, "err", err)
-			}
-			if is.Fields.Status.StatusCategory.Key != "done" {
-				continue
-			}
-			rep, _, err := s.cleanupCard(ctx, key)
-			if err != nil {
-				s.Log.Warn("auto-cleanup", "key", key, "err", err)
-				continue
-			}
-			for _, res := range rep.Results {
-				s.Log.Info("auto-cleanup worktree", "key", key, "rel", res.Rel, "removed", res.Removed, "reason", res.Reason)
-			}
-			s.Log.Info("auto-cleanup", "key", key, "cardDirRemoved", rep.CardDirRemoved, "kept", rep.Kept)
+	sort.Strings(due)
+	c, err := s.Jira(ctx)
+	if err != nil {
+		s.Log.Warn("auto-cleanup: jira", "err", err)
+		return
+	}
+	for _, key := range due {
+		is, err := c.Issue(ctx, key)
+		if err != nil {
+			s.Log.Warn("auto-cleanup: issue", "key", key, "err", err)
+			continue
 		}
-	}()
+		if err := s.Store.UpsertCardMirror(ctx, mirrorOf(c, *is)); err != nil {
+			s.Log.Error("auto-cleanup: upsert card", "key", key, "err", err)
+		}
+		if is.Fields.Status.StatusCategory.Key != "done" {
+			continue
+		}
+		rep, _, err := s.cleanupCard(ctx, key)
+		if err != nil {
+			s.Log.Warn("auto-cleanup", "key", key, "err", err)
+			continue
+		}
+		for _, res := range rep.Results {
+			s.Log.Info("auto-cleanup worktree", "key", key, "rel", res.Rel, "removed", res.Removed, "reason", res.Reason)
+		}
+		s.Log.Info("auto-cleanup", "key", key, "cardDirRemoved", rep.CardDirRemoved, "kept", rep.Kept)
+	}
 }

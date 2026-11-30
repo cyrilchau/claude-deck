@@ -150,6 +150,7 @@ func serve(log *slog.Logger) error {
 	if err := s.Reconcile(ctx); err != nil {
 		log.Error("reconcile sessions", "err", err)
 	}
+	go s.RunBackground(ctx)
 	err = s.Run(ctx)
 	log.Info("stopped")
 	return err

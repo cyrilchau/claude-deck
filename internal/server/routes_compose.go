@@ -400,6 +400,7 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	if err := s.Store.InsertPrompt(ctx, key, id, c.prompt, c.command); err != nil {
 		s.Log.Error("insert prompt", "key", key, "err", err)
 	}
+	s.watchStart(id, name)
 	s.respondSession(w, r, id)
 }
 

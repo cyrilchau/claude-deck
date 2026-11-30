@@ -12,7 +12,7 @@ web/node_modules: web/package.json web/package-lock.json
 
 dev: web/node_modules
 	@trap 'kill 0' EXIT; \
-	go run -ldflags "$(LDFLAGS)" ./cmd/claude-deck serve & \
+	CLAUDE_DECK_DEV=1 go run -ldflags "$(LDFLAGS)" ./cmd/claude-deck serve & \
 	(cd web && npm run dev) & \
 	wait
 

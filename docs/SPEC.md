@@ -209,7 +209,7 @@ Hook command added to `~/.claude/settings.json` (hub) for `SessionStart`, `UserP
 curl -s -m1 -X POST -H 'Content-Type: application/json' -H "X-Deck: ${CLAUDE_DECK_CARD:-none}" --data-binary @- http://localhost:7777/hook >/dev/null 2>&1 || true
 ```
 
-`claude-deck hooks install` merges these entries idempotently (never touches other hooks), then runs `~/.claude/bin/sync-claude-accounts.sh` so both accounts get them. The handler matches by payload `session_id`, falling back to the `X-Deck` card key (covers `--resume` if it issues a new id). Unknown sessions are ignored with 204.
+`claude-deck hooks install` merges these entries idempotently (never touches other hooks), then runs `~/.claude/bin/sync-claude-accounts.sh` so both accounts get them. The handler matches by payload `session_id`, then by recorded alias. For an unknown id it uses the `X-Deck` card key only for `SessionStart` with source `resume`/`clear`, recording the new id as an alias of the card's open session; every other event from an unknown id (e.g. a nested `claude -p` that inherited `CLAUDE_DECK_CARD`) is ignored with 204.
 
 | Event | New status |
 |-------|------------|
@@ -221,7 +221,7 @@ curl -s -m1 -X POST -H 'Content-Type: application/json' -H "X-Deck: ${CLAUDE_DEC
 
 On a transition into `waiting`, if `notify` is on: `osascript -e 'display notification "<msg>" with title "<KEY> · claude-deck"'`. Every change publishes an SSE event; the UI invalidates queries.
 
-On startup the server reconciles: sessions not `done` whose tmux session is gone → `done`.
+The server reconciles at startup and every 30s: sessions not `done` whose tmux pane is missing or dead → `done` (SSE published). A launch whose pane dies within ~1s is marked `done` ("exited immediately").
 
 ### 7.4 Adhoc (B4)
 "New ticket" form: project, issue type (from create-meta), summary, description (plain text → ADF paragraphs). Submit shows a confirm dialog listing exactly what will be created; only the confirm click calls `POST /api/jira/issues`, which sets `assignee.accountId` from `/myself`. The new key appears on the board and opens in the drawer. The drawer also offers "Move to…" (transitions), again behind a confirm dialog.
@@ -231,7 +231,7 @@ When the card has repos selected and isolation on, Execute first builds `<cardsD
 - each selected repo → `git -C <real repo> worktree add <cardDir>/<rel> -b <branch> <base>` (or without `-b` if the branch already exists; fetch is not run automatically);
 - every other top-level entry (other repo symlinks, `CLAUDE.md`, `.claude/`, `docs/`, `tasks/`, group dirs' non-selected children) → symlink to the workspace original;
 - cwd = card dir; `--settings '{"autoMemoryDirectory":"<workspace memory dir>"}'`.
-Cleanup (`POST /cleanup`, also attempted when a refresh sees the ticket in a Done status category): for each worktree, require `git status --porcelain` empty and `git rev-list @{u}..HEAD` empty (upstream set); then `git worktree remove`. Anything dirty or unpushed is kept and reported. The card dir is removed only when no worktree remains.
+Cleanup (`POST /cleanup`, also run by a background job every 10 min for cards whose ticket is in a Done status category): for each worktree, require `git status --porcelain --untracked-files=all` empty, no ignored files outside generated dirs (`node_modules/`, `dist/`, `build/`, `bin/`, `out/`, `target/`, `coverage/`, `.next/`, `.turbo/`, `.cache/`, `tmp/`), an upstream, and `git rev-list @{u}..HEAD` empty; then `git worktree remove` (never `--force`). New ticket branches are created with `--no-track`, so "upstream set" means the ticket branch was pushed. Anything else is kept and reported. The card dir is removed only when nothing but symlinks and empty dirs remain. Resuming a session whose card dir was cleaned rebuilds it first (or refuses).
 
 ### 7.6 Autostart (B6)
 `claude-deck install` writes the LaunchAgent plist (`RunAtLoad`, `KeepAlive`, `AbandonProcessGroup` so tmux survives restarts, stdout/stderr → log), copies the binary to `~/.local/bin/claude-deck` and `launchctl bootstrap`s it. `claude-deck uninstall` reverses it. "Open in iTerm" runs AppleScript creating an iTerm window with `tmux -CC attach -t deck-<KEY>`.

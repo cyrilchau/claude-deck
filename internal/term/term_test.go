@@ -145,9 +145,14 @@ func TestMissingSessionAndOrigin(t *testing.T) {
 		t.Fatal("foreign origin accepted")
 	}
 	h.Set("Origin", "http://localhost:5173")
+	t.Setenv("CLAUDE_DECK_DEV", "")
+	if _, _, err := websocket.Dial(ctx, base+"/ws/term/TEST-2", &websocket.DialOptions{HTTPHeader: h}); err == nil {
+		t.Fatal("vite origin accepted outside dev mode")
+	}
+	t.Setenv("CLAUDE_DECK_DEV", "1")
 	c, _, err = websocket.Dial(ctx, base+"/ws/term/TEST-2", &websocket.DialOptions{HTTPHeader: h})
 	if err != nil {
-		t.Fatalf("vite origin refused: %v", err)
+		t.Fatalf("vite origin refused in dev mode: %v", err)
 	}
 	c.CloseNow()
 

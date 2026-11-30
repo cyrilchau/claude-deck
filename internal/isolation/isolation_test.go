@@ -239,9 +239,7 @@ func TestCleanupKeepsUnsafeWorktrees(t *testing.T) {
 			run(t, wt, "push", "-q", "-u", "origin", "HEAD")
 			os.WriteFile(filepath.Join(wt, "untracked"), []byte("x"), 0o644)
 		}},
-		{"no upstream", "no upstream", func(wt string) {
-			run(t, wt, "branch", "-q", "--unset-upstream")
-		}},
+		{"no upstream", "no upstream", func(string) {}},
 		{"unpushed", "1 unpushed commit(s)", func(wt string) {
 			run(t, wt, "push", "-q", "-u", "origin", "HEAD")
 			commit(t, wt)
@@ -322,5 +320,62 @@ func TestPrepareRejectsBadInput(t *testing.T) {
 		if _, err := Prepare(context.Background(), sp); err == nil {
 			t.Errorf("prepare %+v: no error", sp)
 		}
+	}
+}
+
+func TestCleanupIgnoredFiles(t *testing.T) {
+	e := newEnv(t)
+	for _, c := range []struct {
+		name   string
+		files  []string
+		remove bool
+		want   string
+	}{
+		{"env kept", []string{".env"}, false, "1 ignored file(s) outside generated dirs: .env"},
+		{"generated only removed", []string{"node_modules/x", "web/dist/app.js", "a/b/.cache/c"}, true, ""},
+		{"lists three and counts", []string{"k1.env", "k2.env", "k3.env", "k4.env", "node_modules/y"}, false, "4 ignored file(s) outside generated dirs: k1.env, k2.env, k3.env, …"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			key := "BO-" + map[string]string{"env kept": "30", "generated only removed": "31", "lists three and counts": "32"}[c.name]
+			dir := e.prepare(t, e.spec(key, "feature/"+key, "svc"))
+			wt := filepath.Join(dir, "svc")
+			os.WriteFile(filepath.Join(wt, ".gitignore"), []byte("*.env\n.env\nnode_modules/\ndist/\n.cache/\n"), 0o644)
+			run(t, wt, "add", ".gitignore")
+			run(t, wt, "commit", "-q", "-m", "ignore")
+			run(t, wt, "push", "-q", "-u", "origin", "HEAD")
+			for _, f := range c.files {
+				p := filepath.Join(wt, filepath.FromSlash(f))
+				os.MkdirAll(filepath.Dir(p), 0o755)
+				os.WriteFile(p, []byte("secret"), 0o644)
+			}
+			rep := cleanup(t, dir)
+			if len(rep.Results) != 1 || rep.Results[0].Removed != c.remove || rep.Results[0].Reason != c.want {
+				t.Fatalf("report = %+v", rep)
+			}
+			if !c.remove {
+				if b, err := os.ReadFile(filepath.Join(wt, filepath.FromSlash(c.files[0]))); err != nil || string(b) != "secret" {
+					t.Fatalf("ignored file lost: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestCleanupUntrackedHiddenByConfig(t *testing.T) {
+	e := newEnv(t)
+	run(t, e.clones["svc"], "config", "status.showUntrackedFiles", "no")
+	dir := e.prepare(t, e.spec("BO-33", "feature/BO-33", "svc"))
+	wt := filepath.Join(dir, "svc")
+	run(t, wt, "push", "-q", "-u", "origin", "HEAD")
+	os.WriteFile(filepath.Join(wt, "new.go"), []byte("package x"), 0o644)
+	rep := cleanup(t, dir)
+	if len(rep.Results) != 1 || rep.Results[0].Removed || rep.Results[0].Reason != "uncommitted changes" {
+		t.Fatalf("report = %+v", rep)
+	}
+	if _, err := os.Stat(filepath.Join(wt, "new.go")); err != nil {
+		t.Fatalf("untracked file lost: %v", err)
+	}
+	if wts, _ := List(context.Background(), dir); len(wts) != 1 || !wts[0].Dirty {
+		t.Fatalf("list = %+v", wts)
 	}
 }

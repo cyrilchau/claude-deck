@@ -259,7 +259,8 @@ func ensureWorktree(ctx context.Context, src, dst, branch, base string) error {
 		if refExists(ctx, repo, "refs/remotes/origin/"+base) {
 			start = "origin/" + base
 		}
-		args = []string{"worktree", "add", "-b", branch, dst, start}
+		// --no-track: tracking origin/<base> would make an unpushed ticket branch look pushed to Cleanup.
+		args = []string{"worktree", "add", "--no-track", "-b", branch, dst, start}
 	}
 	if _, err := git(ctx, repo, args...); err != nil {
 		if emptyDir(dst) {
@@ -317,7 +318,7 @@ func inspect(ctx context.Context, cardDir, rel string) Worktree {
 		w.Error = err.Error()
 		return w
 	}
-	st, err := git(ctx, w.Path, "status", "--porcelain")
+	st, err := git(ctx, w.Path, statusArgs...)
 	if err != nil {
 		w.Error = err.Error()
 		return w
@@ -377,14 +378,36 @@ func Cleanup(ctx context.Context, cardDir string) (Report, error) {
 	return rep, nil
 }
 
+// statusArgs lists every change regardless of status.showUntrackedFiles or submodule config.
+var statusArgs = []string{"status", "--porcelain", "--untracked-files=all", "--ignore-submodules=none"}
+
+// generatedDirs may hold ignored files that `git worktree remove` is allowed to delete.
+var generatedDirs = map[string]bool{
+	"node_modules": true, "dist": true, "build": true, "bin": true, "out": true, "target": true,
+	"coverage": true, ".next": true, ".turbo": true, ".cache": true, "tmp": true,
+}
+
+const maxListed = 3
+
 // removeWorktree returns why wt was kept, or "" once git removed it.
 func removeWorktree(ctx context.Context, wt string) string {
-	st, err := git(ctx, wt, "status", "--porcelain")
+	st, err := git(ctx, wt, statusArgs...)
 	if err != nil {
 		return err.Error()
 	}
 	if st != "" {
 		return "uncommitted changes"
+	}
+	ign, err := gitRaw(ctx, wt, "status", "--porcelain", "-z", "--ignored", "--untracked-files=all")
+	if err != nil {
+		return err.Error()
+	}
+	if kept := ignoredOutsideGenerated(ign); len(kept) > 0 {
+		list := kept
+		if len(list) > maxListed {
+			list = append(list[:maxListed:maxListed], "…")
+		}
+		return fmt.Sprintf("%d ignored file(s) outside generated dirs: %s", len(kept), strings.Join(list, ", "))
 	}
 	up, err := git(ctx, wt, "rev-parse", "--abbrev-ref", "@{u}")
 	if err != nil {
@@ -409,6 +432,41 @@ func removeWorktree(ctx context.Context, wt string) string {
 		return err.Error()
 	}
 	return ""
+}
+
+// ignoredOutsideGenerated parses `git status --porcelain -z --ignored` and returns ignored paths not under a generated dir.
+func ignoredOutsideGenerated(out string) []string {
+	var kept []string
+	fields := strings.Split(out, "\x00")
+	for i := 0; i < len(fields); i++ {
+		f := fields[i]
+		if len(f) < 4 {
+			continue
+		}
+		xy, p := f[:2], f[3:]
+		if xy[0] == 'R' || xy[0] == 'C' {
+			i++ // -z puts the original path of a rename/copy in the next field
+		}
+		if xy != "!!" {
+			continue
+		}
+		parts := strings.Split(strings.TrimSuffix(p, "/"), "/")
+		dirs := parts[:len(parts)-1]
+		if strings.HasSuffix(p, "/") {
+			dirs = parts
+		}
+		generated := false
+		for _, d := range dirs {
+			if generatedDirs[d] {
+				generated = true
+				break
+			}
+		}
+		if !generated {
+			kept = append(kept, p)
+		}
+	}
+	return kept
 }
 
 // findWorktrees returns rel paths of worktree roots under cardDir, never following symlinks.
@@ -501,6 +559,12 @@ func removeLinkTree(dir string) error {
 }
 
 func git(ctx context.Context, dir string, args ...string) (string, error) {
+	out, err := gitRaw(ctx, dir, args...)
+	return strings.TrimSpace(out), err
+}
+
+// gitRaw returns stdout untrimmed, for porcelain output whose leading spaces matter.
+func gitRaw(ctx context.Context, dir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
@@ -515,7 +579,7 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 		}
 		return "", fmt.Errorf("git %s: %s", strings.Join(args, " "), msg)
 	}
-	return strings.TrimSpace(string(out)), nil
+	return string(out), nil
 }
 
 func emptyDir(p string) bool {

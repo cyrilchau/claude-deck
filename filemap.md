@@ -53,5 +53,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/card/MoveTo.tsx` — Status "Move to…" menu with confirm
 - `web/src/features/card/SessionState.tsx` — session state pill in card properties
 - `internal/isolation/` — card dir mirror (symlinks + git worktrees), `List`, safe `Cleanup`
-- `internal/server/routes_isolation.go` — `GET /api/cards/{key}/worktrees`, `POST /api/cards/{key}/cleanup`, auto-cleanup of Done cards after board load
+- `internal/server/routes_isolation.go` — `GET /api/cards/{key}/worktrees`, `POST /api/cards/{key}/cleanup`, Done-card `AutoCleanup` (run by `RunBackground`)
 - `internal/store/migrations/0002_isolate.sql` — `cards.isolate`
+- `internal/server/server.go` — also `RunBackground`: 30s reconcile, Done-card auto-cleanup (1 min, then every 10 min)
+- `internal/store/migrations/0003_session_aliases.sql` — resumed/cleared session ids → deck session

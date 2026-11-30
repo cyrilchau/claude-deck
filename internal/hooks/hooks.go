@@ -85,7 +85,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	ctx := r.Context()
-	sess, err := h.match(ctx, p.SessionID, r.Header.Get("X-Deck"))
+	sess, err := h.match(ctx, p, r.Header.Get("X-Deck"))
 	if err != nil {
 		h.Log.Error("hook: match session", "err", err)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -110,21 +110,30 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// match finds the session by id, falling back to the X-Deck card's latest open session.
-func (h *Handler) match(ctx context.Context, id, card string) (*store.Session, error) {
-	if id != "" {
-		sess, err := h.Store.GetSession(ctx, id)
-		if err == nil {
-			return sess, nil
-		}
+// match finds the session by id or alias; an unknown id only attaches to the X-Deck card's latest open
+// session through a resume/clear SessionStart, which records the id as an alias.
+func (h *Handler) match(ctx context.Context, p Payload, card string) (*store.Session, error) {
+	if p.SessionID != "" {
+		sess, err := h.Store.GetSession(ctx, p.SessionID)
 		if !errors.Is(err, store.ErrNotFound) {
-			return nil, err
+			return sess, err
+		}
+		sess, err = h.Store.SessionByAlias(ctx, p.SessionID)
+		if !errors.Is(err, store.ErrNotFound) {
+			return sess, err
 		}
 	}
-	if !jira.ValidKey(card) {
+	if p.Event != "SessionStart" || (p.Source != "resume" && p.Source != "clear") || !jira.ValidKey(card) {
 		return nil, nil
 	}
-	return h.Store.LatestOpenSession(ctx, card)
+	sess, err := h.Store.LatestOpenSession(ctx, card)
+	if err != nil || sess == nil || p.SessionID == "" {
+		return sess, err
+	}
+	if err := h.Store.AddSessionAlias(ctx, p.SessionID, sess.ID); err != nil {
+		return nil, err
+	}
+	return sess, nil
 }
 
 func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload) error {

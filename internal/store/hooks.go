@@ -1,6 +1,10 @@
 package store
 
-import "context"
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
 
 const hookEventsKept = 500
 
@@ -33,4 +37,24 @@ func (s *Store) LatestOpenSession(ctx context.Context, key string) (*Session, er
 func (s *Store) TouchSession(ctx context.Context, id string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET last_event_at = ? WHERE id = ?`, now(), id)
 	return err
+}
+
+// AddSessionAlias makes hook events for alias apply to session (claude --resume and /clear issue new ids).
+func (s *Store) AddSessionAlias(ctx context.Context, alias, session string) error {
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO session_aliases (alias_id, session_id) VALUES (?, ?)
+ON CONFLICT(alias_id) DO UPDATE SET session_id = excluded.session_id`, alias, session)
+	return err
+}
+
+// SessionByAlias returns the session an alias id points to, or ErrNotFound.
+func (s *Store) SessionByAlias(ctx context.Context, alias string) (*Session, error) {
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT session_id FROM session_aliases WHERE alias_id = ?`, alias).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.GetSession(ctx, id)
 }

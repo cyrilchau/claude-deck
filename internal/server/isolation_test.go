@@ -97,6 +97,11 @@ func TestIsolationExecuteAndCleanup(t *testing.T) {
 		t.Fatalf("cleanup while alive = %d", code)
 	}
 	f.json(t, "POST", "/api/sessions/"+sess["id"].(string)+"/stop", nil)
+	if code, rep := f.json(t, "POST", "/api/cards/BO-1/cleanup", nil); code != 200 ||
+		rep["results"].([]any)[0].(map[string]any)["reason"] != "no upstream" {
+		t.Fatalf("cleanup before push %d %v", code, rep)
+	}
+	gitT(t, filepath.Join(cardDir, "api"), "push", "-q", "-u", "origin", "HEAD")
 	code, rep := f.json(t, "POST", "/api/cards/BO-1/cleanup", nil)
 	res, _ := rep["results"].([]any)
 	if code != 200 || len(res) != 1 || res[0].(map[string]any)["removed"] != true || rep["cardDirRemoved"] != true {
@@ -150,10 +155,14 @@ func TestAutoCleanupDoneCards(t *testing.T) {
 	t.Cleanup(srv.Close)
 	f.s.Jira = func(context.Context) (*jira.Client, error) { return jira.New(srv.URL, "me@x.com", "tok"), nil }
 
+	// The board no longer triggers cleanup; the background loop does.
 	if code, _ := f.json(t, "GET", "/api/board", nil); code != 200 {
 		t.Fatalf("board = %d", code)
 	}
-	f.s.bg.Wait()
+	if _, err := os.Lstat(cardDir); err != nil {
+		t.Fatalf("board request cleaned up: %v", err)
+	}
+	f.s.AutoCleanup(ctx)
 	if c, _ := f.s.Store.GetCard(ctx, "BO-1"); c.CardDir != "" || c.StatusCategory != "done" {
 		t.Fatalf("card after auto-cleanup = %+v", c)
 	}
@@ -161,9 +170,79 @@ func TestAutoCleanupDoneCards(t *testing.T) {
 		t.Fatalf("card dir still there: %v", err)
 	}
 	// BO-3 is not Done: its dir stays and it is not looked up again within 10 minutes.
-	f.json(t, "GET", "/api/board", nil)
-	f.s.bg.Wait()
+	f.s.AutoCleanup(ctx)
 	if c, _ := f.s.Store.GetCard(ctx, "BO-3"); c.CardDir == "" || lookups.Load() != 1 {
 		t.Fatalf("BO-3 = %+v, lookups %d", c, lookups.Load())
+	}
+}
+
+// executeThenClean runs BO-1 in worktrees, stops it and cleans its card dir away.
+func executeThenClean(t *testing.T, f *fixture, cardDir string) string {
+	t.Helper()
+	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}})
+	code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	if code != 200 {
+		t.Fatalf("execute %d %v", code, sess)
+	}
+	id := sess["id"].(string)
+	readArgs(t, f, "--session-id")
+	gitT(t, filepath.Join(cardDir, "api"), "push", "-q", "-u", "origin", "HEAD")
+	f.json(t, "POST", "/api/sessions/"+id+"/stop", nil)
+	if code, rep := f.json(t, "POST", "/api/cards/BO-1/cleanup", nil); code != 200 || rep["cardDirRemoved"] != true {
+		t.Fatalf("cleanup %d %v", code, rep)
+	}
+	os.Remove(f.argsLog)
+	return id
+}
+
+func TestResumeRebuildsCleanedCardDir(t *testing.T) {
+	f, cardDir := isoFixture(t)
+	ctx := context.Background()
+	id := executeThenClean(t, f, cardDir)
+	code, resumed := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil)
+	if code != 200 || resumed["cwd"] != cardDir {
+		t.Fatalf("resume %d %v", code, resumed)
+	}
+	if args := readArgs(t, f, "--resume"); args[1] != id {
+		t.Fatalf("resume args = %q", args)
+	}
+	out, err := exec.Command("git", "-C", filepath.Join(cardDir, "api"), "rev-parse", "--abbrev-ref", "HEAD").Output()
+	if err != nil || strings.TrimSpace(string(out)) != "feature/BO-1-sua-loi-it-s" {
+		t.Fatalf("rebuilt worktree branch = %q %v", out, err)
+	}
+	if c, _ := f.s.Store.GetCard(ctx, "BO-1"); c.CardDir != cardDir {
+		t.Fatalf("card_dir = %q", c.CardDir)
+	}
+	f.s.bg.Wait()
+	if got, _ := f.s.Store.GetSession(ctx, id); got.Status == "done" {
+		t.Fatalf("resumed session = %+v", got)
+	}
+}
+
+func TestResumeRefusesUnrebuildableCwd(t *testing.T) {
+	f, cardDir := isoFixture(t)
+	ctx := context.Background()
+	id := executeThenClean(t, f, cardDir)
+	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}, "isolate": false})
+	code, out := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil)
+	if code != http.StatusConflict || !strings.Contains(out["error"].(string), cardDir) {
+		t.Fatalf("resume %d %v", code, out)
+	}
+	if st, _ := f.s.Tmux.State(ctx, "deck-BO-1"); st != tmux.Missing {
+		t.Fatalf("tmux started: %s", st)
+	}
+	if got, _ := f.s.Store.GetSession(ctx, id); got.Status != "done" {
+		t.Fatalf("session = %+v", got)
+	}
+
+	// A missing cwd outside the cards dir is refused as well.
+	gone := filepath.Join(t.TempDir(), "gone")
+	f.s.Store.InsertSession(ctx, store.Session{ID: "s-gone", CardKey: "BO-1", AccountID: "acct", WorkspaceID: "w", Cwd: gone, Status: "done"})
+	if code, out := f.json(t, "POST", "/api/sessions/s-gone/resume", nil); code != http.StatusConflict ||
+		!strings.Contains(out["error"].(string), "no longer exists") {
+		t.Fatalf("resume outside cards dir %d %v", code, out)
+	}
+	if st, _ := f.s.Tmux.State(ctx, "deck-BO-1"); st != tmux.Missing {
+		t.Fatalf("tmux started: %s", st)
 	}
 }

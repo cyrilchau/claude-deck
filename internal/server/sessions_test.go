@@ -328,3 +328,60 @@ func TestHookRoute(t *testing.T) {
 		t.Fatalf("status = %q", sess.Status)
 	}
 }
+
+func TestExecuteExitedImmediately(t *testing.T) {
+	f := newFixture(t, true)
+	ctx := context.Background()
+	fake, err := exec.LookPath("claude")
+	if b, _ := os.ReadFile(fake); err != nil || !strings.Contains(string(b), "$CLAUDE_CONFIG_DIR/args") {
+		t.Fatalf("not the fixture's fake claude: %s %v", fake, err)
+	}
+	os.WriteFile(fake, []byte("#!/bin/sh\nexit 3\n"), 0o755)
+	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
+	events, cancel := f.s.Bus.Subscribe()
+	defer cancel()
+	code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	if code != 200 {
+		t.Fatalf("execute %d %v", code, sess)
+	}
+	f.s.bg.Wait()
+	got, _ := f.s.Store.GetSession(ctx, sess["id"].(string))
+	if got.Status != "done" || got.Detail != "exited immediately" {
+		t.Fatalf("session = %+v", got)
+	}
+	deadline := time.After(time.Second)
+	for {
+		select {
+		case ev := <-events:
+			if m, _ := json.Marshal(ev.Data); ev.Type == "session" && strings.Contains(string(m), "exited immediately") {
+				return
+			}
+		case <-deadline:
+			t.Fatal("no done event published")
+		}
+	}
+}
+
+func TestBackgroundReconcilePublishes(t *testing.T) {
+	f := newFixture(t, true)
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	f.s.Store.InsertSession(ctx, store.Session{ID: "orphan", CardKey: "BO-1", TmuxName: "deck-BO-1", Status: "running"})
+	oldR, oldF, oldC := reconcileEvery, cleanupFirst, cleanupEvery
+	reconcileEvery, cleanupFirst, cleanupEvery = 20*time.Millisecond, time.Hour, time.Hour
+	t.Cleanup(func() { reconcileEvery, cleanupFirst, cleanupEvery = oldR, oldF, oldC })
+	events, cancel := f.s.Bus.Subscribe()
+	defer cancel()
+	done := make(chan struct{})
+	go func() { f.s.RunBackground(ctx); close(done) }()
+	select {
+	case ev := <-events:
+		if s, ok := ev.Data.(*store.Session); ev.Type != "session" || !ok || s.ID != "orphan" || s.Status != "done" {
+			t.Fatalf("event %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no reconcile event")
+	}
+	stop()
+	<-done
+}

@@ -168,3 +168,56 @@ func TestRunDryRunAndBackup(t *testing.T) {
 		t.Fatalf("second run: %v %s", err, out.String())
 	}
 }
+
+func TestRunBackupsNeverCollide(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	os.WriteFile(path, []byte(fixtureSettings), 0o600)
+	var out, errb bytes.Buffer
+	for _, install := range []bool{true, false, true} {
+		if err := Run(Options{Install: install, Settings: path, Port: 7777, NoSync: true}, &out, &errb); err != nil {
+			t.Fatal(err)
+		}
+	}
+	baks, _ := filepath.Glob(path + ".bak-*")
+	if len(baks) != 3 {
+		t.Fatalf("backups = %v", baks)
+	}
+	originals := 0
+	for _, b := range baks {
+		if got, _ := os.ReadFile(b); string(got) == fixtureSettings {
+			originals++
+		}
+	}
+	if originals != 2 { // before the first install and after the uninstall
+		t.Fatalf("original content kept in %d backups", originals)
+	}
+}
+
+func TestRunFollowsSymlinkAtomically(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "dotfiles", "settings.json")
+	os.MkdirAll(filepath.Dir(real), 0o755)
+	os.WriteFile(real, []byte(fixtureSettings), 0o640)
+	link := filepath.Join(dir, "settings.json")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	var out, errb bytes.Buffer
+	if err := Run(Options{Install: true, Settings: link, Port: 7777, NoSync: true}, &out, &errb); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("symlink replaced: %v", err)
+	}
+	b, _ := os.ReadFile(real)
+	if !strings.Contains(string(b), "X-Deck") {
+		t.Fatal("target not updated")
+	}
+	if st, _ := os.Stat(real); st.Mode().Perm() != 0o640 {
+		t.Fatalf("mode = %v", st.Mode())
+	}
+	if tmp, _ := filepath.Glob(filepath.Join(filepath.Dir(real), ".settings.json.tmp*")); len(tmp) != 0 {
+		t.Fatalf("temp files left: %v", tmp)
+	}
+}

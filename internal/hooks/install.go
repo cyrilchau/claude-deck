@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -232,18 +233,25 @@ func Run(o Options, stdout, stderr io.Writer) error {
 		fmt.Fprint(stdout, Diff(o.Settings, string(src), string(out)))
 		return nil
 	}
+	target := o.Settings
 	mode := fs.FileMode(0o644)
 	if exists {
-		if st, err := os.Stat(o.Settings); err == nil {
+		// Writing through a symlinked settings.json must update its target, not replace the link.
+		if target, err = filepath.EvalSymlinks(o.Settings); err != nil {
+			return err
+		}
+		if st, err := os.Stat(target); err == nil {
 			mode = st.Mode().Perm()
 		}
-		bak := o.Settings + ".bak-" + time.Now().Format("20060102-150405")
-		if err := os.WriteFile(bak, src, mode); err != nil {
+		bak, err := writeBackup(o.Settings, src, mode)
+		if err != nil {
 			return fmt.Errorf("backup: %w", err)
 		}
 		fmt.Fprintf(stdout, "backup: %s\n", bak)
+	} else if fi, err := os.Lstat(o.Settings); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a dangling symlink", o.Settings)
 	}
-	if err := os.WriteFile(o.Settings, out, mode); err != nil {
+	if err := writeAtomic(target, out, mode); err != nil {
 		return err
 	}
 	fmt.Fprintf(stdout, "wrote %s\n", o.Settings)
@@ -260,4 +268,53 @@ func Run(o Options, stdout, stderr io.Writer) error {
 		return fmt.Errorf("sync script: %w", err)
 	}
 	return nil
+}
+
+// writeBackup stores src in a new <path>.bak-<timestamp> file, never overwriting an earlier backup.
+func writeBackup(path string, src []byte, mode fs.FileMode) (string, error) {
+	stamp := time.Now().Format("20060102-150405.000000000")
+	for i := 0; ; i++ {
+		bak := path + ".bak-" + stamp
+		if i > 0 {
+			bak += fmt.Sprintf("-%d", i)
+		}
+		f, err := os.OpenFile(bak, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
+		if errors.Is(err, fs.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if _, err := f.Write(src); err != nil {
+			f.Close()
+			return "", err
+		}
+		return bak, f.Close()
+	}
+}
+
+// writeAtomic replaces path via a temp file in the same dir, so a crash never leaves it half written.
+func writeAtomic(path string, data []byte, mode fs.FileMode) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp*")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	defer os.Remove(tmp)
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Chmod(mode); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }

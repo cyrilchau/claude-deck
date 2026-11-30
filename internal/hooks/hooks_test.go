@@ -115,7 +115,7 @@ func TestHandler(t *testing.T) {
 			t.Fatalf("status = %q", s.Status)
 		}
 	})
-	t.Run("fallback by card header picks latest open session", func(t *testing.T) {
+	t.Run("resume start by card header aliases the latest open session", func(t *testing.T) {
 		x := newHarness(t)
 		if code := x.post(t, "BO-1", `{"session_id":"forked","hook_event_name":"SessionStart","source":"resume"}`); code != http.StatusNoContent {
 			t.Fatalf("code = %d", code)
@@ -128,6 +128,50 @@ func TestHandler(t *testing.T) {
 		}
 		if n, _ := x.st.CountHookEvents(ctx); n != 1 || len(x.pubs) != 1 {
 			t.Fatalf("events = %d, pubs = %d", n, len(x.pubs))
+		}
+		// Later events under the new id reach s1 even without the card header.
+		x.post(t, "none", `{"session_id":"forked","hook_event_name":"Stop"}`)
+		if s := x.status(t, "s1"); s.Status != "waiting" || s.Detail != "Your turn" {
+			t.Fatalf("s1 after aliased Stop = %q %q", s.Status, s.Detail)
+		}
+		x.post(t, "BO-1", `{"session_id":"forked","hook_event_name":"SessionEnd","reason":"other"}`)
+		if s := x.status(t, "s1"); s.Status != "done" {
+			t.Fatalf("s1 after aliased SessionEnd = %q", s.Status)
+		}
+	})
+	t.Run("clear start by card header aliases too", func(t *testing.T) {
+		x := newHarness(t)
+		x.post(t, "BO-1", `{"session_id":"cleared","hook_event_name":"SessionStart","source":"clear"}`)
+		x.post(t, "none", `{"session_id":"cleared","hook_event_name":"UserPromptSubmit"}`)
+		if s := x.status(t, "s1"); s.Status != "running" {
+			t.Fatalf("s1 = %q", s.Status)
+		}
+	})
+	t.Run("foreign session events with card header are ignored", func(t *testing.T) {
+		x := newHarness(t)
+		x.post(t, "none", `{"session_id":"s1","hook_event_name":"UserPromptSubmit"}`)
+		pubs := len(x.pubs)
+		for _, body := range []string{
+			`{"session_id":"sub","hook_event_name":"Stop"}`,
+			`{"session_id":"sub","hook_event_name":"Notification","message":"Allow?","notification_type":"permission_prompt"}`,
+			`{"session_id":"sub","hook_event_name":"SessionEnd","reason":"other"}`,
+			`{"session_id":"sub","hook_event_name":"SessionStart","source":"startup"}`,
+			`{"session_id":"sub","hook_event_name":"Stop"}`,
+		} {
+			if code := x.post(t, "BO-1", body); code != http.StatusNoContent {
+				t.Fatalf("code = %d", code)
+			}
+		}
+		if s := x.status(t, "s1"); s.Status != "running" || s.EndedAt != "" {
+			t.Fatalf("s1 = %q ended %q", s.Status, s.EndedAt)
+		}
+		if n, _ := x.st.CountHookEvents(ctx); n != 1 || len(x.pubs) != pubs {
+			t.Fatalf("events = %d, pubs = %d", n, len(x.pubs))
+		}
+		select {
+		case n := <-x.notify:
+			t.Fatalf("unexpected notify %+v", n)
+		case <-time.After(50 * time.Millisecond):
 		}
 	})
 	t.Run("waiting notifies once, repeats only publish", func(t *testing.T) {

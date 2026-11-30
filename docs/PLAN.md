@@ -14,7 +14,7 @@ Green command: `make check`. Status: `[ ]` todo · `[~]` in progress · `[x]` do
 | 6 | Adhoc tickets and transitions | B4 | medium | 5 | [x] |
 | 7 | Worktree isolation | B5 | careful | 6 | [x] |
 | 8 | Launchd and iTerm | B6 | medium | 7 | [x] |
-| 9 | Final review | — | reviewer | 8 | [ ] |
+| 9 | Final review | — | reviewer | 8 | [x] |
 
 ## 1. Scaffold and Jira API (B1)
 Go module `claude-deck`, layout per `filemap.md`. `config` (seed `config.json`), `store` (sqlite + `0001_init.sql` with the full SPEC §6 schema), `server` (127.0.0.1 bind, `X-Deck` header on non-GET, host check, embedded `dist/`, self-registering `routes_<area>.go`), `events` (SSE). `keychain` + `jira` (`/myself`, `/search/jql` paging, issue details, ADF → text). Routes `/api/health`, `/api/auth`, `/api/board`, `/api/cards/{key}`. `web/`: Vite + React + TS + Tailwind + TanStack Query, fetch wrapper sending `X-Deck`, bare page that lists the board JSON (real UI comes in step 2). Makefile `dev/build/run/test/lint/check`. Done when `make check` passes and, with the token stored, `/api/board` returns the user's tickets.

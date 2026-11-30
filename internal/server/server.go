@@ -42,7 +42,7 @@ type Server struct {
 
 	autoMu      sync.Mutex
 	autoChecked map[string]time.Time // last Done lookup per card, for auto-cleanup
-	bg          sync.WaitGroup       // background auto-cleanups (tests wait on it)
+	bg          sync.WaitGroup       // post-launch watchers (tests wait on it)
 }
 
 type registrar func(s *Server, mux *http.ServeMux)
@@ -148,6 +148,34 @@ func (s *Server) Run(ctx context.Context) error {
 		return err
 	}
 	return nil
+}
+
+// Background loop timing; vars so tests can shorten them.
+var (
+	reconcileEvery = 30 * time.Second
+	cleanupFirst   = time.Minute
+	cleanupEvery   = 10 * time.Minute
+)
+
+// RunBackground reconciles sessions with tmux and auto-cleans Done cards until ctx is cancelled.
+func (s *Server) RunBackground(ctx context.Context) {
+	reconcile := time.NewTicker(reconcileEvery)
+	defer reconcile.Stop()
+	cleanup := time.NewTimer(cleanupFirst)
+	defer cleanup.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-reconcile.C:
+			if err := s.Reconcile(ctx); err != nil && ctx.Err() == nil {
+				s.Log.Error("reconcile sessions", "err", err)
+			}
+		case <-cleanup.C:
+			s.AutoCleanup(ctx)
+			cleanup.Reset(cleanupEvery)
+		}
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

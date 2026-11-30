@@ -19,8 +19,15 @@ import (
 // StatusNoSession is the close code sent when the card has no tmux session.
 const StatusNoSession websocket.StatusCode = 4404
 
-// devOrigins lets the Vite dev server (proxying /ws) connect; same-origin stays allowed.
+// devOrigins lets the Vite dev server (proxying /ws) connect, only under `make dev` (CLAUDE_DECK_DEV=1).
 var devOrigins = []string{"localhost:5173", "127.0.0.1:5173"}
+
+func originPatterns() []string {
+	if os.Getenv("CLAUDE_DECK_DEV") == "1" {
+		return devOrigins
+	}
+	return nil
+}
 
 type Handler struct {
 	Tmux tmux.Tmux
@@ -72,7 +79,7 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid key", http.StatusBadRequest)
 		return
 	}
-	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: devOrigins})
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: originPatterns()})
 	if err != nil {
 		return
 	}
