@@ -78,6 +78,7 @@ export function useTransitions(key: string, enabled: boolean) {
 
 const badge = (r: SessionRow): Session => ({
   id: r.id, status: r.status, detail: r.detail, startedAt: r.startedAt, accountId: r.accountId, workspaceId: r.workspaceId,
+  permissionMode: r.permissionMode,
 })
 
 /**

@@ -5,6 +5,7 @@ import { useApplySession } from '../../api/useApplySession'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { StatePill } from '../../components/StatePill'
+import { permissionModeLabel } from '../../lib/permissionMode'
 import { reviewHref } from '../../lib/route'
 import type { TermState } from './Terminal'
 
@@ -24,6 +25,7 @@ export function TerminalPane({ cardKey, session, onExecute }: {
 
   const done = session?.status === 'done'
   const tmuxName = `deck-${cardKey}`
+  const modeLabel = permissionModeLabel(session?.permissionMode ?? '')
 
   const run = async (action: 'stop' | 'resume') => {
     if (!session) return
@@ -62,6 +64,7 @@ export function TerminalPane({ cardKey, session, onExecute }: {
       <div className="term-bar">
         {session && <StatePill status={session.status} />}
         <span className="mono" style={{ fontSize: 12 }}>{tmuxName}</span>
+        {modeLabel && <span className="term-chip" title="Permission mode">{modeLabel}</span>}
         <span className="sp" />
         {itermError && <span className="err" title={itermError}>{itermError}</span>}
         <a className="term-btn" href={reviewHref(cardKey)}>

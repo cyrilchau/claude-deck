@@ -71,6 +71,10 @@ func (s *Server) handleSaveCard(w http.ResponseWriter, r *http.Request) {
 	}
 	cs := body.CardSettings
 	cs.Isolate = body.Isolate == nil || *body.Isolate
+	if !composer.ValidPermissionMode(cs.PermissionMode) {
+		writeError(w, http.StatusBadRequest, "invalid permission mode "+cs.PermissionMode)
+		return
+	}
 	if cs.AccountID != "" {
 		if _, ok := s.account(cs.AccountID); !ok {
 			writeError(w, http.StatusBadRequest, "unknown account "+cs.AccountID)
@@ -242,6 +246,7 @@ func (s *Server) handleDeleteKnowledge(w http.ResponseWriter, r *http.Request) {
 
 type composed struct {
 	card      *store.Card
+	mode      string
 	account   config.Account
 	accountOK bool
 	ws        config.Workspace
@@ -268,7 +273,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 		return nil, err
 	}
 	cs := card.Settings()
-	c := &composed{card: card}
+	c := &composed{card: card, mode: cs.PermissionMode}
 	c.account, c.accountOK = s.account(cs.AccountID)
 	c.ws, c.wsOK = s.workspace(cs.WorkspaceID)
 	if cs.WorkspaceID != "" && !c.wsOK {
@@ -276,7 +281,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	}
 	if store.IsChatKey(key) {
 		c.cwd, c.prompt = c.ws.Path, strings.TrimSpace(cs.ExtraInfo)
-		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt)
+		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt, cs.PermissionMode)
 		c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
 		return c, nil
 	}
@@ -315,6 +320,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	c.prompt = composer.Prompt(in)
 	c.argv = composer.LaunchArgs(composer.Launch{
 		SessionID: sessionID, Key: key, Summary: card.Summary, Cwd: c.cwd, WorkspacePath: c.ws.Path, Prompt: c.prompt,
+		PermissionMode: cs.PermissionMode,
 	})
 	c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
 	return c, nil
@@ -417,6 +423,7 @@ func (s *Server) execute(ctx context.Context, key string) (string, int, error) {
 	}
 	sess := store.Session{
 		ID: id, CardKey: key, TmuxName: name, AccountID: c.account.ID, WorkspaceID: c.ws.ID, Cwd: c.cwd, Status: "starting",
+		PermissionMode: c.mode,
 	}
 	if err := s.Store.InsertSession(ctx, sess); err != nil {
 		return "", http.StatusInternalServerError, errors.New("store: " + err.Error())

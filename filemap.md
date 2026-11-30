@@ -69,6 +69,8 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/routes_chats.go` — `POST /api/chats`, `PATCH|DELETE /api/chats/{key}` (ticket-free chats as local `CHAT-<n>` cards)
 - `internal/store/chats.go` — local chat cards: create (counter-allocated key), rename, delete with their rows
 - `internal/store/migrations/0005_counters.sql` — `counters` (next chat number)
+- `internal/store/migrations/0006_permission_mode.sql` — `cards.permission_mode`, `sessions.permission_mode`
+- `web/src/lib/permissionMode.ts` — permission mode options, labels and the Bypass warning
 - `internal/server/chats_test.go` — chat create/rename/delete, no Jira calls, board skips chat keys
 - `web/src/features/chat/NewChatDialog.tsx` — New chat form (Sessions header and sidebar)
 - `internal/server/routes_workspaces.go` — workspace add/edit/remove, preview, suggestions

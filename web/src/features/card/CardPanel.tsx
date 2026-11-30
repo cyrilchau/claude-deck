@@ -3,8 +3,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../../api/client'
 import { useCard, useConfig, usePreview } from '../../api/queries'
 import type { BoardIssue, SessionRow, Subtask } from '../../api/types'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
+import { bypassMode, bypassWarning } from '../../lib/permissionMode'
 import { closeCard, reviewHref } from '../../lib/route'
 import { workspaceColor } from '../../lib/workspace'
 import { ErrorBanner } from '../board/ErrorBanner'
@@ -38,6 +40,7 @@ export function CardPanel({ issueKey, boardIssue, category }: {
   const [executeError, setExecuteError] = useState<string | null>(null)
   const [showRequired, setShowRequired] = useState(false)
   const [openError, setOpenError] = useState<string | null>(null)
+  const [confirmBypass, setConfirmBypass] = useState(false)
 
   const openIn = async (app: 'vscode' | 'terminal') => {
     setOpenError(null)
@@ -66,7 +69,17 @@ export function CardPanel({ issueKey, boardIssue, category }: {
   const missingWorkspace = draft !== null && !draft.workspaceId
   const missingAccount = draft !== null && cfg !== undefined && !cfg.accounts.some((a) => a.id === draft.accountId)
 
+  const requestExecute = () => {
+    if (draft?.permissionMode === bypassMode) {
+      setTab('compose')
+      setConfirmBypass(true)
+      return
+    }
+    void execute()
+  }
+
   const execute = async () => {
+    setConfirmBypass(false)
     setTab('compose')
     setExecuteError(null)
     if (!draft) return
@@ -264,7 +277,7 @@ export function CardPanel({ issueKey, boardIssue, category }: {
               draft={d}
               preview={preview.data}
               previewError={preview.error ? preview.error.message : null}
-              onExecute={execute}
+              onExecute={requestExecute}
               executing={executing}
               executeError={executeError}
             />
@@ -277,8 +290,20 @@ export function CardPanel({ issueKey, boardIssue, category }: {
             )
           )}
         </div>
-        {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={execute} />}
+        {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={requestExecute} />}
       </div>
+      {confirmBypass && (
+        <ConfirmDialog
+          title="Execute with Bypass permissions?"
+          confirmLabel="Execute"
+          busy={executing}
+          error={null}
+          onConfirm={() => void execute()}
+          onCancel={() => setConfirmBypass(false)}
+        >
+          {bypassWarning}
+        </ConfirmDialog>
+      )}
     </div>
   )
 }

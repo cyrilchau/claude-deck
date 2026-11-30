@@ -44,6 +44,7 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
 - Tasks only; sub-tasks are rolled up into their parent card.
 - "Needs you" panel listing every session waiting for input.
 - Card panel: compose (repos, branch, extra info), knowledge files, prompt preview, and Execute.
+- Permission mode per card and per new chat (Auto (default), Ask before edits, Edit automatically, Plan mode, Bypass permissions), passed as `claude --permission-mode`; Bypass warns and asks before Execute, and the terminal toolbar shows a non-default mode.
 - Accounts (separate Claude config dirs) and workspaces with repo discovery.
 - tmux-backed sessions with live terminals in the browser.
 - Sessions view with tabs and grid layouts; resume ended sessions, stop running ones.

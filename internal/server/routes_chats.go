@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"claude-deck/internal/composer"
 	"claude-deck/internal/store"
 	"claude-deck/internal/tmux"
 )
@@ -26,10 +27,11 @@ func validChatName(name string) bool {
 
 func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		WorkspaceID string `json:"workspaceId"`
-		AccountID   string `json:"accountId"`
-		Name        string `json:"name"`
-		Message     string `json:"message"`
+		WorkspaceID    string `json:"workspaceId"`
+		AccountID      string `json:"accountId"`
+		Name           string `json:"name"`
+		Message        string `json:"message"`
+		PermissionMode string `json:"permissionMode"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json: "+err.Error())
@@ -47,6 +49,10 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "unknown account "+body.AccountID)
 		return
 	}
+	if !composer.ValidPermissionMode(body.PermissionMode) {
+		writeError(w, http.StatusBadRequest, "invalid permission mode "+body.PermissionMode)
+		return
+	}
 	name := strings.TrimSpace(body.Name)
 	if name != "" && !validChatName(name) {
 		writeError(w, http.StatusBadRequest, "name must be one line, at most 255 characters")
@@ -58,7 +64,8 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 			return name
 		}
 		return fmt.Sprintf("%s chat %d", ws.ID, n)
-	}, store.CardSettings{AccountID: body.AccountID, WorkspaceID: ws.ID, ExtraInfo: strings.TrimSpace(body.Message)})
+	}, store.CardSettings{AccountID: body.AccountID, WorkspaceID: ws.ID, ExtraInfo: strings.TrimSpace(body.Message),
+		PermissionMode: body.PermissionMode})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return

@@ -186,6 +186,22 @@ func TestConfigAndCompose(t *testing.T) {
 		t.Fatalf("command = %s", cmd)
 	}
 
+	if code, _ := f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "permissionMode": "yolo"}); code != 400 {
+		t.Fatalf("invalid permission mode = %d", code)
+	}
+	modeSave := map[string]any{"workspaceId": "w", "repos": []string{"platforms/svc"}, "extraInfo": "note", "permissionMode": "plan"}
+	if code, saved := f.json(t, "PUT", "/api/cards/BO-1", modeSave); code != 200 || saved["settings"].(map[string]any)["permissionMode"] != "plan" {
+		t.Fatalf("save plan %d %v", code, saved)
+	}
+	if _, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil); !strings.Contains(p["command"].(string), "'--permission-mode' 'plan'") {
+		t.Fatalf("plan command = %s", p["command"])
+	}
+	modeSave["permissionMode"] = ""
+	f.json(t, "PUT", "/api/cards/BO-1", modeSave)
+	if _, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil); strings.Contains(p["command"].(string), "--permission-mode") {
+		t.Fatalf("default command = %s", p["command"])
+	}
+
 	id := fmt.Sprint(int64(k["id"].(float64)))
 	if code, _ := f.json(t, "DELETE", "/api/cards/BO-2/knowledge/"+id, nil); code != 404 {
 		t.Fatalf("delete via other card = %d", code)
@@ -268,12 +284,16 @@ func TestExecuteResumeStop(t *testing.T) {
 		t.Fatalf("tmux after stop = %s", st)
 	}
 
+	if sess["permissionMode"] != "" {
+		t.Fatalf("launched mode = %v", sess["permissionMode"])
+	}
+	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "extraInfo": "it's $(echo no)", "permissionMode": "plan"})
 	os.Remove(f.argsLog)
 	code, resumed := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil)
-	if code != 200 || resumed["status"] != "starting" || resumed["resumedFrom"] != id {
+	if code != 200 || resumed["status"] != "starting" || resumed["resumedFrom"] != id || resumed["permissionMode"] != "plan" {
 		t.Fatalf("resume %d %v", code, resumed)
 	}
-	if args := readArgs(t, f, "--resume"); args[1] != id {
+	if args := readArgs(t, f, "--resume"); args[1] != id || args[2] != "--permission-mode" || args[3] != "plan" {
 		t.Fatalf("resume args = %q", args)
 	}
 

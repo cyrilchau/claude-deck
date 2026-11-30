@@ -5,6 +5,7 @@ import { useWorktrees } from '../../api/queries'
 import type { CardDetail, CleanupReport, DeckConfig, Knowledge, Preview } from '../../api/types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
+import { bypassMode, bypassWarning, permissionModes } from '../../lib/permissionMode'
 import type { CardDraft } from './useCardDraft'
 
 const urlRE = /^https?:\/\/\S+$/i
@@ -237,6 +238,21 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
           Remove clean, pushed worktrees for <b>{cardKey}</b>? Dirty or unpushed ones are kept.
         </ConfirmDialog>
       )}
+
+      <div className="field">
+        <label htmlFor="permission-mode">Mode</label>
+        <select
+          id="permission-mode"
+          className="input"
+          value={draft.permissionMode}
+          onChange={(e) => d.update({ permissionMode: e.target.value })}
+        >
+          {permissionModes.map((m) => (
+            <option key={m.value} value={m.value}>{m.label}</option>
+          ))}
+        </select>
+        {draft.permissionMode === bypassMode && <span className="err">{bypassWarning}</span>}
+      </div>
 
       <div className="two">
         <div className="field">

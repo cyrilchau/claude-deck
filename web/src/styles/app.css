@@ -179,6 +179,7 @@ a.btn{color:inherit;text-decoration:none}
 .term-empty b{color:var(--term-fg);font-weight:500}
 .term-empty .err{color:#F28B82}
 .term-bar .err{color:#F28B82;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.term-bar .term-chip{height:18px;display:inline-flex;align-items:center;padding:0 6px;border:1px solid var(--term-line);border-radius:5px;font-size:11px;color:var(--term-dim)}
 
 /* confirm dialog */
 .backdrop{position:fixed;inset:0;background:rgba(24,24,27,.32);display:grid;place-items:center;z-index:30}

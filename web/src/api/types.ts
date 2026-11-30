@@ -12,6 +12,8 @@ export interface Session {
   startedAt: string
   accountId: string
   workspaceId: string
+  /** Mode the session was last (re)started with; empty = account default. */
+  permissionMode: string
 }
 
 /** Full session row from `GET /api/sessions`, execute, resume and stop. */
@@ -75,6 +77,8 @@ export interface CardSettings {
   repos: string[]
   extraInfo: string
   isolate: boolean
+  /** `claude --permission-mode`; empty = account default. */
+  permissionMode: string
 }
 
 export interface Link {

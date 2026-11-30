@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useConfig } from '../../api/queries'
 import type { ChatCreated } from '../../api/types'
+import { bypassMode, bypassWarning, permissionModes } from '../../lib/permissionMode'
 import { selectSession } from '../../lib/route'
 
 export function NewChatDialog({ onClose }: { onClose: () => void }) {
@@ -14,6 +15,7 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
   const [chosenAcct, setAccount] = useState('')
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
+  const [mode, setMode] = useState('')
   const [showRequired, setShowRequired] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,7 +30,7 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
     try {
       const res = await api<ChatCreated>('/api/chats', {
         method: 'POST',
-        body: JSON.stringify({ workspaceId: workspace, accountId: account, name: name.trim(), message }),
+        body: JSON.stringify({ workspaceId: workspace, accountId: account, name: name.trim(), message, permissionMode: mode }),
       })
       qc.invalidateQueries({ queryKey: ['sessions'] })
       selectSession(res.card.key)
@@ -101,6 +103,15 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
             placeholder={`${workspace || 'workspace'} chat`}
             onChange={(e) => setName(e.target.value)}
           />
+        </div>
+        <div className="field">
+          <label htmlFor="nc-mode">Mode</label>
+          <select id="nc-mode" className="input" value={mode} onChange={(e) => setMode(e.target.value)}>
+            {permissionModes.map((m) => (
+              <option key={m.value} value={m.value}>{m.label}</option>
+            ))}
+          </select>
+          {mode === bypassMode && <span className="err">{bypassWarning}</span>}
         </div>
         <div className="field">
           <label htmlFor="nc-msg">

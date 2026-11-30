@@ -1,0 +1,2 @@
+ALTER TABLE cards ADD COLUMN permission_mode TEXT NOT NULL DEFAULT '';
+ALTER TABLE sessions ADD COLUMN permission_mode TEXT NOT NULL DEFAULT '';

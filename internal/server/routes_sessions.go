@@ -65,7 +65,15 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	if cwd == "" {
 		cwd = ws.Path
 	}
-	argv := composer.ResumeArgs(sess.ID, cwd, ws.Path)
+	// The card's current mode wins, so switching mode and resuming takes effect.
+	mode := ""
+	if card, err := s.Store.GetCard(ctx, sess.CardKey); err == nil {
+		mode = card.PermissionMode
+	} else if !errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+		return
+	}
+	argv := composer.ResumeArgs(sess.ID, cwd, ws.Path, mode)
 	if store.IsChatKey(sess.CardKey) && sess.Summary != "" {
 		argv = append(argv, "-n", sess.Summary)
 	}
@@ -80,7 +88,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, err.Error())
 		return
 	}
-	if err := s.Store.MarkResumed(ctx, sess.ID, name); err != nil {
+	if err := s.Store.MarkResumed(ctx, sess.ID, name, mode); err != nil {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}

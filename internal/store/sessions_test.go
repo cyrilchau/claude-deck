@@ -87,7 +87,7 @@ func TestSessions(t *testing.T) {
 		t.Fatalf("latest = %+v", latest)
 	}
 
-	if err := s.MarkResumed(ctx, "a", "deck-BO-1"); err != nil {
+	if err := s.MarkResumed(ctx, "a", "deck-BO-1", ""); err != nil {
 		t.Fatal(err)
 	}
 	if l, _ := s.LatestSession(ctx, "BO-1"); l.ID != "a" || l.ResumedFrom != "a" || l.Status != "starting" {

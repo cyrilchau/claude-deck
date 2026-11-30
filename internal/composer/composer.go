@@ -3,6 +3,7 @@ package composer
 import (
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"claude-deck/internal/workspace"
@@ -76,8 +77,23 @@ func Prompt(in Input) string {
 	return strings.Join(lines, "\n")
 }
 
+// PermissionModes are the values `claude --permission-mode` accepts.
+var PermissionModes = []string{"acceptEdits", "auto", "bypassPermissions", "manual", "dontAsk", "plan"}
+
+// ValidPermissionMode accepts "" (account default) or one of PermissionModes.
+func ValidPermissionMode(m string) bool {
+	return m == "" || slices.Contains(PermissionModes, m)
+}
+
+func permissionArgs(mode string) []string {
+	if mode == "" {
+		return nil
+	}
+	return []string{"--permission-mode", mode}
+}
+
 type Launch struct {
-	SessionID, Key, Summary, Cwd, WorkspacePath, Prompt string
+	SessionID, Key, Summary, Cwd, WorkspacePath, Prompt, PermissionMode string
 }
 
 // LaunchArgs is the argv for a new interactive claude session.
@@ -87,13 +103,14 @@ func LaunchArgs(l Launch) []string {
 		name += " · " + l.Summary
 	}
 	args := []string{"claude", "--session-id", l.SessionID, "-n", name}
+	args = append(args, permissionArgs(l.PermissionMode)...)
 	args = append(args, memorySettings(l.Cwd, l.WorkspacePath)...)
 	return append(args, "/savvy-flow:savvy-flow "+l.Prompt)
 }
 
 // ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.
-func ChatArgs(sessionID, name, message string) []string {
-	args := []string{"claude", "--session-id", sessionID, "-n", name}
+func ChatArgs(sessionID, name, message, permissionMode string) []string {
+	args := append([]string{"claude", "--session-id", sessionID, "-n", name}, permissionArgs(permissionMode)...)
 	if message != "" {
 		args = append(args, message)
 	}
@@ -101,8 +118,9 @@ func ChatArgs(sessionID, name, message string) []string {
 }
 
 // ResumeArgs is the argv resuming session id in the same cwd.
-func ResumeArgs(id, cwd, workspacePath string) []string {
-	return append([]string{"claude", "--resume", id}, memorySettings(cwd, workspacePath)...)
+func ResumeArgs(id, cwd, workspacePath, permissionMode string) []string {
+	args := append([]string{"claude", "--resume", id}, permissionArgs(permissionMode)...)
+	return append(args, memorySettings(cwd, workspacePath)...)
 }
 
 // memorySettings keeps auto-memory on the workspace when claude runs elsewhere (card dirs).

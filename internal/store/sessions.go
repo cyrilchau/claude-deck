@@ -15,11 +15,13 @@ type CardSettings struct {
 	Repos       []string `json:"repos"`
 	ExtraInfo   string   `json:"extraInfo"`
 	Isolate     bool     `json:"isolate"`
+	// PermissionMode is claude's --permission-mode; empty leaves the account default.
+	PermissionMode string `json:"permissionMode"`
 }
 
 // Settings decodes the card's local settings.
 func (c *Card) Settings() CardSettings {
-	cs := CardSettings{AccountID: c.AccountID, WorkspaceID: c.WorkspaceID, BaseBranch: c.BaseBranch, Branch: c.Branch, ExtraInfo: c.ExtraInfo, Isolate: c.Isolate}
+	cs := CardSettings{AccountID: c.AccountID, WorkspaceID: c.WorkspaceID, BaseBranch: c.BaseBranch, Branch: c.Branch, ExtraInfo: c.ExtraInfo, Isolate: c.Isolate, PermissionMode: c.PermissionMode}
 	if c.Repos != "" {
 		json.Unmarshal([]byte(c.Repos), &cs.Repos)
 	}
@@ -40,13 +42,13 @@ func (s *Store) SaveCardSettings(ctx context.Context, key string, cs CardSetting
 	}
 	t := now()
 	_, err = s.DB.ExecContext(ctx, `
-INSERT INTO cards (key, account_id, workspace_id, base_branch, branch, repos, extra_info, isolate, created_at, modified_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO cards (key, account_id, workspace_id, base_branch, branch, repos, extra_info, isolate, permission_mode, created_at, modified_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(key) DO UPDATE SET
   account_id = excluded.account_id, workspace_id = excluded.workspace_id, base_branch = excluded.base_branch,
   branch = excluded.branch, repos = excluded.repos, extra_info = excluded.extra_info, isolate = excluded.isolate,
-  modified_at = excluded.modified_at`,
-		key, cs.AccountID, cs.WorkspaceID, cs.BaseBranch, cs.Branch, string(repos), cs.ExtraInfo, cs.Isolate, t, t)
+  permission_mode = excluded.permission_mode, modified_at = excluded.modified_at`,
+		key, cs.AccountID, cs.WorkspaceID, cs.BaseBranch, cs.Branch, string(repos), cs.ExtraInfo, cs.Isolate, cs.PermissionMode, t, t)
 	return err
 }
 
@@ -160,29 +162,33 @@ type Session struct {
 	LastEventAt string `json:"lastEventAt"`
 	EndedAt     string `json:"endedAt"`
 	ResumedFrom string `json:"resumedFrom"`
+	// PermissionMode is the mode the session was last (re)started with; empty = account default.
+	PermissionMode string `json:"permissionMode"`
 }
 
 // SessionBadge is the per-card summary shown on the board.
 type SessionBadge struct {
-	ID          string `json:"id"`
-	Status      string `json:"status"`
-	Detail      string `json:"detail"`
-	StartedAt   string `json:"startedAt"`
-	AccountID   string `json:"accountId"`
-	WorkspaceID string `json:"workspaceId"`
+	ID             string `json:"id"`
+	Status         string `json:"status"`
+	Detail         string `json:"detail"`
+	StartedAt      string `json:"startedAt"`
+	AccountID      string `json:"accountId"`
+	WorkspaceID    string `json:"workspaceId"`
+	PermissionMode string `json:"permissionMode"`
 }
 
 func (s *Session) Badge() *SessionBadge {
 	if s == nil {
 		return nil
 	}
-	return &SessionBadge{ID: s.ID, Status: s.Status, Detail: s.Detail, StartedAt: s.StartedAt, AccountID: s.AccountID, WorkspaceID: s.WorkspaceID}
+	return &SessionBadge{ID: s.ID, Status: s.Status, Detail: s.Detail, StartedAt: s.StartedAt, AccountID: s.AccountID, WorkspaceID: s.WorkspaceID,
+		PermissionMode: s.PermissionMode}
 }
 
 const sessionSelect = `
 SELECT s.id, COALESCE(s.card_key, ''), COALESCE(c.summary, ''), COALESCE(s.tmux_name, ''), COALESCE(s.account_id, ''),
        COALESCE(s.workspace_id, ''), COALESCE(s.cwd, ''), COALESCE(s.status, ''), COALESCE(s.status_detail, ''),
-       COALESCE(s.started_at, ''), COALESCE(s.last_event_at, ''), COALESCE(s.ended_at, ''), COALESCE(s.resumed_from, ''),
+       COALESCE(s.started_at, ''), COALESCE(s.last_event_at, ''), COALESCE(s.ended_at, ''), COALESCE(s.resumed_from, ''), COALESCE(s.permission_mode, ''),
        CASE WHEN c.project = 'LOCAL' THEN 'chat' ELSE 'ticket' END
 FROM sessions s LEFT JOIN cards c ON c.key = s.card_key`
 
@@ -192,7 +198,7 @@ const activity = `COALESCE(s.last_event_at, s.started_at) DESC, s.rowid DESC`
 func scanSession(sc interface{ Scan(...any) error }) (Session, error) {
 	var x Session
 	err := sc.Scan(&x.ID, &x.CardKey, &x.Summary, &x.TmuxName, &x.AccountID, &x.WorkspaceID, &x.Cwd,
-		&x.Status, &x.Detail, &x.StartedAt, &x.LastEventAt, &x.EndedAt, &x.ResumedFrom, &x.Kind)
+		&x.Status, &x.Detail, &x.StartedAt, &x.LastEventAt, &x.EndedAt, &x.ResumedFrom, &x.PermissionMode, &x.Kind)
 	return x, err
 }
 
@@ -218,9 +224,9 @@ func (s *Store) InsertSession(ctx context.Context, x Session) error {
 		x.StartedAt = now()
 	}
 	_, err := s.DB.ExecContext(ctx, `
-INSERT INTO sessions (id, card_key, tmux_name, account_id, workspace_id, cwd, status, status_detail, started_at, last_event_at, resumed_from)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))`,
-		x.ID, x.CardKey, x.TmuxName, x.AccountID, x.WorkspaceID, x.Cwd, x.Status, x.Detail, x.StartedAt, x.StartedAt, x.ResumedFrom)
+INSERT INTO sessions (id, card_key, tmux_name, account_id, workspace_id, cwd, status, status_detail, started_at, last_event_at, resumed_from, permission_mode)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)`,
+		x.ID, x.CardKey, x.TmuxName, x.AccountID, x.WorkspaceID, x.Cwd, x.Status, x.Detail, x.StartedAt, x.StartedAt, x.ResumedFrom, x.PermissionMode)
 	return err
 }
 
@@ -246,10 +252,11 @@ WHERE id = ?`, status, detail, t, status, t, id)
 }
 
 // MarkResumed restarts a session row for `claude --resume`.
-func (s *Store) MarkResumed(ctx context.Context, id, tmuxName string) error {
+func (s *Store) MarkResumed(ctx context.Context, id, tmuxName, permissionMode string) error {
 	_, err := s.DB.ExecContext(ctx, `
-UPDATE sessions SET status = 'starting', status_detail = '', tmux_name = ?, last_event_at = ?, ended_at = NULL, resumed_from = id
-WHERE id = ?`, tmuxName, now(), id)
+UPDATE sessions SET status = 'starting', status_detail = '', tmux_name = ?, last_event_at = ?, ended_at = NULL, resumed_from = id,
+  permission_mode = ?
+WHERE id = ?`, tmuxName, now(), permissionMode, id)
 	return err
 }
 
