@@ -11,6 +11,8 @@ Docs: `docs/SPEC.md` (scope, API, data model, UI design) · `docs/PLAN.md` (task
 - `make run` — build and serve
 - `make test` / `make lint` / `make check` (check = vet, gofmt, tests, typecheck, eslint, build)
 - `go test -short ./...` skips tmux/git integration tests
+- `claude-deck install | uninstall | status` — LaunchAgent `vn.ghn.claude-deck` (re-run `install` after `make build` to ship a new build)
+- `claude-deck hooks install | uninstall [--dry-run]` — status hooks in `~/.claude/settings.json`, then the account sync script
 
 ## Conventions
 
