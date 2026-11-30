@@ -229,7 +229,9 @@ curl -s -m1 -X POST -H 'Content-Type: application/json' -H "X-Deck: ${CLAUDE_DEC
 
 | Event | New status |
 |-------|------------|
-| SessionStart | running |
+| SessionStart, source `startup` | running (the deck's launches carry a prompt) |
+| SessionStart, source `resume`/`clear` | waiting (detail = "Your turn"), no notification |
+| SessionStart, source `compact` | unchanged (mid-turn or `/compact` at the prompt) |
 | UserPromptSubmit, PostToolUse | running |
 | Notification | waiting (detail = message) |
 | Stop | waiting (detail = "Your turn") |

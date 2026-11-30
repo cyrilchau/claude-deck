@@ -23,6 +23,10 @@ func TestNext(t *testing.T) {
 		ok        bool
 	}{
 		{"start", "starting", Payload{Event: "SessionStart", Source: "startup"}, "running", "", true},
+		{"resume waits at the prompt", "starting", Payload{Event: "SessionStart", Source: "resume"}, "waiting", "Your turn", true},
+		{"clear waits at the prompt", "waiting", Payload{Event: "SessionStart", Source: "clear"}, "waiting", "Your turn", true},
+		{"compact mid-turn keeps running", "running", Payload{Event: "SessionStart", Source: "compact"}, "", "", false},
+		{"compact at the prompt keeps waiting", "waiting", Payload{Event: "SessionStart", Source: "compact"}, "", "", false},
 		{"prompt clears detail", "waiting", Payload{Event: "UserPromptSubmit"}, "running", "", true},
 		{"tool", "waiting", Payload{Event: "PostToolUse"}, "running", "", true},
 		{"notification", "running", Payload{Event: "Notification", Message: "Claude needs your permission", NotificationType: "permission_prompt"}, "waiting", "Claude needs your permission", true},
@@ -120,8 +124,13 @@ func TestHandler(t *testing.T) {
 		if code := x.post(t, "BO-1", `{"session_id":"forked","hook_event_name":"SessionStart","source":"resume"}`); code != http.StatusNoContent {
 			t.Fatalf("code = %d", code)
 		}
-		if s := x.status(t, "s1"); s.Status != "running" {
-			t.Fatalf("s1 = %q", s.Status)
+		if s := x.status(t, "s1"); s.Status != "waiting" || s.Detail != "Your turn" {
+			t.Fatalf("s1 = %q %q", s.Status, s.Detail)
+		}
+		select {
+		case n := <-x.notify:
+			t.Fatalf("resume notified %+v", n)
+		case <-time.After(50 * time.Millisecond):
 		}
 		if s := x.status(t, "old"); s.Status != "done" {
 			t.Fatalf("old = %q", s.Status)

@@ -40,7 +40,17 @@ func Next(cur string, p Payload) (status, detail string, ok bool) {
 		return "", "", false
 	}
 	switch p.Event {
-	case "SessionStart", "UserPromptSubmit", "PostToolUse":
+	case "SessionStart":
+		switch p.Source {
+		case "resume", "clear":
+			// The deck resumes without a prompt and /clear is typed at one, so claude sits at an empty prompt.
+			return "waiting", TurnDetail, true
+		case "compact":
+			// Compaction runs mid-turn or at the prompt via /compact; either way the status already holds.
+			return "", "", false
+		}
+		return "running", "", true
+	case "UserPromptSubmit", "PostToolUse":
 		return "running", "", true
 	case "Notification":
 		if p.NotificationType == "auth_success" {
@@ -198,7 +208,8 @@ func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload, cha
 	if err != nil {
 		return err
 	}
-	if status == "waiting" && sess.Status != "waiting" && h.Notify != nil {
+	// A prompt right after a resume or /clear is the user's own doing, not news.
+	if status == "waiting" && sess.Status != "waiting" && p.Event != "SessionStart" && h.Notify != nil {
 		title := updated.CardKey + " · " + updated.Summary
 		if updated.Summary == "" {
 			title = updated.CardKey + " · claude-deck"
