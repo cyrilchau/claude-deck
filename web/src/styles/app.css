@@ -12,6 +12,8 @@
 .me>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .avatar{width:24px;height:24px;flex:none;border-radius:50%;background:#DDE3EA;display:grid;place-items:center;font-size:11px;font-weight:600;color:#3F4A5A}
 .me small{display:block;color:var(--text-3);font-size:12px}
+.me .icon-btn{margin-left:auto;flex:none;color:var(--text-3)}
+.stopped{margin:0;padding:24px;color:var(--text-2)}
 
 /* main */
 .main{display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}

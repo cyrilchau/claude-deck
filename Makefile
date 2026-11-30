@@ -4,7 +4,7 @@ export GOTOOLCHAIN := local
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: dev build web run test lint check
+.PHONY: dev build web run test lint check app install-app
 
 web/node_modules: web/package.json web/package-lock.json
 	cd web && npm ci
@@ -37,3 +37,28 @@ lint: web/node_modules
 	cd web && npm run lint && npm run typecheck
 
 check: lint test build
+
+APP := build/Claude Deck.app
+APP_VERSION := $(shell git describe --tags --always 2>/dev/null || echo 0)
+
+# Self-contained bundle: the launcher runs the bundled binary's `open`.
+app: build
+	rm -rf "$(APP)" build/AppIcon.iconset
+	mkdir -p "$(APP)/Contents/MacOS" "$(APP)/Contents/Resources" build/AppIcon.iconset
+	cp bin/claude-deck "$(APP)/Contents/Resources/claude-deck"
+	printf '#!/bin/sh\nexec "$$(dirname "$$0")/../Resources/claude-deck" open\n' > "$(APP)/Contents/MacOS/claude-deck-launcher"
+	chmod 755 "$(APP)/Contents/MacOS/claude-deck-launcher"
+	go run ./tools/icon -o build/icon-1024.png
+	for s in 16 32 128 256 512; do \
+		sips -z $$s $$s build/icon-1024.png --out build/AppIcon.iconset/icon_$${s}x$${s}.png >/dev/null; \
+		sips -z $$((s*2)) $$((s*2)) build/icon-1024.png --out build/AppIcon.iconset/icon_$${s}x$${s}@2x.png >/dev/null; \
+	done
+	iconutil -c icns build/AppIcon.iconset -o "$(APP)/Contents/Resources/AppIcon.icns"
+	sed 's/@VERSION@/$(APP_VERSION)/' tools/app/Info.plist.in > "$(APP)/Contents/Info.plist"
+	plutil -lint "$(APP)/Contents/Info.plist"
+
+install-app: app
+	mkdir -p "$(HOME)/Applications"
+	rm -rf "$(HOME)/Applications/Claude Deck.app"
+	cp -R "$(APP)" "$(HOME)/Applications/Claude Deck.app"
+	@echo "installed $(HOME)/Applications/Claude Deck.app"

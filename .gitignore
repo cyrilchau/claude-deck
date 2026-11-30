@@ -17,3 +17,4 @@ internal/server/dist/*
 .env*
 .claude/settings.local.json
 *.tsbuildinfo
+build/

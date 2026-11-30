@@ -39,6 +39,8 @@ type Server struct {
 	Log     *slog.Logger
 	// Notify overrides the macOS notifier used by /hook (tests).
 	Notify func(msg, title string)
+	// Shutdown cancels the serve context; nil disables POST /api/shutdown.
+	Shutdown func()
 
 	autoMu      sync.Mutex
 	autoChecked map[string]time.Time // last Done lookup per card, for auto-cleanup

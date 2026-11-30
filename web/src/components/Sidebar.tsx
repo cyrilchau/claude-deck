@@ -3,6 +3,7 @@ import type { Auth } from '../api/types'
 import { sessionsHref, type View } from '../lib/route'
 import { workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
+import { StopDeck } from './StopDeck'
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean)
@@ -85,6 +86,7 @@ export function Sidebar({ auth, ticketCount, view }: {
             </div>
           </>
         )}
+        <StopDeck />
       </div>
     </aside>
   )

@@ -209,6 +209,9 @@ func (m *Manager) Status(ctx context.Context) error {
 	}
 	if v, ok := m.health(ctx); ok {
 		fmt.Fprintf(m.Out, "health: ok on 127.0.0.1:%d (version %s)\n", m.Port, v)
+		if m.foreignInstance(ctx) {
+			fmt.Fprintln(m.Out, "instance: running on demand, not under launchd (stop it with `claude-deck stop`)")
+		}
 	} else {
 		fmt.Fprintf(m.Out, "health: no answer on 127.0.0.1:%d\n", m.Port)
 	}

@@ -41,16 +41,28 @@ func main() {
 			fmt.Fprintln(os.Stderr, "claude-deck hooks:", err)
 			os.Exit(1)
 		}
-	case "install", "uninstall", "status":
+	case "open", "stop", "install", "uninstall", "status":
 		if err := launchdCmd(cmd, os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "claude-deck "+cmd+":", err)
 			os.Exit(1)
 		}
 	default:
-		fmt.Fprintf(os.Stderr, "usage: claude-deck [serve|version|hooks install|hooks uninstall|install|uninstall|status]\n")
+		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
 }
+
+const usage = `usage: claude-deck <command>
+
+  open [--no-browser]   start the deck in the background if needed and open the UI
+  stop                  stop the running deck (Claude sessions keep running in tmux)
+  serve                 run the server in the foreground
+  version               print the version
+  hooks install|uninstall [--dry-run]   status hooks in ~/.claude/settings.json
+  install [--dry-run]   autostart at login (optional): install the LaunchAgent
+  uninstall [--dry-run] autostart at login (optional): remove the LaunchAgent
+  status                autostart at login (optional) and whether a deck is running
+`
 
 func hooksCmd(args []string) error {
 	if len(args) == 0 || (args[0] != "install" && args[0] != "uninstall") {
@@ -84,6 +96,7 @@ func hooksCmd(args []string) error {
 func launchdCmd(cmd string, args []string) error {
 	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	dry := fs.Bool("dry-run", false, "print what would happen and change nothing")
+	noBrowser := fs.Bool("no-browser", false, "open: start the server but do not open the UI")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -101,6 +114,10 @@ func launchdCmd(cmd string, args []string) error {
 	}
 	ctx := context.Background()
 	switch cmd {
+	case "open":
+		return m.Open(ctx, *noBrowser)
+	case "stop":
+		return m.Stop(ctx)
 	case "install":
 		return m.Install(ctx, *dry)
 	case "uninstall":
@@ -125,8 +142,10 @@ func serve(log *slog.Logger) error {
 	}
 	defer st.Close()
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	ctx, cancel := context.WithCancel(sigCtx)
+	defer cancel()
 
 	// Under launchd PATH comes from the plist; resolve tmux once and exec it by absolute path.
 	tmuxBin, err := exec.LookPath("tmux")
@@ -138,13 +157,14 @@ func serve(log *slog.Logger) error {
 	}
 
 	s := &server.Server{
-		Config:  cfg,
-		Tmux:    tmux.Tmux{Bin: tmuxBin},
-		Store:   st,
-		Bus:     events.NewBus(),
-		Jira:    server.KeychainJira(cfg),
-		Version: version,
-		Log:     log,
+		Config:   cfg,
+		Tmux:     tmux.Tmux{Bin: tmuxBin},
+		Store:    st,
+		Bus:      events.NewBus(),
+		Jira:     server.KeychainJira(cfg),
+		Version:  version,
+		Log:      log,
+		Shutdown: cancel,
 	}
 	log.Info("starting", "version", version, "data", dataDir)
 	if err := s.Reconcile(ctx); err != nil {
