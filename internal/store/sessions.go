@@ -324,6 +324,12 @@ func (s *Store) SetSessionPlan(ctx context.Context, id, plan string) error {
 	return err
 }
 
+// SetSessionMode records the permission mode Claude reports in its hooks.
+func (s *Store) SetSessionMode(ctx context.Context, id, mode string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET permission_mode = ? WHERE id = ?`, mode, id)
+	return err
+}
+
 // ClearPlanPending records that the plan approval was answered.
 func (s *Store) ClearPlanPending(ctx context.Context, id string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET plan_pending = 0 WHERE id = ?`, id)

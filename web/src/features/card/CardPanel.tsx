@@ -305,7 +305,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
             )
           )}
         </div>
-        {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={requestExecute} />}
+        {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={requestExecute} inDrawer />}
       </div>
       {confirmBypass && (
         <ConfirmDialog

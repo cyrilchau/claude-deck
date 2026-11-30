@@ -266,3 +266,25 @@ func TestHandlerTracksPlan(t *testing.T) {
 		}
 	}
 }
+
+func TestHandlerTracksMode(t *testing.T) {
+	x := newHarness(t)
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"UserPromptSubmit","permission_mode":"plan"}`)
+	if s := x.status(t, "s1"); s.PermissionMode != "plan" {
+		t.Fatalf("mode = %q", s.PermissionMode)
+	}
+	pubs := len(x.pubs)
+
+	// Same status, new mode: stored and published.
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read","permission_mode":"auto"}`)
+	if s := x.status(t, "s1"); s.PermissionMode != "auto" || len(x.pubs) != pubs+1 {
+		t.Fatalf("after auto: %q, pubs %d", s.PermissionMode, len(x.pubs))
+	}
+
+	// No mode (Notification) or the same mode leaves it alone.
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read","permission_mode":"auto"}`)
+	x.post(t, "none", `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read"}`)
+	if s := x.status(t, "s1"); s.PermissionMode != "auto" || len(x.pubs) != pubs+1 {
+		t.Fatalf("unchanged mode republished or cleared: %q, pubs %d", s.PermissionMode, len(x.pubs))
+	}
+}

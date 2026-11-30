@@ -11,10 +11,12 @@ import type { TermState } from './Terminal'
 
 const Terminal = lazy(() => import('./Terminal').then((m) => ({ default: m.Terminal })))
 
-export function TerminalPane({ cardKey, session, onExecute }: {
+export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: {
   cardKey: string
   session: Session | null
   onExecute?: () => void
+  /** The card drawer's header already has Review and Open in Terminal. */
+  inDrawer?: boolean
 }) {
   const apply = useApplySession(cardKey)
   const [termState, setTermState] = useState<TermState>('connecting')
@@ -77,11 +79,13 @@ export function TerminalPane({ cardKey, session, onExecute }: {
             Plan
           </a>
         )}
-        <a className="term-btn" href={reviewHref(cardKey)}>
-          <Icon name="diff" size={14} />
-          Review
-        </a>
-        {termState === 'live' && (
+        {!inDrawer && (
+          <a className="term-btn" href={reviewHref(cardKey)}>
+            <Icon name="diff" size={14} />
+            Review
+          </a>
+        )}
+        {!inDrawer && termState === 'live' && (
           <button className="term-btn" onClick={openITerm} disabled={itermBusy}>
             <Icon name="iterm" size={14} />
             Open in iTerm

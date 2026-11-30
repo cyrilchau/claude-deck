@@ -28,9 +28,11 @@ type Payload struct {
 	TranscriptPath   string          `json:"transcript_path"`
 	ToolName         string          `json:"tool_name"`
 	ToolInput        json.RawMessage `json:"tool_input"`
+	PermissionMode   string          `json:"permission_mode"`
 }
 
-const turnDetail = "Your turn"
+// TurnDetail is the waiting detail after Claude finishes a turn and sits at an empty prompt.
+const TurnDetail = "Your turn"
 
 // Next returns the status and detail an event moves a session to; ok is false when the event leaves it alone.
 func Next(cur string, p Payload) (status, detail string, ok bool) {
@@ -46,7 +48,7 @@ func Next(cur string, p Payload) (status, detail string, ok bool) {
 		}
 		return "waiting", p.Message, true
 	case "Stop":
-		return "waiting", turnDetail, true
+		return "waiting", TurnDetail, true
 	case "SessionEnd":
 		// /clear ends the old session id but the same claude keeps running in the card's tmux session.
 		if p.Reason == "clear" {
@@ -110,7 +112,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.Log.Error("hook: plan", "session", sess.ID, "err", err)
 	}
-	if err := h.apply(ctx, sess, p, planChanged); err != nil {
+	modeChanged, err := h.trackMode(ctx, sess, p)
+	if err != nil {
+		h.Log.Error("hook: mode", "session", sess.ID, "err", err)
+	}
+	if err := h.apply(ctx, sess, p, planChanged || modeChanged); err != nil {
 		h.Log.Error("hook: apply", "session", sess.ID, "err", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
@@ -168,10 +174,18 @@ func (h *Handler) trackPlan(ctx context.Context, sess *store.Session, p Payload)
 	return false, nil
 }
 
-func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload, planChanged bool) error {
+// trackMode keeps the session's permission mode in step with Claude's (Shift+Tab, plan approval); it reports a change.
+func (h *Handler) trackMode(ctx context.Context, sess *store.Session, p Payload) (bool, error) {
+	if p.PermissionMode == "" || p.PermissionMode == sess.PermissionMode {
+		return false, nil
+	}
+	return true, h.Store.SetSessionMode(ctx, sess.ID, p.PermissionMode)
+}
+
+func (h *Handler) apply(ctx context.Context, sess *store.Session, p Payload, changed bool) error {
 	status, detail, ok := Next(sess.Status, p)
 	if !ok || (status == sess.Status && detail == sess.Detail) {
-		if err := h.Store.TouchSession(ctx, sess.ID); err != nil || !planChanged {
+		if err := h.Store.TouchSession(ctx, sess.ID); err != nil || !changed {
 			return err
 		}
 		_, err := h.publish(ctx, sess.ID)
