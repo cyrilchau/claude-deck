@@ -11,8 +11,9 @@ import { BoardSkeleton } from './features/board/BoardSkeleton'
 import { ErrorBanner } from './features/board/ErrorBanner'
 import { effectiveFilter, filterBoard, loadSprintFilter, saveSprintFilter } from './features/board/filter'
 import { CardPanel } from './features/card/CardPanel'
+import { ReviewView } from './features/review/ReviewView'
 import { SessionsView } from './features/sessions/SessionsView'
-import { useCardRoute, useView } from './lib/route'
+import { useCardRoute, useReviewRoute, useView } from './lib/route'
 
 const setupReasons = new Set(['no token', 'token rejected'])
 
@@ -23,6 +24,7 @@ export default function App() {
   const board = useBoard(auth.data?.ok === true)
   const selected = useCardRoute()
   const view = useView()
+  const reviewKey = useReviewRoute()
   const [query, setQuery] = useState('')
   const [savedSprint, setSavedSprint] = useState(loadSprintFilter)
   const sprint = board.data ? effectiveFilter(board.data, savedSprint) : 'all'
@@ -86,6 +88,14 @@ export default function App() {
       <main className="main">
         {view === 'sessions' ? (
           <SessionsView />
+        ) : view === 'review' ? (
+          reviewKey ? (
+            <ReviewView key={reviewKey} cardKey={reviewKey} />
+          ) : (
+            <p className="stopped">
+              Invalid card key in the review link. <a href="#/">Back to the board</a>
+            </p>
+          )
         ) : (
           <>
             <Toolbar

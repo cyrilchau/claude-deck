@@ -5,6 +5,7 @@ import { useApplySession } from '../../api/useApplySession'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { StatePill } from '../../components/StatePill'
+import { reviewHref } from '../../lib/route'
 import type { TermState } from './Terminal'
 
 const Terminal = lazy(() => import('./Terminal').then((m) => ({ default: m.Terminal })))
@@ -63,6 +64,10 @@ export function TerminalPane({ cardKey, session, onExecute }: {
         <span className="mono" style={{ fontSize: 12 }}>{tmuxName}</span>
         <span className="sp" />
         {itermError && <span className="err" title={itermError}>{itermError}</span>}
+        <a className="term-btn" href={reviewHref(cardKey)}>
+          <Icon name="diff" size={14} />
+          Review
+        </a>
         {termState === 'live' && (
           <button className="term-btn" onClick={openITerm} disabled={itermBusy}>
             <Icon name="iterm" size={14} />

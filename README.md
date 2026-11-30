@@ -51,6 +51,8 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
 - Adhoc ticket creation and "Move to…" status transitions, each behind a confirm.
 - Per-card git worktrees so cards run in parallel, with safe cleanup (only clean, pushed worktrees).
 - Open a session in iTerm (tmux integration).
+- Code review per card (`#/review/<KEY>`, "Review changes" in the card panel or "Review" in the terminal toolbar): each selected repo's ticket branch against its base, committed plus uncommitted and untracked changes when the branch is checked out; file list with "Viewed" marks, unified diffs, line comments kept in the browser, and "Send to Claude" pasting them into the live session.
+- Open a card (its card dir, workspace or a repo's worktree) or a workspace in VS Code or a terminal (iTerm when installed, else Terminal).
 - Chat sessions without a ticket: "New chat" starts Claude in a workspace, optionally with a first message; rename or delete chats from the Sessions view.
 - Configuration in `config.json`.
 - Workspaces managed from the sidebar: `+` adds one (path suggestions, repo preview, ID, branch template); a row's … menu edits the template or removes it.

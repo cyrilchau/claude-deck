@@ -31,6 +31,16 @@ export function WorkspaceRow({ ws, color, live }: { ws: Workspace; color: string
     }
   }
   const path = `/api/workspaces/${encodeURIComponent(ws.id)}`
+  const [openError, setOpenError] = useState<string | null>(null)
+  const openIn = async (app: 'vscode' | 'terminal') => {
+    setOpen(false)
+    setOpenError(null)
+    try {
+      await api(`${path}/open`, { method: 'POST', body: JSON.stringify({ app }) })
+    } catch (e) {
+      setOpenError(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   return (
     <>
@@ -60,6 +70,12 @@ export function WorkspaceRow({ ws, color, live }: { ws: Workspace; color: string
         </button>
         {open && (
           <div className="menu" role="menu">
+            <button type="button" role="menuitem" className="menu-item" onClick={() => void openIn('vscode')}>
+              Open in VS Code
+            </button>
+            <button type="button" role="menuitem" className="menu-item" onClick={() => void openIn('terminal')}>
+              Open in Terminal
+            </button>
             <button
               type="button"
               role="menuitem"
@@ -86,6 +102,11 @@ export function WorkspaceRow({ ws, color, live }: { ws: Workspace; color: string
           </div>
         )}
       </div>
+      {openError && (
+        <span className="err ws-err" role="alert" title="Click to dismiss" onClick={() => setOpenError(null)}>
+          {openError}
+        </span>
+      )}
         {dialog === 'remove' && (
           <ConfirmDialog
             title="Remove workspace"

@@ -73,3 +73,8 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/chat/NewChatDialog.tsx` — New chat form (Sessions header and sidebar)
 - `internal/server/routes_workspaces.go` — workspace add/edit/remove, preview, suggestions
 - `web/src/features/workspaces/` — AddWorkspaceDialog, WorkspaceRow menu (edit template, remove)
+- `internal/review/` — per-repo review data: commits, numstat, streamed per-file patch split with caps, untracked files as added (read-only git)
+- `internal/server/routes_review.go` — `GET /api/cards/{key}/review`, `POST /api/cards/{key}/review/send` (tmux bracketed paste), card dir / repo dir resolution
+- `internal/server/routes_open.go` — `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` (VS Code / iTerm / Terminal via `open -a`)
+- `internal/server/review_test.go` — review route, send to a `cat` pane, open endpoints argv
+- `web/src/features/review/` — ReviewView (`#/review/<KEY>`: header, repo tabs, file list, Review panel), FileDiff (unified diff, line comments), patch.ts (patch parser), store.ts (localStorage comments/viewed, message builder)

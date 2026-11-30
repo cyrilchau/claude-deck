@@ -200,3 +200,46 @@ export interface Transition {
   name: string
   to: { name: string; category: string }
 }
+
+export interface ReviewCommit {
+  sha: string
+  subject: string
+  author: string
+  date: string
+}
+
+export interface ReviewFile {
+  path: string
+  oldPath?: string
+  status: 'A' | 'M' | 'D' | 'R'
+  additions: number
+  deletions: number
+  binary: boolean
+  truncated: boolean
+  patch: string
+}
+
+export interface ReviewRepo {
+  rel: string
+  path: string
+  branch: string
+  base: string
+  mergeBase: string
+  ahead: number
+  behind: number
+  uncommitted: boolean
+  commits: ReviewCommit[]
+  files: ReviewFile[]
+  notes: string[]
+}
+
+/** `GET /api/cards/{key}/review`; `note` is set when the card has no repos. */
+export interface Review {
+  key: string
+  summary: string
+  cardDir?: string
+  note?: string
+  /** The card's tmux session was alive when the review was loaded. */
+  alive: boolean
+  repos: ReviewRepo[]
+}

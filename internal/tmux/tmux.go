@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"claude-deck/internal/composer"
 )
@@ -174,3 +175,27 @@ func WriteScript(dataDir, key, id string, env map[string]string, cwd string, arg
 	}
 	return path, os.Chmod(path, 0o700)
 }
+
+// Paste delivers text as one bracketed paste into the session's pane, then presses Enter.
+func (t Tmux) Paste(ctx context.Context, name, buffer, text string) error {
+	load := t.Command(ctx, "load-buffer", "-b", buffer, "-")
+	load.Stdin = strings.NewReader(text)
+	if out, err := load.CombinedOutput(); err != nil {
+		return fmt.Errorf("tmux load-buffer: %w: %s", err, strings.TrimSpace(string(out)))
+	}
+	if _, err := t.run(ctx, "paste-buffer", "-p", "-d", "-b", buffer, "-t", paneTarget(name)); err != nil {
+		t.Command(ctx, "delete-buffer", "-b", buffer).Run()
+		return err
+	}
+	// Give the app a moment to take the paste before Enter, or it can land inside the pasted text.
+	select {
+	case <-time.After(PasteSettle):
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	_, err := t.run(ctx, "send-keys", "-t", paneTarget(name), "Enter")
+	return err
+}
+
+// PasteSettle is the pause between a paste and its Enter.
+var PasteSettle = 150 * time.Millisecond

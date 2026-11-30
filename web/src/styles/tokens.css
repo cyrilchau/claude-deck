@@ -8,6 +8,7 @@
   --done:#15803D; --done-bg:#ECF8F0;
   --idle:#A1A1AA;
   --danger:#DC2626;
+  --add-bg:#ECF8F0; --add-fg:#166534; --del-bg:#FDECEC; --del-fg:#991B1B;
   --term-bg:#0E1015; --term-fg:#D7DAE0; --term-dim:#7C8290; --term-line:#23262E;
   --radius:8px; --radius-sm:6px;
   --shadow-panel:-12px 0 32px rgba(24,24,27,.08), -1px 0 0 var(--line);

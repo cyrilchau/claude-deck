@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, IssueType, Preview, Project, Session, SessionRow, Transition, Worktrees } from './types'
+import type { Auth, Board, CardDetail, DeckConfig, IssueType, Preview, Project, Review, Session, SessionRow, Transition, Worktrees } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -127,4 +127,12 @@ export function useDeckEvents() {
     })
     return () => es.close()
   }, [qc])
+}
+
+export function useReview(key: string) {
+  return useQuery({
+    queryKey: ['review', key],
+    queryFn: () => api<Review>(`/api/cards/${encodeURIComponent(key)}/review`),
+    refetchOnWindowFocus: false,
+  })
 }

@@ -5,7 +5,7 @@ import { useCard, useConfig, usePreview } from '../../api/queries'
 import type { BoardIssue, SessionRow, Subtask } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
-import { closeCard } from '../../lib/route'
+import { closeCard, reviewHref } from '../../lib/route'
 import { workspaceColor } from '../../lib/workspace'
 import { ErrorBanner } from '../board/ErrorBanner'
 import { TerminalPane } from '../terminal/TerminalPane'
@@ -37,6 +37,16 @@ export function CardPanel({ issueKey, boardIssue, category }: {
   const [executing, setExecuting] = useState(false)
   const [executeError, setExecuteError] = useState<string | null>(null)
   const [showRequired, setShowRequired] = useState(false)
+  const [openError, setOpenError] = useState<string | null>(null)
+
+  const openIn = async (app: 'vscode' | 'terminal') => {
+    setOpenError(null)
+    try {
+      await api(`/api/cards/${encodeURIComponent(issueKey)}/open`, { method: 'POST', body: JSON.stringify({ app }) })
+    } catch (e) {
+      setOpenError(errText(e))
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -92,6 +102,20 @@ export function CardPanel({ issueKey, boardIssue, category }: {
           <b>{issueKey}</b>
         </div>
         <span className="sp" />
+        {openError && (
+          <span className="err" role="alert" title={openError}>
+            {openError}
+          </span>
+        )}
+        <a className="icon-btn" href={reviewHref(issueKey)} aria-label="Review changes" title="Review changes">
+          <Icon name="diff" />
+        </a>
+        <button className="icon-btn" aria-label="Open in VS Code" title="Open in VS Code" onClick={() => void openIn('vscode')}>
+          <Icon name="code" />
+        </button>
+        <button className="icon-btn" aria-label="Open in Terminal" title="Open in Terminal" onClick={() => void openIn('terminal')}>
+          <Icon name="term" />
+        </button>
         {url && (
           <a className="icon-btn" href={url} target="_blank" rel="noreferrer" aria-label="Open in Jira" title="Open in Jira">
             <Icon name="ext" />
