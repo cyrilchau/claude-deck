@@ -160,6 +160,20 @@ export interface Workspace {
   error?: string
 }
 
+export interface WorkspacePreview {
+  path: string
+  exists: boolean
+  isDir: boolean
+  suggestedId: string
+  repos: Repo[]
+}
+
+export interface WorkspaceSuggestion {
+  path: string
+  suggestedId: string
+  repoCount: number
+}
+
 export interface DeckConfig {
   accounts: Account[]
   workspaces: Workspace[]

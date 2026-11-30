@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 export type IconName =
   | 'board' | 'term' | 'search' | 'plus' | 'refresh' | 'x' | 'ext' | 'todo' | 'prog' | 'done'
   | 'bug' | 'task' | 'story' | 'epic' | 'up' | 'eq' | 'down' | 'copy'
-  | 'expand' | 'chev' | 'branch' | 'file' | 'link' | 'play' | 'stop' | 'iterm' | 'chat'
+  | 'expand' | 'chev' | 'branch' | 'file' | 'link' | 'play' | 'stop' | 'iterm' | 'chat' | 'more'
 
 export function Icon({ name, size, color, className }: {
   name: IconName
@@ -50,6 +50,7 @@ export function IconSprite() {
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></symbol>
       <symbol id="i-iterm" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 9h18M7 13l2 2-2 2" /></symbol>
       <symbol id="i-chat" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></symbol>
+      <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2" fill="currentColor" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /><circle cx="18" cy="12" r="1.2" fill="currentColor" /></symbol>
       <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></symbol>
     </svg>
   )

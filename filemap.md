@@ -71,3 +71,5 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/store/migrations/0005_counters.sql` — `counters` (next chat number)
 - `internal/server/chats_test.go` — chat create/rename/delete, no Jira calls, board skips chat keys
 - `web/src/features/chat/NewChatDialog.tsx` — New chat form (Sessions header and sidebar)
+- `internal/server/routes_workspaces.go` — workspace add/edit/remove, preview, suggestions
+- `web/src/features/workspaces/` — AddWorkspaceDialog, WorkspaceRow menu (edit template, remove)

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useConfig, useSessions } from '../api/queries'
 import { NewChatDialog } from '../features/chat/NewChatDialog'
+import { AddWorkspaceDialog } from '../features/workspaces/AddWorkspaceDialog'
+import { WorkspaceRow } from '../features/workspaces/WorkspaceRow'
 import type { Auth } from '../api/types'
 import { sessionsHref, type View } from '../lib/route'
 import { workspaceColor } from '../lib/workspace'
@@ -31,6 +33,7 @@ export function Sidebar({ auth, ticketCount, view }: {
   const byWorkspace = liveCounts(live.map((s) => s.workspaceId))
   const byAccount = liveCounts(live.map((s) => s.accountId))
   const [newChat, setNewChat] = useState(false)
+  const [addWs, setAddWs] = useState(false)
   return (
     <aside className="side">
       <div className="brand">
@@ -53,16 +56,18 @@ export function Sidebar({ auth, ticketCount, view }: {
         </button>
         {newChat && <NewChatDialog onClose={() => setNewChat(false)} />}
       </nav>
-      {cfg && cfg.workspaces.length > 0 && (
+      {cfg && (
         <>
-          <h4>Workspaces</h4>
+          <h4 className="ws-h">
+            Workspaces
+            <button className="icon-btn" aria-label="Add workspace" title="Add workspace" onClick={() => setAddWs(true)}>
+              <Icon name="plus" size={14} />
+            </button>
+          </h4>
           {cfg.workspaces.map((w) => (
-            <div className="ws" key={w.id} title={w.path}>
-              <i style={{ background: workspaceColor(cfg, w.id) }} />
-              <span className="name">{w.id}</span>
-              <span className="count" title="Live sessions">{byWorkspace.get(w.id) ?? 0}</span>
-            </div>
+            <WorkspaceRow key={w.id} ws={w} color={workspaceColor(cfg, w.id)} live={byWorkspace.get(w.id) ?? 0} />
           ))}
+          {addWs && <AddWorkspaceDialog onClose={() => setAddWs(false)} />}
         </>
       )}
       {cfg && cfg.accounts.length > 0 && (

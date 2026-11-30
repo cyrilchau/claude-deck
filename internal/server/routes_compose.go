@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -254,6 +255,8 @@ type composed struct {
 	cardDir   string
 }
 
+var errWorkspaceRemoved = errors.New("workspace removed from claude-deck")
+
 // compose builds the prompt and launch command from the saved settings and the card mirror.
 func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed, error) {
 	card, err := s.Store.GetCard(ctx, key)
@@ -268,6 +271,9 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	c := &composed{card: card}
 	c.account, c.accountOK = s.account(cs.AccountID)
 	c.ws, c.wsOK = s.workspace(cs.WorkspaceID)
+	if cs.WorkspaceID != "" && !c.wsOK {
+		return nil, fmt.Errorf("%w: %s, pick another workspace", errWorkspaceRemoved, cs.WorkspaceID)
+	}
 	if store.IsChatKey(key) {
 		c.cwd, c.prompt = c.ws.Path, strings.TrimSpace(cs.ExtraInfo)
 		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt)
@@ -322,6 +328,10 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 	c, err := s.compose(r.Context(), key, "<session-id>")
 	if errors.Is(err, store.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "card not found")
+		return
+	}
+	if errors.Is(err, errWorkspaceRemoved) {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	if err != nil {
@@ -381,6 +391,9 @@ func (s *Server) execute(ctx context.Context, key string) (string, int, error) {
 	c, err := s.compose(ctx, key, id)
 	if errors.Is(err, store.ErrNotFound) {
 		return "", http.StatusNotFound, errors.New("card not found")
+	}
+	if errors.Is(err, errWorkspaceRemoved) {
+		return "", http.StatusBadRequest, err
 	}
 	if err != nil {
 		return "", http.StatusInternalServerError, err

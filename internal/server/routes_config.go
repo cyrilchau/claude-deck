@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 
 	"claude-deck/internal/config"
@@ -22,44 +23,28 @@ type workspaceView struct {
 }
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
-	wss := make([]workspaceView, 0, len(s.Config.Workspaces))
-	for _, ws := range s.Config.Workspaces {
-		v := workspaceView{ID: ws.ID, Path: ws.Path, BranchTemplate: ws.BranchTemplate, Repos: []workspace.Repo{}}
-		if repos, err := workspace.Repos(r.Context(), ws.Path); err != nil {
-			v.Error = err.Error()
-		} else {
-			v.Repos = repos
-		}
-		wss = append(wss, v)
-	}
-	accounts := s.Config.Accounts
-	if accounts == nil {
-		accounts = []config.Account{}
+	list := s.Config.WorkspaceList()
+	wss := make([]workspaceView, 0, len(list))
+	for _, ws := range list {
+		wss = append(wss, viewWorkspace(r.Context(), ws))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"accounts":       accounts,
+		"accounts":       s.Config.AccountList(),
 		"workspaces":     wss,
 		"defaultAccount": s.Config.DefaultAccount,
 	})
 }
 
-func (s *Server) account(id string) (config.Account, bool) {
-	if id == "" {
-		id = s.Config.DefaultAccount
+func viewWorkspace(ctx context.Context, ws config.Workspace) workspaceView {
+	v := workspaceView{ID: ws.ID, Path: ws.Path, BranchTemplate: ws.BranchTemplate, Repos: []workspace.Repo{}}
+	if repos, err := workspace.Repos(ctx, ws.Path); err != nil {
+		v.Error = err.Error()
+	} else {
+		v.Repos = repos
 	}
-	for _, a := range s.Config.Accounts {
-		if a.ID == id {
-			return a, true
-		}
-	}
-	return config.Account{}, false
+	return v
 }
 
-func (s *Server) workspace(id string) (config.Workspace, bool) {
-	for _, ws := range s.Config.Workspaces {
-		if ws.ID == id && id != "" {
-			return ws, true
-		}
-	}
-	return config.Workspace{}, false
-}
+func (s *Server) account(id string) (config.Account, bool) { return s.Config.FindAccount(id) }
+
+func (s *Server) workspace(id string) (config.Workspace, bool) { return s.Config.FindWorkspace(id) }

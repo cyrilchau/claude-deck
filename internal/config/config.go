@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 )
 
 type Jira struct {
@@ -38,6 +40,9 @@ type Config struct {
 	Notify         bool        `json:"notify"`
 
 	DataDir string `json:"-"`
+
+	// mu guards Workspaces, which the UI can change while handlers read them.
+	mu sync.RWMutex
 }
 
 func Defaults() Config {
@@ -88,7 +93,7 @@ func Load(dataDir string) (*Config, error) {
 	b, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		out, _ := json.MarshalIndent(cfg, "", "  ")
+		out, _ := json.MarshalIndent(&cfg, "", "  ")
 		if err := os.WriteFile(path, append(out, '\n'), 0o600); err != nil {
 			return nil, err
 		}
@@ -122,4 +127,168 @@ func ExpandHome(p string) string {
 		return p
 	}
 	return filepath.Join(home, strings.TrimPrefix(p, "~"))
+}
+
+// WorkspaceList returns a copy of the configured workspaces.
+func (c *Config) WorkspaceList() []Workspace {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return append([]Workspace{}, c.Workspaces...)
+}
+
+func (c *Config) FindWorkspace(id string) (Workspace, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	for _, ws := range c.Workspaces {
+		if ws.ID == id && id != "" {
+			return ws, true
+		}
+	}
+	return Workspace{}, false
+}
+
+// AccountList returns a copy of the configured accounts.
+func (c *Config) AccountList() []Account {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return append([]Account{}, c.Accounts...)
+}
+
+// FindAccount looks up id, falling back to DefaultAccount when id is empty.
+func (c *Config) FindAccount(id string) (Account, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if id == "" {
+		id = c.DefaultAccount
+	}
+	for _, a := range c.Accounts {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	return Account{}, false
+}
+
+// UpdateWorkspaces replaces the workspace list with fn's result and saves it; on any error nothing changes.
+func (c *Config) UpdateWorkspaces(fn func([]Workspace) ([]Workspace, error)) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	next, err := fn(append([]Workspace{}, c.Workspaces...))
+	if err != nil {
+		return err
+	}
+	prev := c.Workspaces
+	c.Workspaces = next
+	if err := c.save(); err != nil {
+		c.Workspaces = prev
+		return err
+	}
+	return nil
+}
+
+// Save writes the live workspaces into <DataDir>/config.json atomically, keeping every other key as on disk.
+func (c *Config) Save() error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.save()
+}
+
+func (c *Config) save() error {
+	if c.DataDir == "" {
+		return errors.New("config has no data dir")
+	}
+	path := filepath.Join(c.DataDir, "config.json")
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		b, err = json.Marshal(c)
+	}
+	if err != nil {
+		return err
+	}
+	keys, vals, err := objectFields(b)
+	if err != nil {
+		return fmt.Errorf("parse %s: %w", path, err)
+	}
+	wss := c.Workspaces
+	if wss == nil {
+		wss = []Workspace{}
+	}
+	var raw bytes.Buffer
+	enc := json.NewEncoder(&raw)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(wss); err != nil {
+		return err
+	}
+	if _, ok := vals["workspaces"]; !ok {
+		keys = append(keys, "workspaces")
+	}
+	vals["workspaces"] = bytes.TrimSpace(raw.Bytes())
+	var flat bytes.Buffer
+	flat.WriteByte('{')
+	for i, k := range keys {
+		if i > 0 {
+			flat.WriteByte(',')
+		}
+		kb, _ := json.Marshal(k)
+		flat.Write(kb)
+		flat.WriteByte(':')
+		flat.Write(vals[k])
+	}
+	flat.WriteByte('}')
+	var out bytes.Buffer
+	if err := json.Indent(&out, flat.Bytes(), "", "  "); err != nil {
+		return err
+	}
+	out.WriteByte('\n')
+	return writeAtomic(path, out.Bytes())
+}
+
+// objectFields splits a JSON object into its keys, in file order, and raw values.
+func objectFields(b []byte) ([]string, map[string]json.RawMessage, error) {
+	dec := json.NewDecoder(bytes.NewReader(b))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return nil, nil, errors.New("config is not a JSON object")
+	}
+	var keys []string
+	vals := map[string]json.RawMessage{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return nil, nil, err
+		}
+		k, _ := t.(string)
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return nil, nil, err
+		}
+		if _, dup := vals[k]; !dup {
+			keys = append(keys, k)
+		}
+		vals[k] = v
+	}
+	return keys, vals, nil
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".config-*.json")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }

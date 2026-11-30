@@ -81,13 +81,16 @@ const badge = (r: SessionRow): Session => ({
 })
 
 /**
- * Refreshes queries on server `card` / `session` events. Session events patch the board and card
+ * Refreshes queries on server `card` / `session` / `config` events. Session events patch the board and card
  * caches in place, since refetching those would call Jira on every hook transition.
  */
 export function useDeckEvents() {
   const qc = useQueryClient()
   useEffect(() => {
     const es = new EventSource('/api/events')
+    es.addEventListener('config', () => {
+      qc.invalidateQueries({ queryKey: ['config'] })
+    })
     es.addEventListener('card', () => {
       qc.invalidateQueries({ queryKey: ['board'] })
       qc.invalidateQueries({ queryKey: ['card'] })

@@ -265,3 +265,6 @@ Source of truth: `docs/design/mockup.html` (open it in a browser; the pill at th
 - **Sessions**: left list grouped Needs you / Running / Ended (ended rows offer Resume); right a dark area with one tab per open session and a Tabs / Grid toggle (grid = `repeat(auto-fit, minmax(420px, 1fr))` of live terminals).
 - **Confirm dialogs** (create ticket, transition, stop, cleanup) and the missing-token setup screen follow the same tokens: white surface, 8px radius, one primary (near-black) button.
 - Motion only for the panel slide (160ms) and nothing else; respect `prefers-reduced-motion`.
+
+## 10. Workspace management
+Workspaces can be added, edited and removed from the UI; claude-deck rewrites only the `workspaces` key of `config.json` (atomic temp file + rename). API: `POST /api/workspaces/preview` `{path}`, `GET /api/workspaces/suggestions`, `POST /api/workspaces` `{path, id?, branchTemplate?}` → 201 `{workspace, warning?}`, `PATCH /api/workspaces/{id}` `{branchTemplate}`, `DELETE /api/workspaces/{id}` → 204, or 409 while sessions are live. SSE event `config` refreshes pickers. A card whose workspace was removed gets a 400 on preview/execute asking to pick another.

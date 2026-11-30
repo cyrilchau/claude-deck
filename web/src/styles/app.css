@@ -117,6 +117,13 @@ a.btn{color:inherit;text-decoration:none}
 .ws:hover{background:var(--hover)} .ws .count{margin-left:auto;color:var(--text-3);font-variant-numeric:tabular-nums}
 .ws i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
 .ws .name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side h4.ws-h{display:flex;align-items:center;margin-right:4px}
+.ws-h .icon-btn{margin-left:auto;width:20px;height:20px;color:var(--text-3)}
+.ws{position:relative} .ws .more{width:20px;height:20px;margin:-2px -4px -2px 0;color:var(--text-3);display:none}
+.ws:hover .more,.ws:focus-within .more{display:grid}
+.ws .menu{left:auto;right:0;min-width:180px}
+.suggest{margin-top:6px;border:1px solid var(--line);border-radius:var(--radius-sm);padding:4px;max-height:168px;overflow:auto}
+.suggest .menu-item .n{margin-left:auto;flex:none;color:var(--text-3);font-size:12px}
 
 /* wide panel */
 .drawer.wide{width:min(1040px,78vw)}
@@ -136,7 +143,7 @@ a.btn{color:inherit;text-decoration:none}
 .field .hint{color:var(--text-3);font-weight:400;margin-left:4px}
 .field .err{display:block;margin-top:4px}
 .input,.textarea{width:100%;border:1px solid var(--line);border-radius:var(--radius-sm);padding:6px 10px;font:inherit;background:var(--surface);color:var(--text)}
-.input{height:32px} .textarea{min-height:76px;resize:vertical;line-height:1.5}
+.input{height:32px} .input.mono{font-family:"Geist Mono",ui-monospace,monospace} .textarea{min-height:76px;resize:vertical;line-height:1.5}
 .input:focus,.textarea:focus{outline:2px solid #BFD3FF;border-color:var(--running)}
 .input::placeholder{color:var(--text-3)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -177,7 +184,7 @@ a.btn{color:inherit;text-decoration:none}
 .backdrop{position:fixed;inset:0;background:rgba(24,24,27,.32);display:grid;place-items:center;z-index:30}
 .dialog{width:min(420px,calc(100vw - 32px));background:var(--surface);border-radius:var(--radius);box-shadow:0 12px 40px rgba(24,24,27,.18);padding:18px 20px}
 .dialog h3{font-size:15px;font-weight:600;margin:0 0 6px}
-.dialog p{margin:0 0 16px;line-height:1.55;color:var(--text-2)}
+.dialog p{margin:0 0 16px;line-height:1.55;color:var(--text-2)} .dialog p.err{color:var(--danger)}
 .dialog .actions{display:flex;justify-content:flex-end;gap:8px}
 
 /* sessions view */

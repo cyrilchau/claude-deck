@@ -53,6 +53,8 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
 - Open a session in iTerm (tmux integration).
 - Chat sessions without a ticket: "New chat" starts Claude in a workspace, optionally with a first message; rename or delete chats from the Sessions view.
 - Configuration in `config.json`.
+- Workspaces managed from the sidebar: `+` adds one (path suggestions, repo preview, ID, branch template); a row's … menu edits the template or removes it.
+
 
 ## Where data lives
 

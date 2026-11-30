@@ -56,17 +56,34 @@ func Repos(ctx context.Context, root string) ([]Repo, error) {
 	return repos, nil
 }
 
+// Forget drops root's cached discovery.
+func Forget(root string) {
+	cacheMu.Lock()
+	delete(cache, root)
+	cacheMu.Unlock()
+}
+
 // Discover finds repo symlinks under root, recursing into plain group dirs up to depth 3.
 func Discover(ctx context.Context, root string) ([]Repo, error) {
+	return discover(ctx, root, true)
+}
+
+// Count is the number of repos Discover would find, without asking git for default branches.
+func Count(ctx context.Context, root string) (int, error) {
+	repos, err := discover(ctx, root, false)
+	return len(repos), err
+}
+
+func discover(ctx context.Context, root string, branches bool) ([]Repo, error) {
 	repos := []Repo{}
-	if err := walk(ctx, root, "", 1, &repos); err != nil {
+	if err := walk(ctx, root, "", 1, branches, &repos); err != nil {
 		return nil, err
 	}
 	sort.Slice(repos, func(i, j int) bool { return repos[i].Rel < repos[j].Rel })
 	return repos, nil
 }
 
-func walk(ctx context.Context, dir, rel string, depth int, out *[]Repo) error {
+func walk(ctx context.Context, dir, rel string, depth int, branches bool, out *[]Repo) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return err
@@ -87,9 +104,13 @@ func walk(ctx context.Context, dir, rel string, depth int, out *[]Repo) error {
 			if err != nil || !isDir(real) || !exists(filepath.Join(real, ".git")) {
 				continue
 			}
-			*out = append(*out, Repo{Rel: r, Name: name, RealPath: real, DefaultBranch: defaultBranch(ctx, real)})
+			repo := Repo{Rel: r, Name: name, RealPath: real}
+			if branches {
+				repo.DefaultBranch = defaultBranch(ctx, real)
+			}
+			*out = append(*out, repo)
 		case e.IsDir() && !skipDirs[name] && depth < maxDepth:
-			if err := walk(ctx, full, r, depth+1, out); err != nil {
+			if err := walk(ctx, full, r, depth+1, branches, out); err != nil {
 				return err
 			}
 		}
