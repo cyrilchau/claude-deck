@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, IssueType, Preview, Project, Session, SessionRow, Transition } from './types'
+import type { Auth, Board, CardDetail, DeckConfig, IssueType, Preview, Project, Session, SessionRow, Transition, Worktrees } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -34,6 +34,14 @@ export function usePreview(key: string, enabled: boolean) {
   return useQuery({
     queryKey: ['preview', key],
     queryFn: () => api<Preview>(`/api/cards/${encodeURIComponent(key)}/preview`),
+    enabled,
+  })
+}
+
+export function useWorktrees(key: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['worktrees', key],
+    queryFn: () => api<Worktrees>(`/api/cards/${encodeURIComponent(key)}/worktrees`),
     enabled,
   })
 }

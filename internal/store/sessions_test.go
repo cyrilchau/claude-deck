@@ -23,6 +23,9 @@ func TestCardSettingsAndKnowledge(t *testing.T) {
 	if err := s.UpsertCardMirror(ctx, CardMirror{Key: "BO-1", Summary: "Sum"}); err != nil {
 		t.Fatal(err)
 	}
+	if c, _ := s.GetCard(ctx, "BO-1"); !c.Isolate {
+		t.Fatal("isolate should default to on")
+	}
 	cs := CardSettings{AccountID: "ghn", WorkspaceID: "bee", BaseBranch: "master", Branch: "feature/BO-1-x", Repos: []string{"platforms/a"}, ExtraInfo: "x"}
 	if err := s.SaveCardSettings(ctx, "BO-1", cs); err != nil {
 		t.Fatal(err)
@@ -114,5 +117,22 @@ func TestSessions(t *testing.T) {
 	}
 	if (*Session)(nil).Badge() != nil {
 		t.Fatal("nil badge")
+	}
+}
+
+func TestCardDir(t *testing.T) {
+	s := openTest(t)
+	ctx := context.Background()
+	s.UpsertCardMirror(ctx, CardMirror{Key: "BO-1"})
+	s.UpsertCardMirror(ctx, CardMirror{Key: "BO-2"})
+	if err := s.SetCardDir(ctx, "BO-1", "/cards/BO-1"); err != nil {
+		t.Fatal(err)
+	}
+	if dirs, _ := s.CardDirs(ctx); len(dirs) != 1 || dirs["BO-1"] != "/cards/BO-1" {
+		t.Fatalf("dirs = %v", dirs)
+	}
+	s.SetCardDir(ctx, "BO-1", "")
+	if c, _ := s.GetCard(ctx, "BO-1"); c.CardDir != "" {
+		t.Fatalf("card dir not cleared: %q", c.CardDir)
 	}
 }

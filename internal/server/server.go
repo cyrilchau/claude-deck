@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"claude-deck/internal/config"
@@ -38,6 +39,10 @@ type Server struct {
 	Log     *slog.Logger
 	// Notify overrides the macOS notifier used by /hook (tests).
 	Notify func(msg, title string)
+
+	autoMu      sync.Mutex
+	autoChecked map[string]time.Time // last Done lookup per card, for auto-cleanup
+	bg          sync.WaitGroup       // background auto-cleanups (tests wait on it)
 }
 
 type registrar func(s *Server, mux *http.ServeMux)

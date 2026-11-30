@@ -2,6 +2,7 @@ package composer
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 
 	"claude-deck/internal/workspace"
@@ -15,6 +16,7 @@ type Link struct {
 type Input struct {
 	Key, URL, BaseBranch, Branch, WorkspacePath string
 	Repos                                       []string
+	CardDir                                     string // set when the repos run as worktrees in the card dir
 	ExtraInfo                                   string
 	Files                                       []string // base names under tasks/<KEY>/context/
 	Links                                       []Link
@@ -42,6 +44,13 @@ func Prompt(in Input) string {
 	}
 	if len(in.Repos) > 0 {
 		add("Repos in scope: " + strings.Join(in.Repos, ", "))
+		if in.CardDir != "" {
+			wts := make([]string, len(in.Repos))
+			for i, r := range in.Repos {
+				wts[i] = filepath.Join(in.CardDir, filepath.FromSlash(r))
+			}
+			add("Worktrees (already on " + in.Branch + "): " + strings.Join(wts, ", "))
+		}
 	}
 	if extra := strings.TrimSpace(in.ExtraInfo); extra != "" {
 		add("Extra context:\n" + extra)

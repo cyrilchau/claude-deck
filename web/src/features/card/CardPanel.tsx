@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../../api/client'
 import { useCard, useConfig, usePreview } from '../../api/queries'
 import type { BoardIssue, SessionRow } from '../../api/types'
@@ -30,6 +31,7 @@ export function CardPanel({ issueKey, boardIssue, category }: {
   const draft = d.draft
   const preview = usePreview(issueKey, card.isSuccess)
   const apply = useApplySession(issueKey)
+  const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('compose')
   const [wideOverride, setWide] = useState<boolean | null>(null)
   const [executing, setExecuting] = useState(false)
@@ -78,6 +80,7 @@ export function CardPanel({ issueKey, boardIssue, category }: {
       }
     } finally {
       setExecuting(false)
+      qc.invalidateQueries({ queryKey: ['worktrees', issueKey] })
     }
   }
 

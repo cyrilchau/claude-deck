@@ -17,6 +17,7 @@ import (
 
 	"claude-deck/internal/composer"
 	"claude-deck/internal/config"
+	"claude-deck/internal/isolation"
 	"claude-deck/internal/jira"
 	"claude-deck/internal/store"
 	"claude-deck/internal/tmux"
@@ -60,13 +61,15 @@ func (s *Server) handleSaveCard(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		store.CardSettings
-		Links []store.Link `json:"links"`
+		Isolate *bool        `json:"isolate"` // omitted means on
+		Links   []store.Link `json:"links"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json: "+err.Error())
 		return
 	}
 	cs := body.CardSettings
+	cs.Isolate = body.Isolate == nil || *body.Isolate
 	if cs.AccountID != "" {
 		if _, ok := s.account(cs.AccountID); !ok {
 			writeError(w, http.StatusBadRequest, "unknown account "+cs.AccountID)
@@ -247,6 +250,8 @@ type composed struct {
 	cwd       string
 	argv      []string
 	command   string
+	iso       *isolation.Spec // set when the card runs in worktrees
+	cardDir   string
 }
 
 // compose builds the prompt and launch command from the saved settings and the card mirror.
@@ -275,6 +280,15 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 		Key: key, URL: card.URL, BaseBranch: base, Branch: c.branch, WorkspacePath: c.ws.Path,
 		Repos: cs.Repos, ExtraInfo: cs.ExtraInfo,
 	}
+	c.cwd = c.ws.Path
+	if cs.Isolate && len(cs.Repos) > 0 && c.wsOK && s.Config.CardsDir != "" {
+		c.iso = &isolation.Spec{
+			Key: key, WorkspacePath: c.ws.Path, CardsDir: s.Config.CardsDir, Branch: c.branch, Base: base, Repos: cs.Repos,
+		}
+		c.cardDir = isolation.CardDir(s.Config.CardsDir, key)
+		c.cwd = c.cardDir
+		in.CardDir = c.cardDir
+	}
 	for _, k := range kn {
 		switch k.Kind {
 		case "file":
@@ -284,7 +298,6 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 		}
 	}
 	c.prompt = composer.Prompt(in)
-	c.cwd = c.ws.Path
 	c.argv = composer.LaunchArgs(composer.Launch{
 		SessionID: sessionID, Key: key, Summary: card.Summary, Cwd: c.cwd, WorkspacePath: c.ws.Path, Prompt: c.prompt,
 	})
@@ -306,7 +319,9 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"prompt": c.prompt, "command": c.command, "branch": c.branch, "cwd": c.cwd})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"prompt": c.prompt, "command": c.command, "branch": c.branch, "cwd": c.cwd, "cardDir": c.cardDir,
+	})
 }
 
 // launch (re)starts the card's tmux session running argv; the caller holds launchMu.
@@ -364,6 +379,12 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	}
 	launchMu.Lock()
 	defer launchMu.Unlock()
+	if c.iso != nil {
+		if status, err := s.prepareCard(ctx, key, *c.iso); err != nil {
+			writeError(w, status, err.Error())
+			return
+		}
+	}
 	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv)
 	if err != nil {
 		writeError(w, status, err.Error())

@@ -53,6 +53,7 @@ export interface CardSettings {
   branch: string
   repos: string[]
   extraInfo: string
+  isolate: boolean
 }
 
 export interface Link {
@@ -79,7 +80,7 @@ export interface CardDetail {
     url: string
     description: string
   }
-  card: unknown
+  card: { cardDir: string }
   settings: CardSettings
   session: Session | null
   sessions: SessionRow[]
@@ -91,6 +92,29 @@ export interface Preview {
   command: string
   branch: string
   cwd: string
+  /** Card dir the session runs in; empty when isolation does not apply. */
+  cardDir: string
+}
+
+export interface Worktree {
+  rel: string
+  path: string
+  branch: string
+  dirty: boolean
+  upstream: string
+  ahead: number
+  error?: string
+}
+
+export interface Worktrees {
+  cardDir: string
+  worktrees: Worktree[]
+}
+
+export interface CleanupReport {
+  results: { rel: string; removed: boolean; reason: string }[]
+  cardDirRemoved: boolean
+  kept?: string
 }
 
 export interface Account {

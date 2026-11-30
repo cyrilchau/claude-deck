@@ -14,11 +14,12 @@ type CardSettings struct {
 	Branch      string   `json:"branch"`
 	Repos       []string `json:"repos"`
 	ExtraInfo   string   `json:"extraInfo"`
+	Isolate     bool     `json:"isolate"`
 }
 
 // Settings decodes the card's local settings.
 func (c *Card) Settings() CardSettings {
-	cs := CardSettings{AccountID: c.AccountID, WorkspaceID: c.WorkspaceID, BaseBranch: c.BaseBranch, Branch: c.Branch, ExtraInfo: c.ExtraInfo}
+	cs := CardSettings{AccountID: c.AccountID, WorkspaceID: c.WorkspaceID, BaseBranch: c.BaseBranch, Branch: c.Branch, ExtraInfo: c.ExtraInfo, Isolate: c.Isolate}
 	if c.Repos != "" {
 		json.Unmarshal([]byte(c.Repos), &cs.Repos)
 	}
@@ -39,12 +40,13 @@ func (s *Store) SaveCardSettings(ctx context.Context, key string, cs CardSetting
 	}
 	t := now()
 	_, err = s.DB.ExecContext(ctx, `
-INSERT INTO cards (key, account_id, workspace_id, base_branch, branch, repos, extra_info, created_at, modified_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO cards (key, account_id, workspace_id, base_branch, branch, repos, extra_info, isolate, created_at, modified_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(key) DO UPDATE SET
   account_id = excluded.account_id, workspace_id = excluded.workspace_id, base_branch = excluded.base_branch,
-  branch = excluded.branch, repos = excluded.repos, extra_info = excluded.extra_info, modified_at = excluded.modified_at`,
-		key, cs.AccountID, cs.WorkspaceID, cs.BaseBranch, cs.Branch, string(repos), cs.ExtraInfo, t, t)
+  branch = excluded.branch, repos = excluded.repos, extra_info = excluded.extra_info, isolate = excluded.isolate,
+  modified_at = excluded.modified_at`,
+		key, cs.AccountID, cs.WorkspaceID, cs.BaseBranch, cs.Branch, string(repos), cs.ExtraInfo, cs.Isolate, t, t)
 	return err
 }
 

@@ -26,6 +26,11 @@ func TestPrompt(t *testing.T) {
 			"Repos in scope: platforms/a, bee-specs\n" +
 			"Extra context:\nline one\nline two\n" +
 			"Knowledge:\n- tasks/BO-1/context/spec.pdf\n- https://doc\n- Figma: https://figma"},
+		{"worktrees", Input{
+			Key: "BO-4", Branch: "feature/BO-4", Repos: []string{"platforms/a", "svc"}, CardDir: "/cards/BO-4",
+		}, "Ticket branch: feature/BO-4.\n" +
+			"Repos in scope: platforms/a, svc\n" +
+			"Worktrees (already on feature/BO-4): /cards/BO-4/platforms/a, /cards/BO-4/svc"},
 		{"partial", Input{Key: "BO-2", URL: "u", Branch: "b", ExtraInfo: "   "},
 			"u\nTicket branch: b."},
 		{"links only", Input{Key: "BO-3", Links: []Link{{Label: "x", URL: "x"}}},

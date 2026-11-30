@@ -29,6 +29,7 @@ type Card struct {
 	Repos          string `json:"repos"`
 	ExtraInfo      string `json:"extraInfo"`
 	CardDir        string `json:"cardDir"`
+	Isolate        bool   `json:"isolate"`
 	CreatedAt      string `json:"createdAt"`
 	ModifiedAt     string `json:"modifiedAt"`
 }
@@ -52,10 +53,10 @@ func (s *Store) GetCard(ctx context.Context, key string) (*Card, error) {
 	var ns [17]sql.NullString
 	err := s.DB.QueryRowContext(ctx, `
 SELECT key, summary, status, status_category, issue_type, project, url, updated_at,
-       account_id, workspace_id, base_branch, branch, repos, extra_info, card_dir, created_at, modified_at
+       account_id, workspace_id, base_branch, branch, repos, extra_info, card_dir, created_at, modified_at, isolate
 FROM cards WHERE key = ?`, key).Scan(
 		&ns[0], &ns[1], &ns[2], &ns[3], &ns[4], &ns[5], &ns[6], &ns[7],
-		&ns[8], &ns[9], &ns[10], &ns[11], &ns[12], &ns[13], &ns[14], &ns[15], &ns[16])
+		&ns[8], &ns[9], &ns[10], &ns[11], &ns[12], &ns[13], &ns[14], &ns[15], &ns[16], &c.Isolate)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -68,4 +69,28 @@ FROM cards WHERE key = ?`, key).Scan(
 		*p = ns[i].String
 	}
 	return &c, nil
+}
+
+// SetCardDir records (or, with "", clears) the card's isolation dir.
+func (s *Store) SetCardDir(ctx context.Context, key, dir string) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE cards SET card_dir = NULLIF(?, ''), modified_at = ? WHERE key = ?`, dir, now(), key)
+	return err
+}
+
+// CardDirs maps every card that has an isolation dir to that dir.
+func (s *Store) CardDirs(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT key, card_dir FROM cards WHERE COALESCE(card_dir, '') != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var k, d string
+		if err := rows.Scan(&k, &d); err != nil {
+			return nil, err
+		}
+		out[k] = d
+	}
+	return out, rows.Err()
 }

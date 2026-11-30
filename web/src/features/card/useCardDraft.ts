@@ -13,6 +13,7 @@ export interface Draft {
   branch: string
   branchTouched: boolean
   links: Link[]
+  isolate: boolean
 }
 
 const saveDelay = 400
@@ -37,6 +38,7 @@ function initDraft(card: CardDetail, cfg: DeckConfig): Draft {
     branch: s.branch,
     branchTouched: s.branch !== '',
     links: card.knowledge.filter((k) => k.kind === 'link').map((k) => ({ label: k.label, url: k.pathOrUrl })),
+    isolate: s.isolate ?? true,
   }
 }
 
@@ -63,6 +65,7 @@ export function useCardDraft(key: string, card: CardDetail | undefined, cfg: Dec
     branch: d.branchTouched ? d.branch.trim() : '',
     repos: d.repos,
     extraInfo: d.extraInfo,
+    isolate: d.isolate,
     links: d.links,
   }), [cfg])
 

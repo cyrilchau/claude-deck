@@ -68,10 +68,12 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 	}
 	columns := []*boardColumn{}
 	byName := map[string]*boardColumn{}
+	onBoard := map[string]bool{}
 	for _, is := range issues {
 		if !jira.ValidKey(is.Key) {
 			continue
 		}
+		onBoard[is.Key] = true
 		m := mirrorOf(c, is)
 		if err := s.Store.UpsertCardMirror(r.Context(), m); err != nil {
 			s.Log.Error("upsert card", "key", is.Key, "err", err)
@@ -91,6 +93,7 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request) {
 			Session: latest[is.Key].Badge(),
 		})
 	}
+	s.autoCleanup(r.Context(), c, onBoard)
 	sort.SliceStable(columns, func(i, j int) bool {
 		return categoryRank(columns[i].Category) < categoryRank(columns[j].Category)
 	})

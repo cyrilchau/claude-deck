@@ -1,11 +1,15 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import type { CardDetail, DeckConfig, Knowledge, Preview } from '../../api/types'
+import { useWorktrees } from '../../api/queries'
+import type { CardDetail, CleanupReport, DeckConfig, Knowledge, Preview } from '../../api/types'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import type { CardDraft } from './useCardDraft'
 
 const urlRE = /^https?:\/\/\S+$/i
+
+const cardDirLine = (r: CleanupReport) => (r.cardDirRemoved ? 'removed' : `kept: ${r.kept ?? ''}`)
 
 export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError, onExecute, executing, executeError }: {
   cardKey: string
@@ -27,6 +31,11 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
   const [linkLabel, setLinkLabel] = useState('')
   const [linkURL, setLinkURL] = useState('')
   const [linkError, setLinkError] = useState<string | null>(null)
+  const worktrees = useWorktrees(cardKey, true)
+  const [confirmCleanup, setConfirmCleanup] = useState(false)
+  const [cleaning, setCleaning] = useState(false)
+  const [cleanupError, setCleanupError] = useState<string | null>(null)
+  const [cleanupReport, setCleanupReport] = useState<CleanupReport | null>(null)
 
   if (!draft) return null
   const ws = cfg.workspaces.find((w) => w.id === draft.workspaceId)
@@ -90,6 +99,24 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
     setLinkURL('')
   }
 
+  const cleanup = async () => {
+    setCleaning(true)
+    setCleanupError(null)
+    try {
+      const rep = await api<CleanupReport>(`/api/cards/${encodeURIComponent(cardKey)}/cleanup`, { method: 'POST' })
+      setCleanupReport(rep)
+      setConfirmCleanup(false)
+    } catch (e) {
+      setCleanupError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setCleaning(false)
+      qc.invalidateQueries({ queryKey: ['worktrees', cardKey] })
+    }
+  }
+
+  const cardDir = worktrees.data?.cardDir ?? ''
+  const wtList = worktrees.data?.worktrees ?? []
+
   const toggleRepo = (rel: string) => {
     const repos = draft.repos.includes(rel) ? draft.repos.filter((r) => r !== rel) : [...draft.repos, rel]
     d.update({ repos })
@@ -125,7 +152,91 @@ export function ComposeTab({ cardKey, card, cfg, draft: d, preview, previewError
             })}
           </div>
         )}
+        {draft.repos.length > 0 && (
+          <div className="repos" style={{ marginTop: 8 }}>
+            <button
+              type="button"
+              className={draft.isolate ? 'repo on' : 'repo'}
+              aria-pressed={draft.isolate}
+              onClick={() => d.update({ isolate: !draft.isolate })}
+            >
+              <span className="chk" />
+              Isolate in worktrees
+            </button>
+          </div>
+        )}
+        {draft.repos.length > 0 && draft.isolate && preview?.cardDir && (
+          <span className="muted mono" style={{ display: 'block', marginTop: 6 }}>{preview.cardDir}</span>
+        )}
       </div>
+
+      {(cardDir || cleanupReport) && (
+        <div className="field">
+          <span className="label">Worktrees</span>
+          {worktrees.error && <span className="err">{worktrees.error.message}</span>}
+          {wtList.length > 0 && (
+            <div className="know">
+              {wtList.map((w) => (
+                <div className="know-row" key={w.rel}>
+                  <Icon name="branch" />
+                  <span className="name" title={w.path}>{w.rel}</span>
+                  <span className="name mono muted" title={w.branch}>{w.branch}</span>
+                  {w.error ? (
+                    <span className="x err" title={w.error}>error</span>
+                  ) : (
+                    <span className="x">
+                      {w.dirty ? 'dirty' : 'clean'}
+                      {' · '}
+                      {w.upstream ? `${w.ahead} ahead` : 'no upstream'}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {cleanupReport && (
+            <div className="know" style={{ marginTop: 8 }} role="status">
+              {cleanupReport.results.map((r) => (
+                <div className="know-row" key={r.rel}>
+                  <span className="name">{r.rel}</span>
+                  <span className={r.removed ? 'x' : 'x err'} title={r.reason}>
+                    {r.removed ? 'removed' : `kept: ${r.reason}`}
+                  </span>
+                </div>
+              ))}
+              <div className="know-row">
+                <span className="name muted">Card dir</span>
+                <span className="x">{cardDirLine(cleanupReport)}</span>
+              </div>
+            </div>
+          )}
+          {cardDir && (
+            <button
+              type="button"
+              className="btn"
+              style={{ marginTop: 8 }}
+              onClick={() => {
+                setCleanupError(null)
+                setConfirmCleanup(true)
+              }}
+            >
+              Clean up
+            </button>
+          )}
+        </div>
+      )}
+      {confirmCleanup && (
+        <ConfirmDialog
+          title="Clean up worktrees?"
+          confirmLabel="Clean up"
+          busy={cleaning}
+          error={cleanupError}
+          onConfirm={cleanup}
+          onCancel={() => setConfirmCleanup(false)}
+        >
+          Remove clean, pushed worktrees for <b>{cardKey}</b>? Dirty or unpushed ones are kept.
+        </ConfirmDialog>
+      )}
 
       <div className="two">
         <div className="field">
