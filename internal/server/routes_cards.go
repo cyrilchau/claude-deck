@@ -55,7 +55,7 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issue": map[string]any{
-			"key": is.Key, "summary": m.Summary, "status": m.Status, "type": m.IssueType,
+			"key": is.Key, "summary": m.Summary, "status": m.Status, "statusCategory": m.StatusCategory, "type": m.IssueType,
 			"url": m.URL, "description": jira.ADFToText(is.Fields.Description),
 		},
 		"card":      card,

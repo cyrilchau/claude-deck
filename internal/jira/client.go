@@ -1,6 +1,7 @@
 package jira
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -63,8 +64,21 @@ func (c *Client) apiBase() string {
 }
 
 func (c *Client) get(ctx context.Context, path string, q url.Values, out any) error {
+	return c.do(ctx, http.MethodGet, path, q, nil, out)
+}
+
+// do sends a request, retrying once through the API gateway when the site URL answers 401.
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, body, out any) error {
+	var payload []byte
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return err
+		}
+		payload = b
+	}
 	base := c.apiBase()
-	err := c.getFrom(ctx, base, path, q, out)
+	err := c.doFrom(ctx, base, method, path, q, payload, out)
 	if !errors.Is(err, ErrUnauthorized) || base != c.baseURL {
 		return err
 	}
@@ -72,8 +86,8 @@ func (c *Client) get(ctx context.Context, path string, q url.Values, out any) er
 	if gerr != nil {
 		return ErrUnauthorized
 	}
-	err = c.getFrom(ctx, gw, path, q, out)
-	if err == nil {
+	err = c.doFrom(ctx, gw, method, path, q, payload, out)
+	if !errors.Is(err, ErrUnauthorized) {
 		apiBases.Store(c.baseURL, gw)
 	}
 	return err
@@ -105,17 +119,24 @@ func (c *Client) gatewayBase(ctx context.Context) (string, error) {
 	return gatewayRoot + "/ex/jira/" + ti.CloudID, nil
 }
 
-func (c *Client) getFrom(ctx context.Context, base, path string, q url.Values, out any) error {
+func (c *Client) doFrom(ctx context.Context, base, method, path string, q url.Values, payload []byte, out any) error {
 	u := base + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	var rd io.Reader
+	if payload != nil {
+		rd = bytes.NewReader(payload)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, rd)
 	if err != nil {
 		return err
 	}
 	req.SetBasicAuth(c.email, c.token)
 	req.Header.Set("Accept", "application/json")
+	if payload != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	resp, err := c.http.Do(req)
 	if err != nil {
 		// *url.Error includes only method and URL, never headers.
@@ -126,8 +147,19 @@ func (c *Client) getFrom(ctx context.Context, base, path string, q url.Values, o
 		return ErrUnauthorized
 	}
 	if resp.StatusCode/100 != 2 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if resp.StatusCode == http.StatusBadRequest {
+			if ve := parseValidation(b); ve != nil {
+				return ve
+			}
+		}
+		if len(b) > 512 {
+			b = b[:512]
+		}
 		return &APIError{Status: resp.StatusCode, Body: strings.TrimSpace(string(b))}
+	}
+	if out == nil || resp.StatusCode == http.StatusNoContent {
+		return nil
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
 }

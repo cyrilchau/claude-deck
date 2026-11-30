@@ -74,6 +74,7 @@ export interface CardDetail {
     key: string
     summary: string
     status: string
+    statusCategory: string
     type: string
     url: string
     description: string
@@ -117,4 +118,20 @@ export interface DeckConfig {
   accounts: Account[]
   workspaces: Workspace[]
   defaultAccount: string
+}
+
+export interface Project {
+  key: string
+  name: string
+}
+
+export interface IssueType {
+  id: string
+  name: string
+}
+
+export interface Transition {
+  id: string
+  name: string
+  to: { name: string; category: string }
 }

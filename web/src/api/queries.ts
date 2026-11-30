@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, Preview, Session, SessionRow } from './types'
+import type { Auth, Board, CardDetail, DeckConfig, IssueType, Preview, Project, Session, SessionRow, Transition } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -35,6 +35,36 @@ export function usePreview(key: string, enabled: boolean) {
     queryKey: ['preview', key],
     queryFn: () => api<Preview>(`/api/cards/${encodeURIComponent(key)}/preview`),
     enabled,
+  })
+}
+
+export function useProjects(enabled: boolean) {
+  return useQuery({
+    queryKey: ['jira', 'projects'],
+    queryFn: () => api<{ projects: Project[] }>('/api/jira/projects'),
+    select: (d) => d.projects,
+    enabled,
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useIssueTypes(project: string) {
+  return useQuery({
+    queryKey: ['jira', 'issuetypes', project],
+    queryFn: () => api<{ issueTypes: IssueType[] }>(`/api/jira/projects/${encodeURIComponent(project)}/issuetypes`),
+    select: (d) => d.issueTypes,
+    enabled: project !== '',
+    staleTime: 5 * 60_000,
+  })
+}
+
+export function useTransitions(key: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['transitions', key],
+    queryFn: () => api<{ transitions: Transition[] }>(`/api/cards/${encodeURIComponent(key)}/transitions`),
+    select: (d) => d.transitions,
+    enabled,
+    staleTime: 0,
   })
 }
 

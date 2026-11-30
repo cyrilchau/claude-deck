@@ -106,7 +106,7 @@ func TestBridge(t *testing.T) {
 	}
 	poll(t, "window resize", func() bool {
 		out, _ := tm.Command(ctx, "display-message", "-p", "-t", "="+name+":", "#{window_width}x#{window_height}").Output()
-		return strings.TrimSpace(string(out)) == "100x29" // the status line takes one row
+		return strings.TrimSpace(string(out)) == "100x30" // deck sessions run with status off
 	})
 
 	c.Close(websocket.StatusNormalClosure, "")
@@ -193,4 +193,41 @@ func TestSessionEndClosesSocket(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("handler did not return after the session ended")
 	}
+}
+
+func TestFocusedViewerSizesWindow(t *testing.T) {
+	tm := newTmux(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	name := tmux.SessionName("TEST-3")
+	if err := tm.Start(ctx, name, t.TempDir(), "cat"); err != nil {
+		t.Fatal(err)
+	}
+	base, _ := serve(t, tm)
+	size := func() string {
+		out, _ := tm.Command(ctx, "display-message", "-p", "-t", "="+name+":", "#{window_width}x#{window_height}").Output()
+		return strings.TrimSpace(string(out))
+	}
+	send := func(c *websocket.Conn, msg string) {
+		if err := c.Write(ctx, websocket.MessageText, []byte(msg)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _, err := websocket.Dial(ctx, base+"/ws/term/TEST-3", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.CloseNow()
+	b, _, err := websocket.Dial(ctx, base+"/ws/term/TEST-3", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.CloseNow()
+
+	send(a, `{"type":"resize","cols":100,"rows":30}`)
+	poll(t, "a sizes window", func() bool { return size() == "100x30" })
+	send(b, `{"type":"resize","cols":80,"rows":20}`)
+	poll(t, "b sizes window", func() bool { return size() == "80x20" })
+	send(a, `{"type":"focus"}`)
+	poll(t, "focus returns window to a", func() bool { return size() == "100x30" })
 }

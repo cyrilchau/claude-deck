@@ -60,6 +60,10 @@ export function Terminal({ cardKey, status, onState }: {
         ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }))
       }
     }
+    // The focused terminal sizes the shared tmux window; other viewers show filler.
+    const sendFocus = () => {
+      if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'focus' }))
+    }
     const refit = () => {
       if (disposed || el.clientWidth === 0 || el.clientHeight === 0) return
       try {
@@ -90,6 +94,7 @@ export function Terminal({ cardKey, status, onState }: {
         retry = 0
         onStateRef.current('live')
         refit()
+        sendFocus()
       }
       sock.onmessage = (ev: MessageEvent<ArrayBuffer | string>) => {
         if (typeof ev.data === 'string') term.write(ev.data)
@@ -126,6 +131,7 @@ export function Terminal({ cardKey, status, onState }: {
       .then(() => {
         if (disposed) return
         term.open(el)
+        term.textarea?.addEventListener('focus', sendFocus)
         refit()
         ro.observe(el)
         connect()
@@ -135,6 +141,7 @@ export function Terminal({ cardKey, status, onState }: {
       disposed = true
       window.clearTimeout(timer)
       ro.disconnect()
+      term.textarea?.removeEventListener('focus', sendFocus)
       dataSub.dispose()
       binSub.dispose()
       if (ws) {

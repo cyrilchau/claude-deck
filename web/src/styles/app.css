@@ -159,6 +159,7 @@ a.btn{color:inherit;text-decoration:none}
 .term-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--term-dim);text-align:center;padding:24px;background:var(--term-bg)}
 .term-empty b{color:var(--term-fg);font-weight:500}
 .term-empty .err{color:#F28B82}
+.term-bar .err{color:#F28B82;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* confirm dialog */
 .backdrop{position:fixed;inset:0;background:rgba(24,24,27,.32);display:grid;place-items:center;z-index:30}
@@ -191,3 +192,22 @@ a.btn{color:inherit;text-decoration:none}
 .sgrid{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));grid-auto-rows:minmax(280px,1fr);gap:1px;background:var(--term-line);min-height:0;overflow:auto}
 .tile{background:var(--term-bg);display:flex;flex-direction:column;min-height:0;position:relative}
 .sess-one .term-wrap,.tile .term-wrap{flex:1;border-left:0}
+
+/* adhoc: pickers, menus, new-ticket form */
+.props .state{margin-left:0;max-width:100%;min-width:0}
+.state-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picker{position:relative;display:inline-flex;min-width:0}
+button.select{border:0;background:none;padding-right:24px}
+button.select:hover{background:var(--hover)}
+.field .picker{display:flex}
+.menu{position:absolute;top:calc(100% + 4px);left:0;min-width:220px;max-width:360px;max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-sm);box-shadow:0 8px 24px rgba(24,24,27,.12);padding:4px;z-index:40}
+.field .menu{right:0;max-width:none}
+.menu-item{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:4px;background:none;text-align:left;min-width:0}
+.menu-item:hover,.menu-item.on{background:var(--hover)}
+.menu-item b{font-weight:500;flex:none} .menu-item span{color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu-label,.menu-empty{padding:6px 8px;color:var(--text-3);font-size:12px}
+.form-dialog{width:min(560px,calc(100vw - 32px))}
+.form-errors{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;line-height:1.5}
+.confirm-block{display:flex;flex-direction:column;gap:4px;margin-top:10px;color:var(--text)}
+.confirm-block .preview{max-height:140px}
+.toast{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(24,24,27,.12);z-index:35}

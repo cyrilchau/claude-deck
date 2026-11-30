@@ -27,6 +27,16 @@ const (
 // Tmux talks to one tmux server; an empty Socket means the default server.
 type Tmux struct {
 	Socket string
+	// Bin is the absolute tmux path resolved at startup; empty falls back to a PATH lookup.
+	Bin string
+}
+
+// Path returns the tmux binary used for every invocation.
+func (t Tmux) Path() string {
+	if t.Bin != "" {
+		return t.Bin
+	}
+	return "tmux"
 }
 
 func SessionName(key string) string { return Prefix + key }
@@ -40,7 +50,7 @@ func (t Tmux) Command(ctx context.Context, args ...string) *exec.Cmd {
 	if t.Socket != "" {
 		args = append([]string{"-L", t.Socket}, args...)
 	}
-	return exec.CommandContext(ctx, "tmux", args...)
+	return exec.CommandContext(ctx, t.Path(), args...)
 }
 
 func (t Tmux) run(ctx context.Context, args ...string) (string, error) {
@@ -106,6 +116,18 @@ func (t Tmux) List(ctx context.Context) ([]string, error) {
 		}
 	}
 	return names, nil
+}
+
+// ResizeWindow pins the session's window to cols x rows (tmux switches it to window-size manual).
+func (t Tmux) ResizeWindow(ctx context.Context, name string, cols, rows int) error {
+	_, err := t.run(ctx, "resize-window", "-t", paneTarget(name), "-x", fmt.Sprint(cols), "-y", fmt.Sprint(rows))
+	return err
+}
+
+// FollowLatest hands sizing back to the most recently active client (undoes ResizeWindow's manual mode).
+func (t Tmux) FollowLatest(ctx context.Context, name string) error {
+	_, err := t.run(ctx, "set-option", "-w", "-t", paneTarget(name), "window-size", "latest")
+	return err
 }
 
 // AttachCommand attaches a UTF-8 client to the session; killing it never kills the session.

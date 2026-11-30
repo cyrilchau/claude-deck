@@ -3,15 +3,15 @@ import { ApiError, api } from '../../api/client'
 import { useCard, useConfig, usePreview } from '../../api/queries'
 import type { BoardIssue, SessionRow } from '../../api/types'
 import { Icon } from '../../components/Icon'
-import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
-import { StatePill } from '../../components/StatePill'
-import { relAge } from '../../lib/time'
+import { TypeIcon } from '../../components/JiraIcons'
 import { closeCard } from '../../lib/route'
 import { workspaceColor } from '../../lib/workspace'
 import { ErrorBanner } from '../board/ErrorBanner'
 import { TerminalPane } from '../terminal/TerminalPane'
 import { useApplySession } from '../../api/useApplySession'
 import { ComposeTab } from './ComposeTab'
+import { MoveTo } from './MoveTo'
+import { SessionState } from './SessionState'
 import { useCardDraft } from './useCardDraft'
 
 type Tab = 'overview' | 'compose'
@@ -120,24 +120,14 @@ export function CardPanel({ issueKey, boardIssue, category }: {
             <dt>Status</dt>
             <dd>
               {issue ? (
-                <>
-                  <StatusIcon category={category ?? 'new'} size={14} />
-                  {issue.status}
-                </>
+                <MoveTo issueKey={issueKey} status={issue.status} category={issue.statusCategory || category || 'new'} />
               ) : (
                 <span className="muted">—</span>
               )}
             </dd>
             <dt>Session</dt>
             <dd>
-              {session ? (
-                <span title={session.detail || undefined} style={{ display: 'contents' }}>
-                  <StatePill status={session.status} />
-                  <span className="muted">{relAge(session.startedAt)}</span>
-                </span>
-              ) : (
-                <span className="muted">None</span>
-              )}
+              <SessionState session={session} rows={card.data?.sessions ?? []} />
             </dd>
             <dt>Account</dt>
             <dd>

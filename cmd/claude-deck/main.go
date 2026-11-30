@@ -6,14 +6,17 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"os/exec"
 	"os/signal"
 	"syscall"
 
 	"claude-deck/internal/config"
 	"claude-deck/internal/events"
 	"claude-deck/internal/hooks"
+	"claude-deck/internal/launchd"
 	"claude-deck/internal/server"
 	"claude-deck/internal/store"
+	"claude-deck/internal/tmux"
 )
 
 // version is set with -ldflags "-X main.version=...".
@@ -38,8 +41,13 @@ func main() {
 			fmt.Fprintln(os.Stderr, "claude-deck hooks:", err)
 			os.Exit(1)
 		}
+	case "install", "uninstall", "status":
+		if err := launchdCmd(cmd, os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "claude-deck "+cmd+":", err)
+			os.Exit(1)
+		}
 	default:
-		fmt.Fprintf(os.Stderr, "usage: claude-deck [serve|version|hooks install|hooks uninstall]\n")
+		fmt.Fprintf(os.Stderr, "usage: claude-deck [serve|version|hooks install|hooks uninstall|install|uninstall|status]\n")
 		os.Exit(2)
 	}
 }
@@ -73,6 +81,35 @@ func hooksCmd(args []string) error {
 	}, os.Stdout, os.Stderr)
 }
 
+func launchdCmd(cmd string, args []string) error {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	dry := fs.Bool("dry-run", false, "print what would happen and change nothing")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	dataDir, err := config.DataDir()
+	if err != nil {
+		return err
+	}
+	cfg, err := config.Load(dataDir)
+	if err != nil {
+		return err
+	}
+	m, err := launchd.New(cfg.Port, os.Stdout)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	switch cmd {
+	case "install":
+		return m.Install(ctx, *dry)
+	case "uninstall":
+		return m.Uninstall(ctx, *dry)
+	default:
+		return m.Status(ctx)
+	}
+}
+
 func serve(log *slog.Logger) error {
 	dataDir, err := config.DataDir()
 	if err != nil {
@@ -91,8 +128,18 @@ func serve(log *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	// Under launchd PATH comes from the plist; resolve tmux once and exec it by absolute path.
+	tmuxBin, err := exec.LookPath("tmux")
+	if err != nil {
+		log.Error("tmux not found on PATH; sessions will not start or attach", "PATH", os.Getenv("PATH"))
+		tmuxBin = ""
+	} else {
+		log.Info("tmux", "path", tmuxBin)
+	}
+
 	s := &server.Server{
 		Config:  cfg,
+		Tmux:    tmux.Tmux{Bin: tmuxBin},
 		Store:   st,
 		Bus:     events.NewBus(),
 		Jira:    server.KeychainJira(cfg),
