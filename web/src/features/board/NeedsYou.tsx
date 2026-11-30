@@ -1,12 +1,18 @@
-import type { BoardIssue, Session } from '../../api/types'
+import type { Session } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { useConfig } from '../../api/queries'
 import { Tag } from '../../components/Tag'
 import { accountLabel } from '../../lib/workspace'
 import { relAge } from '../../lib/time'
-import { cardHref } from '../../lib/route'
+import { cardHref, sessionHref } from '../../lib/route'
 
-export type Waiting = BoardIssue & { session: Session }
+/** A waiting session: a board ticket, or a chat that opens in the Sessions view. */
+export interface Waiting {
+  key: string
+  summary: string
+  session: Session
+  chat: boolean
+}
 
 export function NeedsYou({ issues }: { issues: Waiting[] }) {
   const cfg = useConfig().data
@@ -19,7 +25,16 @@ export function NeedsYou({ issues }: { issues: Waiting[] }) {
       </header>
       {issues.map((is) => (
         <div className="need" key={is.key}>
-          <span className="key">{is.key}</span>
+          {is.chat ? (
+            <span>
+              <Tag>
+                <Icon name="chat" size={12} />
+                Chat
+              </Tag>
+            </span>
+          ) : (
+            <span className="key">{is.key}</span>
+          )}
           <span className="title">{is.summary}</span>
           <span className="ask">{is.session.detail}</span>
           <span>
@@ -27,7 +42,7 @@ export function NeedsYou({ issues }: { issues: Waiting[] }) {
             {is.session.accountId && accountLabel(cfg, is.session.accountId) && <Tag>{accountLabel(cfg, is.session.accountId)}</Tag>}
           </span>
           <span className="when">{relAge(is.session.startedAt)}</span>
-          <a className="btn" href={cardHref(is.key)}>
+          <a className="btn" href={is.chat ? sessionHref(is.key) : cardHref(is.key)}>
             Open
           </a>
         </div>
@@ -35,4 +50,3 @@ export function NeedsYou({ issues }: { issues: Waiting[] }) {
     </div>
   )
 }
-

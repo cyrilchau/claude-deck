@@ -91,6 +91,15 @@ func LaunchArgs(l Launch) []string {
 	return append(args, "/savvy-flow:savvy-flow "+l.Prompt)
 }
 
+// ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.
+func ChatArgs(sessionID, name, message string) []string {
+	args := []string{"claude", "--session-id", sessionID, "-n", name}
+	if message != "" {
+		args = append(args, message)
+	}
+	return args
+}
+
 // ResumeArgs is the argv resuming session id in the same cwd.
 func ResumeArgs(id, cwd, workspacePath string) []string {
 	return append([]string{"claude", "--resume", id}, memorySettings(cwd, workspacePath)...)

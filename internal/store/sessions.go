@@ -149,6 +149,7 @@ type Session struct {
 	ID          string `json:"id"`
 	CardKey     string `json:"cardKey"`
 	Summary     string `json:"summary"` // from cards, read-only
+	Kind        string `json:"kind"`    // chat | ticket, from the card's project
 	TmuxName    string `json:"tmuxName"`
 	AccountID   string `json:"accountId"`
 	WorkspaceID string `json:"workspaceId"`
@@ -181,7 +182,8 @@ func (s *Session) Badge() *SessionBadge {
 const sessionSelect = `
 SELECT s.id, COALESCE(s.card_key, ''), COALESCE(c.summary, ''), COALESCE(s.tmux_name, ''), COALESCE(s.account_id, ''),
        COALESCE(s.workspace_id, ''), COALESCE(s.cwd, ''), COALESCE(s.status, ''), COALESCE(s.status_detail, ''),
-       COALESCE(s.started_at, ''), COALESCE(s.last_event_at, ''), COALESCE(s.ended_at, ''), COALESCE(s.resumed_from, '')
+       COALESCE(s.started_at, ''), COALESCE(s.last_event_at, ''), COALESCE(s.ended_at, ''), COALESCE(s.resumed_from, ''),
+       CASE WHEN c.project = 'LOCAL' THEN 'chat' ELSE 'ticket' END
 FROM sessions s LEFT JOIN cards c ON c.key = s.card_key`
 
 // activity orders a card's sessions so a resumed older session counts as its latest.
@@ -190,7 +192,7 @@ const activity = `COALESCE(s.last_event_at, s.started_at) DESC, s.rowid DESC`
 func scanSession(sc interface{ Scan(...any) error }) (Session, error) {
 	var x Session
 	err := sc.Scan(&x.ID, &x.CardKey, &x.Summary, &x.TmuxName, &x.AccountID, &x.WorkspaceID, &x.Cwd,
-		&x.Status, &x.Detail, &x.StartedAt, &x.LastEventAt, &x.EndedAt, &x.ResumedFrom)
+		&x.Status, &x.Detail, &x.StartedAt, &x.LastEventAt, &x.EndedAt, &x.ResumedFrom, &x.Kind)
 	return x, err
 }
 

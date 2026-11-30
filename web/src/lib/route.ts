@@ -17,6 +17,19 @@ export function useView(): View {
 
 export const sessionsHref = '#/sessions'
 
+export const sessionHref = (key: string) => `#/sessions/${key}`
+
+/** Returns the card key from `#/sessions/<KEY>`, or null. */
+export function useSessionRoute(): string | null {
+  const m = /^#\/sessions\/([^/]+)$/.exec(useHash())
+  const key = m?.[1] ? decodeURIComponent(m[1]) : ''
+  return keyRE.test(key) ? key : null
+}
+
+export function selectSession(key: string) {
+  window.location.hash = sessionHref(key).slice(1)
+}
+
 /** Returns the Jira key from `#/card/<KEY>`, or null on the board. */
 export function useCardRoute(): string | null {
   const hash = useHash()

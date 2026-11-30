@@ -268,6 +268,12 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	c := &composed{card: card}
 	c.account, c.accountOK = s.account(cs.AccountID)
 	c.ws, c.wsOK = s.workspace(cs.WorkspaceID)
+	if store.IsChatKey(key) {
+		c.cwd, c.prompt = c.ws.Path, strings.TrimSpace(cs.ExtraInfo)
+		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt)
+		c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
+		return c, nil
+	}
 	c.branch = cs.Branch
 	if c.branch == "" && c.wsOK {
 		c.branch = workspace.Branch(c.ws.BranchTemplate, key, card.Summary)
@@ -361,50 +367,52 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := r.Context()
+	id, status, err := s.execute(r.Context(), key)
+	if err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+	s.respondSession(w, r, id)
+}
+
+// execute composes and launches a new session for the card and records it.
+func (s *Server) execute(ctx context.Context, key string) (string, int, error) {
 	id := uuid.NewString()
 	c, err := s.compose(ctx, key, id)
 	if errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "card not found")
-		return
+		return "", http.StatusNotFound, errors.New("card not found")
 	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
-		return
+		return "", http.StatusInternalServerError, err
 	}
 	if !c.accountOK {
-		writeError(w, http.StatusBadRequest, "unknown account")
-		return
+		return "", http.StatusBadRequest, errors.New("unknown account")
 	}
 	if !c.wsOK {
-		writeError(w, http.StatusBadRequest, "save a workspace for the card first")
-		return
+		return "", http.StatusBadRequest, errors.New("save a workspace for the card first")
 	}
 	launchMu.Lock()
 	defer launchMu.Unlock()
 	if c.iso != nil {
 		if status, err := s.prepareCard(ctx, key, *c.iso); err != nil {
-			writeError(w, status, err.Error())
-			return
+			return "", status, err
 		}
 	}
 	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv)
 	if err != nil {
-		writeError(w, status, err.Error())
-		return
+		return "", status, err
 	}
 	sess := store.Session{
 		ID: id, CardKey: key, TmuxName: name, AccountID: c.account.ID, WorkspaceID: c.ws.ID, Cwd: c.cwd, Status: "starting",
 	}
 	if err := s.Store.InsertSession(ctx, sess); err != nil {
-		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
-		return
+		return "", http.StatusInternalServerError, errors.New("store: " + err.Error())
 	}
 	if err := s.Store.InsertPrompt(ctx, key, id, c.prompt, c.command); err != nil {
 		s.Log.Error("insert prompt", "key", key, "err", err)
 	}
 	s.watchStart(id, name)
-	s.respondSession(w, r, id)
+	return id, 0, nil
 }
 
 // respondSession publishes the session's current row as an SSE event and returns it.

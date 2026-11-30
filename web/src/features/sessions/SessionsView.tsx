@@ -1,9 +1,15 @@
 import { useState, type MouseEvent } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useSessions } from '../../api/queries'
 import type { SessionRow } from '../../api/types'
 import { useApplySession } from '../../api/useApplySession'
+import { ConfirmDialog } from '../../components/ConfirmDialog'
+import { Icon } from '../../components/Icon'
+import { Tag } from '../../components/Tag'
+import { selectSession, useSessionRoute } from '../../lib/route'
 import { relAge } from '../../lib/time'
+import { NewChatDialog } from '../chat/NewChatDialog'
 import { TerminalPane } from '../terminal/TerminalPane'
 
 type Mode = 'tabs' | 'grid'
@@ -20,6 +26,8 @@ function latestPerCard(list: SessionRow[]): SessionRow[] {
   return [...byCard.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 
+const label = (s: SessionRow) => (s.kind === 'chat' ? s.summary || s.cardKey : s.cardKey)
+
 const dot = (s: SessionRow) => (s.status === 'waiting' ? 'var(--waiting-dot)' : 'var(--running)')
 
 function stateLine(s: SessionRow): { cls: string; text: string } {
@@ -33,10 +41,54 @@ function stateLine(s: SessionRow): { cls: string; text: string } {
   }
 }
 
+function ChatName({ s, onDone }: { s: SessionRow; onDone: () => void }) {
+  const qc = useQueryClient()
+  const [name, setName] = useState(s.summary)
+  const [error, setError] = useState<string | null>(null)
+  const save = async () => {
+    const next = name.trim()
+    if (!next || next === s.summary) return onDone()
+    try {
+      await api(`/api/chats/${encodeURIComponent(s.cardKey)}`, { method: 'PATCH', body: JSON.stringify({ name: next }) })
+      await qc.invalidateQueries({ queryKey: ['sessions'] })
+      onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  return (
+    <>
+      <input
+        className="input t-edit"
+        aria-label="Chat name"
+        value={name}
+        maxLength={255}
+        autoFocus
+        onFocus={(e) => e.target.select()}
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => void save()}
+        onKeyDown={(e) => {
+          e.stopPropagation()
+          if (e.key === 'Enter') void save()
+          else if (e.key === 'Escape') onDone()
+        }}
+      />
+      {error && <div className="err">{error}</div>}
+    </>
+  )
+}
+
 function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => void }) {
+  const qc = useQueryClient()
   const apply = useApplySession(s.cardKey)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const chat = s.kind === 'chat'
   const line = stateLine(s)
   const resume = async (e: MouseEvent) => {
     e.stopPropagation()
@@ -49,6 +101,19 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
+    }
+  }
+  const remove = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await api(`/api/chats/${encodeURIComponent(s.cardKey)}`, { method: 'DELETE' })
+      setConfirmDelete(false)
+      await qc.invalidateQueries({ queryKey: ['sessions'] })
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setDeleting(false)
     }
   }
   return (
@@ -64,8 +129,22 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
         }
       }}
     >
-      <span className="key">{s.cardKey}</span>
-      <div className="t">{s.summary || s.cardKey}</div>
+      {chat ? (
+        <span className="chat-tags">
+          <Tag>
+            <Icon name="chat" size={12} />
+            Chat
+          </Tag>
+          {s.workspaceId && <Tag>{s.workspaceId}</Tag>}
+        </span>
+      ) : (
+        <span className="key">{s.cardKey}</span>
+      )}
+      {renaming ? (
+        <ChatName s={s} onDone={() => setRenaming(false)} />
+      ) : (
+        <div className="t">{s.summary || s.cardKey}</div>
+      )}
       <div className={`s ${line.cls}`} title={s.detail || undefined}>
         <i />
         <span className="txt">{line.text}</span>
@@ -75,8 +154,51 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
             <button className="link" onClick={resume} disabled={busy}>{busy ? 'Resuming…' : 'Resume'}</button>
           </>
         )}
+        {chat && !renaming && (
+          <>
+            {' · '}
+            <button
+              className="link"
+              onClick={(e) => {
+                e.stopPropagation()
+                setRenaming(true)
+              }}
+            >
+              Rename
+            </button>
+          </>
+        )}
+        {chat && s.status === 'done' && (
+          <>
+            {' · '}
+            <button
+              className="link"
+              onClick={(e) => {
+                e.stopPropagation()
+                setDeleteError(null)
+                setConfirmDelete(true)
+              }}
+            >
+              Delete
+            </button>
+          </>
+        )}
       </div>
       {error && <div className="err">{error}</div>}
+      {confirmDelete && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <ConfirmDialog
+            title="Delete chat?"
+            confirmLabel="Delete chat"
+            busy={deleting}
+            error={deleteError}
+            onConfirm={() => void remove()}
+            onCancel={() => setConfirmDelete(false)}
+          >
+            Delete chat <b>{s.summary || s.cardKey}</b>? The conversation transcript stays in Claude&apos;s history.
+          </ConfirmDialog>
+        </span>
+      )}
     </div>
   )
 }
@@ -100,8 +222,10 @@ function Group({ title, rows, current, onSelect }: {
 
 export function SessionsView() {
   const sessions = useSessions()
-  const [selected, setSelected] = useState<string | null>(null)
+  const selected = useSessionRoute()
+  const setSelected = selectSession
   const [mode, setMode] = useState<Mode>('tabs')
+  const [newChat, setNewChat] = useState(false)
 
   const rows = latestPerCard(sessions.data ?? [])
   const waiting = rows.filter((s) => s.status === 'waiting')
@@ -116,6 +240,11 @@ export function SessionsView() {
       <div className="sess-list">
         <div className="bar">
           <h1>Sessions<span>{rows.length}</span></h1>
+          <button className="btn primary new-chat" onClick={() => setNewChat(true)}>
+            <Icon name="plus" />
+            New chat
+          </button>
+          {newChat && <NewChatDialog onClose={() => setNewChat(false)} />}
         </div>
         {sessions.error && <div className="sess-group err">{sessions.error.message}</div>}
         <Group title="Needs you" rows={waiting} current={current} onSelect={setSelected} />
@@ -135,7 +264,7 @@ export function SessionsView() {
               }}
             >
               <i style={{ background: dot(s) }} />
-              {s.cardKey}
+              {label(s)}
             </button>
           ))}
           <div className="seg">
@@ -152,7 +281,7 @@ export function SessionsView() {
             <div className="sess-one">
               <div className="term-empty">
                 <b>No sessions</b>
-                <span>Execute a card from the board to start one.</span>
+                <span>Execute a card from the board or start a new chat.</span>
               </div>
             </div>
           )

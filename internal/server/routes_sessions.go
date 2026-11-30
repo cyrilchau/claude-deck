@@ -66,6 +66,9 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		cwd = ws.Path
 	}
 	argv := composer.ResumeArgs(sess.ID, cwd, ws.Path)
+	if store.IsChatKey(sess.CardKey) && sess.Summary != "" {
+		argv = append(argv, "-n", sess.Summary)
+	}
 	launchMu.Lock()
 	defer launchMu.Unlock()
 	if status, err := s.ensureCwd(ctx, sess, cwd); err != nil {

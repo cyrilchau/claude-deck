@@ -133,7 +133,7 @@ func (s *Server) AutoCleanup(ctx context.Context) {
 		s.autoChecked = map[string]time.Time{}
 	}
 	for key := range dirs {
-		if !jira.ValidKey(key) {
+		if !jira.ValidKey(key) || store.IsChatKey(key) {
 			continue
 		}
 		if t, ok := s.autoChecked[key]; ok && time.Since(t) < autoCleanEvery {

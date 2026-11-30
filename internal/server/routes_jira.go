@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"claude-deck/internal/jira"
+	"claude-deck/internal/store"
 )
 
 func init() {
@@ -132,8 +133,18 @@ func (s *Server) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"key": key, "url": c.BrowseURL(key)})
 }
 
-func (s *Server) handleTransitions(w http.ResponseWriter, r *http.Request) {
+// jiraCardKey is cardKey for routes that call Jira; local chat cards are refused.
+func jiraCardKey(w http.ResponseWriter, r *http.Request) (string, bool) {
 	key, ok := cardKey(w, r)
+	if ok && store.IsChatKey(key) {
+		writeError(w, http.StatusBadRequest, key+" is a local chat, not a Jira issue")
+		return "", false
+	}
+	return key, ok
+}
+
+func (s *Server) handleTransitions(w http.ResponseWriter, r *http.Request) {
+	key, ok := jiraCardKey(w, r)
 	if !ok {
 		return
 	}
@@ -151,7 +162,7 @@ func (s *Server) handleTransitions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTransition(w http.ResponseWriter, r *http.Request) {
-	key, ok := cardKey(w, r)
+	key, ok := jiraCardKey(w, r)
 	if !ok {
 		return
 	}

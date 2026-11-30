@@ -51,6 +51,7 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
 - Adhoc ticket creation and "Move to…" status transitions, each behind a confirm.
 - Per-card git worktrees so cards run in parallel, with safe cleanup (only clean, pushed worktrees).
 - Open a session in iTerm (tmux integration).
+- Chat sessions without a ticket: "New chat" starts Claude in a workspace, optionally with a first message; rename or delete chats from the Sessions view.
 - Configuration in `config.json`.
 
 ## Where data lives

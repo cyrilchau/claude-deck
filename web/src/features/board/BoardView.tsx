@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Board, Sprint } from '../../api/types'
+import { useSessions } from '../../api/queries'
+import type { Board, SessionRow, Sprint } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { NewTicketDialog } from '../adhoc/NewTicketDialog'
 import { Column } from './Column'
@@ -70,12 +71,30 @@ export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }
   )
 }
 
+const activity = (s: SessionRow) => Date.parse(s.lastEventAt || s.startedAt) || 0
+
+/** Chats whose most recently active session waits for input. */
+function waitingChats(list: SessionRow[]): Waiting[] {
+  const latest = new Map<string, SessionRow>()
+  for (const s of list) {
+    if (s.kind !== 'chat') continue
+    const cur = latest.get(s.cardKey)
+    if (!cur || activity(s) > activity(cur)) latest.set(s.cardKey, s)
+  }
+  return [...latest.values()]
+    .filter((s) => s.status === 'waiting')
+    .map((s) => ({ key: s.cardKey, summary: s.summary || s.cardKey, session: s, chat: true }))
+}
+
 /** `needs` feeds the Needs you panel, which ignores the sprint filter. */
 export function BoardColumns({ board, needs, selected }: { board: Board; needs: Board; selected: string | null }) {
-  const waiting = useMemo(
-    () => needs.columns.flatMap((c) => c.issues).filter((is): is is Waiting => is.session?.status === 'waiting'),
-    [needs],
-  )
+  const sessions = useSessions().data
+  const waiting = useMemo(() => {
+    const tickets: Waiting[] = needs.columns
+      .flatMap((c) => c.issues)
+      .flatMap((is) => (is.session?.status === 'waiting' ? [{ key: is.key, summary: is.summary, session: is.session, chat: false }] : []))
+    return [...tickets, ...waitingChats(sessions ?? [])]
+  }, [needs, sessions])
   return (
     <>
       <NeedsYou issues={waiting} />

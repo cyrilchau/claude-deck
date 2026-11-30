@@ -18,6 +18,8 @@ export interface Session {
 export interface SessionRow extends Session {
   cardKey: string
   summary: string
+  /** `chat` for a ticket-free chat (local `CHAT-<n>` card). */
+  kind: 'chat' | 'ticket'
   tmuxName: string
   cwd: string
   lastEventAt: string
@@ -172,6 +174,11 @@ export interface Project {
 export interface IssueType {
   id: string
   name: string
+}
+
+export interface ChatCreated {
+  card: { key: string; summary: string }
+  session: SessionRow
 }
 
 export interface Transition {

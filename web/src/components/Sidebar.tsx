@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useConfig, useSessions } from '../api/queries'
+import { NewChatDialog } from '../features/chat/NewChatDialog'
 import type { Auth } from '../api/types'
 import { sessionsHref, type View } from '../lib/route'
 import { workspaceColor } from '../lib/workspace'
@@ -28,6 +30,7 @@ export function Sidebar({ auth, ticketCount, view }: {
   const waiting = live.filter((s) => s.status === 'waiting').length
   const byWorkspace = liveCounts(live.map((s) => s.workspaceId))
   const byAccount = liveCounts(live.map((s) => s.accountId))
+  const [newChat, setNewChat] = useState(false)
   return (
     <aside className="side">
       <div className="brand">
@@ -44,6 +47,11 @@ export function Sidebar({ auth, ticketCount, view }: {
           Sessions
           {waiting > 0 ? <span className="count warn">{waiting} need you</span> : <span className="count">{live.length}</span>}
         </a>
+        <button className="item sub" onClick={() => setNewChat(true)}>
+          <Icon name="plus" size={14} />
+          New chat
+        </button>
+        {newChat && <NewChatDialog onClose={() => setNewChat(false)} />}
       </nav>
       {cfg && cfg.workspaces.length > 0 && (
         <>

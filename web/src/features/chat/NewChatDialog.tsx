@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { api } from '../../api/client'
+import { useConfig } from '../../api/queries'
+import type { ChatCreated } from '../../api/types'
+import { selectSession } from '../../lib/route'
+
+export function NewChatDialog({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient()
+  const cfg = useConfig().data
+  const workspaces = cfg?.workspaces ?? []
+  const accounts = cfg?.accounts ?? []
+  const [chosenWs, setWorkspace] = useState('')
+  const [chosenAcct, setAccount] = useState('')
+  const [name, setName] = useState('')
+  const [message, setMessage] = useState('')
+  const [showRequired, setShowRequired] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const workspace = chosenWs || (workspaces.length === 1 ? (workspaces[0]?.id ?? '') : '')
+  const account = chosenAcct || cfg?.defaultAccount || accounts[0]?.id || ''
+
+  const start = async () => {
+    setShowRequired(true)
+    if (!workspace) return
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await api<ChatCreated>('/api/chats', {
+        method: 'POST',
+        body: JSON.stringify({ workspaceId: workspace, accountId: account, name: name.trim(), message }),
+      })
+      qc.invalidateQueries({ queryKey: ['sessions'] })
+      selectSession(res.card.key)
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div
+      className="backdrop"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation()
+          onClose()
+        }
+      }}
+    >
+      <form
+        className="dialog form-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="New chat"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void start()
+        }}
+      >
+        <h3>New chat</h3>
+        <div className="two">
+          <div className="field">
+            <label htmlFor="nc-ws">Workspace</label>
+            <select
+              id="nc-ws"
+              className="input"
+              value={workspace}
+              autoFocus
+              aria-invalid={showRequired && !workspace}
+              onChange={(e) => setWorkspace(e.target.value)}
+            >
+              {!workspace && <option value="">Pick a workspace</option>}
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>{w.id}</option>
+              ))}
+            </select>
+            {showRequired && !workspace && <span className="err">Required</span>}
+          </div>
+          <div className="field">
+            <label htmlFor="nc-acct">Account</label>
+            <select id="nc-acct" className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>{a.label || a.id}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="nc-name">
+            Name<span className="hint">optional</span>
+          </label>
+          <input
+            id="nc-name"
+            className="input"
+            value={name}
+            maxLength={255}
+            placeholder={`${workspace || 'workspace'} chat`}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="nc-msg">
+            First message<span className="hint">Leave empty to start at the prompt</span>
+          </label>
+          <textarea id="nc-msg" className="textarea" rows={5} value={message} onChange={(e) => setMessage(e.target.value)} />
+        </div>
+        {error && (
+          <p className="err" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="actions">
+          <button type="button" className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="btn primary" disabled={busy}>
+            {busy ? 'Starting…' : 'Start chat'}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}

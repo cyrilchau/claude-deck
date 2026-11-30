@@ -1,9 +1,11 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"claude-deck/internal/jira"
+	"claude-deck/internal/store"
 )
 
 func init() {
@@ -16,6 +18,10 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 	key := r.PathValue("key")
 	if !jira.ValidKey(key) {
 		writeError(w, http.StatusBadRequest, "invalid key")
+		return
+	}
+	if store.IsChatKey(key) {
+		s.handleLocalCard(w, r, key)
 		return
 	}
 	c, err := s.Jira(r.Context())
@@ -33,7 +39,30 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
 	}
+	s.writeCard(w, r, key, func(card *store.Card) map[string]any {
+		return map[string]any{
+			"key": is.Key, "summary": m.Summary, "status": m.Status, "statusCategory": m.StatusCategory, "type": m.IssueType,
+			"url": m.URL, "description": jira.ADFToText(is.Fields.Description), "subtasks": card.Subtasks,
+		}
+	})
+}
+
+// handleLocalCard answers a chat card from the DB alone.
+func (s *Server) handleLocalCard(w http.ResponseWriter, r *http.Request, key string) {
+	s.writeCard(w, r, key, func(card *store.Card) map[string]any {
+		return map[string]any{
+			"key": card.Key, "summary": card.Summary, "status": "Chat", "statusCategory": card.StatusCategory, "type": "Chat",
+			"url": "", "description": "", "subtasks": card.Subtasks,
+		}
+	})
+}
+
+func (s *Server) writeCard(w http.ResponseWriter, r *http.Request, key string, issue func(*store.Card) map[string]any) {
 	card, err := s.Store.GetCard(r.Context(), key)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "card not found")
+		return
+	}
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
@@ -54,10 +83,7 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"issue": map[string]any{
-			"key": is.Key, "summary": m.Summary, "status": m.Status, "statusCategory": m.StatusCategory, "type": m.IssueType,
-			"url": m.URL, "description": jira.ADFToText(is.Fields.Description), "subtasks": card.Subtasks,
-		},
+		"issue":     issue(card),
 		"card":      card,
 		"settings":  card.Settings(),
 		"session":   latest.Badge(),

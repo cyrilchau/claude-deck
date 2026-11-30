@@ -223,3 +223,11 @@ button.select:hover{background:var(--hover)}
 .confirm-block{display:flex;flex-direction:column;gap:4px;margin-top:10px;color:var(--text)}
 .confirm-block .preview{max-height:140px}
 .toast{position:absolute;right:16px;bottom:16px;display:flex;align-items:center;gap:6px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 24px rgba(24,24,27,.12);z-index:35}
+
+/* chats */
+.sess-list .bar .new-chat{margin-left:auto}
+.sess-item .chat-tags{display:flex;gap:4px;min-width:0}
+.sess-item .t-edit{display:block;width:100%;margin:2px 0;height:26px}
+.nav button.item{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.nav button.item:hover{background:var(--hover)}
+.nav .sub{padding-left:32px;font-size:12px;color:var(--text-3)}

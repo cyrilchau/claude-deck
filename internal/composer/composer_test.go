@@ -3,6 +3,7 @@ package composer
 import (
 	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 
 	"claude-deck/internal/workspace"
@@ -104,5 +105,14 @@ func TestShellQuoteRoundTrip(t *testing.T) {
 		if string(out) != in {
 			t.Errorf("round trip %q -> %q", in, out)
 		}
+	}
+}
+
+func TestChatArgs(t *testing.T) {
+	if got := ChatArgs("id", "w chat 1", ""); strings.Join(got, "|") != "claude|--session-id|id|-n|w chat 1" {
+		t.Fatalf("idle = %q", got)
+	}
+	if got := ChatArgs("id", "n", "hi there"); len(got) != 6 || got[5] != "hi there" {
+		t.Fatalf("message = %q", got)
 	}
 }
