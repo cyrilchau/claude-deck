@@ -101,9 +101,9 @@ func TestAddWorkspace(t *testing.T) {
 
 func TestPreviewWorkspace(t *testing.T) {
 	f := newWorkspaceFixture(t)
-	ws := repoDir(t, t.TempDir(), "hrm-workspace", 1)
+	ws := repoDir(t, t.TempDir(), "ops-workspace", 1)
 	code, out := f.json(t, "POST", "/api/workspaces/preview", map[string]any{"path": ws})
-	if code != 200 || out["exists"] != true || out["isDir"] != true || out["suggestedId"] != "hrm" || len(out["repos"].([]any)) != 1 {
+	if code != 200 || out["exists"] != true || out["isDir"] != true || out["suggestedId"] != "ops" || len(out["repos"].([]any)) != 1 {
 		t.Fatalf("preview %d %v", code, out)
 	}
 	repo := out["repos"].([]any)[0].(map[string]any)
@@ -156,10 +156,10 @@ func TestPatchAndDeleteWorkspace(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	if err := f.s.Store.SaveCardSettings(ctx, "BO-1", store.CardSettings{WorkspaceID: "w", AccountID: "acct"}); err != nil {
+	if err := f.s.Store.SaveCardSettings(ctx, "DEMO-1", store.CardSettings{WorkspaceID: "w", AccountID: "acct"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.Store.InsertSession(ctx, store.Session{ID: "s1", CardKey: "BO-1", AccountID: "acct", WorkspaceID: "w", Status: "running"}); err != nil {
+	if err := f.s.Store.InsertSession(ctx, store.Session{ID: "s1", CardKey: "DEMO-1", AccountID: "acct", WorkspaceID: "w", Status: "running"}); err != nil {
 		t.Fatal(err)
 	}
 	code, out = f.json(t, "DELETE", "/api/workspaces/w", nil)
@@ -176,11 +176,11 @@ func TestPatchAndDeleteWorkspace(t *testing.T) {
 		t.Fatalf("saved %v", saved)
 	}
 
-	code, out = f.json(t, "GET", "/api/cards/BO-1/preview", nil)
+	code, out = f.json(t, "GET", "/api/cards/DEMO-1/preview", nil)
 	if code != 400 || !strings.Contains(out["error"].(string), "workspace removed") {
 		t.Fatalf("preview after removal %d %v", code, out)
 	}
-	code, out = f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	code, out = f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
 	if code != 400 || !strings.Contains(out["error"].(string), "workspace removed") {
 		t.Fatalf("execute after removal %d %v", code, out)
 	}

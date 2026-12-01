@@ -15,12 +15,12 @@ func TestReviewIsolatedCard(t *testing.T) {
 	f, cardDir := isoFixture(t)
 	workspace.Forget(f.ws)
 	t.Cleanup(func() { workspace.Forget(f.ws) })
-	if code, body := f.json(t, "GET", "/api/cards/BO-1/review", nil); code != 200 ||
+	if code, body := f.json(t, "GET", "/api/cards/DEMO-1/review", nil); code != 200 ||
 		body["note"] != "Pick repos in Compose to review changes" || len(body["repos"].([]any)) != 0 {
 		t.Fatalf("no repos: %d %v", code, body)
 	}
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}})
-	if code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil); code != 200 {
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}})
+	if code, sess := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil); code != 200 {
 		t.Fatalf("execute %d %v", code, sess)
 	}
 	wt := filepath.Join(cardDir, "api")
@@ -30,13 +30,13 @@ func TestReviewIsolatedCard(t *testing.T) {
 	os.WriteFile(filepath.Join(wt, "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o644)
 	os.WriteFile(filepath.Join(wt, "todo.txt"), []byte("later\n"), 0o644)
 
-	code, body := f.json(t, "GET", "/api/cards/BO-1/review", nil)
+	code, body := f.json(t, "GET", "/api/cards/DEMO-1/review", nil)
 	repos, _ := body["repos"].([]any)
 	if code != 200 || len(repos) != 1 || body["cardDir"] != cardDir || body["alive"] != true {
 		t.Fatalf("review %d %v", code, body)
 	}
 	r := repos[0].(map[string]any)
-	if r["path"] != wt || r["branch"] != "feature/BO-1-sua-loi-it-s" || r["base"] != "origin/master" ||
+	if r["path"] != wt || r["branch"] != "feature/DEMO-1-sua-loi-it-s" || r["base"] != "origin/master" ||
 		r["uncommitted"] != true || r["ahead"] != float64(1) || len(r["commits"].([]any)) != 1 {
 		t.Fatalf("repo %v", r)
 	}
@@ -56,49 +56,49 @@ func TestReviewSend(t *testing.T) {
 	if code, _ := f.json(t, "POST", "/api/cards/bad/review/send", map[string]any{"message": "x"}); code != 400 {
 		t.Fatalf("invalid key %d", code)
 	}
-	if code, body := f.json(t, "POST", "/api/cards/BO-1/review/send", map[string]any{"message": "x"}); code != 409 ||
+	if code, body := f.json(t, "POST", "/api/cards/DEMO-1/review/send", map[string]any{"message": "x"}); code != 409 ||
 		body["error"] != "Start or resume the session to send comments" {
 		t.Fatalf("missing session %d %v", code, body)
 	}
-	if err := f.s.Tmux.Start(ctx, "deck-BO-1", t.TempDir(), "cat"); err != nil {
+	if err := f.s.Tmux.Start(ctx, "deck-DEMO-1", t.TempDir(), "cat"); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/review/send", map[string]any{"message": "  "}); code != 400 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/review/send", map[string]any{"message": "  "}); code != 400 {
 		t.Fatalf("empty message %d", code)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/review/send", map[string]any{"message": strings.Repeat("x", 20<<10+1)}); code != 413 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/review/send", map[string]any{"message": strings.Repeat("x", 20<<10+1)}); code != 413 {
 		t.Fatalf("large message %d", code)
 	}
-	msg := "Review comments for BO-1:\n- api/main.go:3 — rename this\nPlease address these."
-	if code, body := f.json(t, "POST", "/api/cards/BO-1/review/send", map[string]any{"message": msg}); code != 200 {
+	msg := "Review comments for DEMO-1:\n- api/main.go:3 — rename this\nPlease address these."
+	if code, body := f.json(t, "POST", "/api/cards/DEMO-1/review/send", map[string]any{"message": msg}); code != 200 {
 		t.Fatalf("send %d %v", code, body)
 	}
 	var pane string
 	for i := 0; i < 50; i++ {
-		out, _ := f.s.Tmux.Command(ctx, "capture-pane", "-p", "-t", "=deck-BO-1:").Output()
+		out, _ := f.s.Tmux.Command(ctx, "capture-pane", "-p", "-t", "=deck-DEMO-1:").Output()
 		pane = string(out)
 		if strings.Contains(pane, "Please address these.") {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	for _, want := range []string{"Review comments for BO-1:", "- api/main.go:3 — rename this", "Please address these."} {
+	for _, want := range []string{"Review comments for DEMO-1:", "- api/main.go:3 — rename this", "Please address these."} {
 		if !strings.Contains(pane, want) {
 			t.Fatalf("pane missing %q:\n%s", want, pane)
 		}
 	}
 	var n int
-	f.s.Store.DB.QueryRow(`SELECT COUNT(*) FROM prompts WHERE card_key = 'BO-1' AND command = 'review' AND prompt = ?`, msg).Scan(&n)
+	f.s.Store.DB.QueryRow(`SELECT COUNT(*) FROM prompts WHERE card_key = 'DEMO-1' AND command = 'review' AND prompt = ?`, msg).Scan(&n)
 	if n != 1 {
 		t.Fatalf("prompt rows = %d", n)
 	}
 
 	// A pane whose command exited is dead, not alive.
-	if err := f.s.Tmux.Start(ctx, "deck-BO-2", t.TempDir(), "true"); err != nil {
+	if err := f.s.Tmux.Start(ctx, "deck-DEMO-2", t.TempDir(), "true"); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(200 * time.Millisecond)
-	if code, _ := f.json(t, "POST", "/api/cards/BO-2/review/send", map[string]any{"message": "x"}); code != 409 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-2/review/send", map[string]any{"message": "x"}); code != 409 {
 		t.Fatalf("dead session %d", code)
 	}
 }
@@ -137,8 +137,8 @@ func TestOpenEndpoints(t *testing.T) {
 		{"/api/workspaces/Bad%20Id/open", map[string]any{"app": "terminal"}, 400},
 		{"/api/workspaces/nope/open", map[string]any{"app": "terminal"}, 404},
 		{"/api/cards/bad/open", map[string]any{"app": "terminal"}, 400},
-		{"/api/cards/BO-9/open", map[string]any{"app": "terminal"}, 404},
-		{"/api/cards/BO-1/open", map[string]any{"app": "terminal"}, 400}, // no workspace saved
+		{"/api/cards/DEMO-9/open", map[string]any{"app": "terminal"}, 404},
+		{"/api/cards/DEMO-1/open", map[string]any{"app": "terminal"}, 400}, // no workspace saved
 	} {
 		if code, _ := f.json(t, "POST", tc.path, tc.body); code != tc.want {
 			t.Fatalf("%s %v = %d, want %d", tc.path, tc.body, code, tc.want)
@@ -161,24 +161,24 @@ func TestOpenEndpoints(t *testing.T) {
 		t.Fatalf("vscode %d %q", c, last())
 	}
 
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}})
 	real, _ := filepath.EvalSymlinks(filepath.Join(f.ws, "api"))
-	if c, _ := f.json(t, "POST", "/api/cards/BO-1/open", map[string]any{"app": "vscode"}); c != 200 || last() != "open|-a|"+code+"|"+f.ws {
+	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "vscode"}); c != 200 || last() != "open|-a|"+code+"|"+f.ws {
 		t.Fatalf("card without card dir %d %q", c, last())
 	}
-	if c, _ := f.json(t, "POST", "/api/cards/BO-1/open", map[string]any{"app": "vscode", "repo": "api"}); c != 200 || last() != "open|-a|"+code+"|"+real {
+	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "vscode", "repo": "api"}); c != 200 || last() != "open|-a|"+code+"|"+real {
 		t.Fatalf("repo without worktree %d %q", c, last())
 	}
-	if c, _ := f.json(t, "POST", "/api/cards/BO-1/open", map[string]any{"app": "vscode", "repo": "../etc"}); c != 404 {
+	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "vscode", "repo": "../etc"}); c != 404 {
 		t.Fatalf("unknown repo %d", c)
 	}
-	if c, s := f.json(t, "POST", "/api/cards/BO-1/execute", nil); c != 200 {
+	if c, s := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil); c != 200 {
 		t.Fatalf("execute %d %v", c, s)
 	}
-	if c, _ := f.json(t, "POST", "/api/cards/BO-1/open", map[string]any{"app": "terminal"}); c != 200 || last() != "open|-a|iTerm|"+cardDir {
+	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "terminal"}); c != 200 || last() != "open|-a|iTerm|"+cardDir {
 		t.Fatalf("card dir %d %q", c, last())
 	}
-	if c, _ := f.json(t, "POST", "/api/cards/BO-1/open", map[string]any{"app": "vscode", "repo": "api"}); c != 200 ||
+	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "vscode", "repo": "api"}); c != 200 ||
 		last() != "open|-a|"+code+"|"+filepath.Join(cardDir, "api") {
 		t.Fatalf("worktree %d %q", c, last())
 	}

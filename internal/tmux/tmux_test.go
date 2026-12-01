@@ -70,36 +70,36 @@ func TestSessionLifecycle(t *testing.T) {
 	if names, err := tm.List(ctx); err != nil || len(names) != 0 {
 		t.Fatalf("list before server = %v, %v", names, err)
 	}
-	waitState(t, tm, "deck-BO-1", Missing)
+	waitState(t, tm, "deck-DEMO-1", Missing)
 
-	if err := tm.Start(ctx, "deck-BO-12", t.TempDir(), script(t, "sleep 30")); err != nil {
+	if err := tm.Start(ctx, "deck-DEMO-12", t.TempDir(), script(t, "sleep 30")); err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, tm, "deck-BO-12", Alive)
-	waitState(t, tm, "deck-BO-1", Missing) // no prefix match
+	waitState(t, tm, "deck-DEMO-12", Alive)
+	waitState(t, tm, "deck-DEMO-1", Missing) // no prefix match
 
-	if err := tm.Start(ctx, "deck-BO-2", t.TempDir(), script(t, "exit 0")); err != nil {
+	if err := tm.Start(ctx, "deck-DEMO-2", t.TempDir(), script(t, "exit 0")); err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, tm, "deck-BO-2", Dead)
+	waitState(t, tm, "deck-DEMO-2", Dead)
 
 	tm.Command(ctx, "new-session", "-d", "-s", "other", "sleep 30").Run()
 	names, err := tm.List(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(names, []string{"deck-BO-12", "deck-BO-2"}) {
+	if !reflect.DeepEqual(names, []string{"deck-DEMO-12", "deck-DEMO-2"}) {
 		t.Fatalf("list = %v", names)
 	}
 
-	if err := tm.Kill(ctx, "deck-BO-1"); err != nil {
+	if err := tm.Kill(ctx, "deck-DEMO-1"); err != nil {
 		t.Fatalf("kill missing: %v", err)
 	}
-	waitState(t, tm, "deck-BO-12", Alive)
-	if err := tm.Kill(ctx, "deck-BO-2"); err != nil {
+	waitState(t, tm, "deck-DEMO-12", Alive)
+	if err := tm.Kill(ctx, "deck-DEMO-2"); err != nil {
 		t.Fatal(err)
 	}
-	waitState(t, tm, "deck-BO-2", Missing)
+	waitState(t, tm, "deck-DEMO-2", Missing)
 }
 
 func TestWriteScript(t *testing.T) {
@@ -108,12 +108,12 @@ func TestWriteScript(t *testing.T) {
 	os.MkdirAll(cwd, 0o755)
 	nasty := "it's $(echo no) `id` \"x\"\nĐồng bộ"
 	argv := []string{"sh", "-c", `printf '%s|%s|%s' "$CLAUDE_DECK_CARD" "$CLAUDE_CONFIG_DIR" "$1"`, "_", nasty}
-	env := map[string]string{"CLAUDE_DECK_CARD": "BO-1", "CLAUDE_CONFIG_DIR": "/x/y z"}
-	p, err := WriteScript(data, "BO-1", "uuid-1", env, cwd, argv)
+	env := map[string]string{"CLAUDE_DECK_CARD": "DEMO-1", "CLAUDE_CONFIG_DIR": "/x/y z"}
+	p, err := WriteScript(data, "DEMO-1", "uuid-1", env, cwd, argv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p != filepath.Join(data, "run", "BO-1-uuid-1.sh") {
+	if p != filepath.Join(data, "run", "DEMO-1-uuid-1.sh") {
 		t.Fatalf("path = %s", p)
 	}
 	st, _ := os.Stat(p)
@@ -122,14 +122,14 @@ func TestWriteScript(t *testing.T) {
 	}
 	body, _ := os.ReadFile(p)
 	lines := strings.Split(string(body), "\n")
-	want := []string{"#!/bin/zsh -il", "export CLAUDE_CONFIG_DIR='/x/y z'", "export CLAUDE_DECK_CARD='BO-1'"}
+	want := []string{"#!/bin/zsh -il", "export CLAUDE_CONFIG_DIR='/x/y z'", "export CLAUDE_DECK_CARD='DEMO-1'"}
 	if !reflect.DeepEqual(lines[:3], want) {
 		t.Fatalf("head = %q", lines[:3])
 	}
 	if _, err := WriteScript(data, "../x", "u", nil, cwd, argv); err == nil {
 		t.Fatal("accepted a path in the key")
 	}
-	if _, err := WriteScript(data, "BO-1", "u", map[string]string{"A B": "x"}, cwd, argv); err == nil {
+	if _, err := WriteScript(data, "DEMO-1", "u", map[string]string{"A B": "x"}, cwd, argv); err == nil {
 		t.Fatal("accepted a bad env name")
 	}
 	if testing.Short() {
@@ -139,7 +139,7 @@ func TestWriteScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(out) != "BO-1|/x/y z|"+nasty {
+	if string(out) != "DEMO-1|/x/y z|"+nasty {
 		t.Fatalf("script output = %q", out)
 	}
 }

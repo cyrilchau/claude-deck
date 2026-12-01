@@ -27,25 +27,25 @@ func TestOpenITerm(t *testing.T) {
 	if code, _ := f.json(t, "POST", "/api/cards/bad%20key/open-iterm", nil); code != 400 {
 		t.Fatalf("invalid key: %d", code)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/open-iterm", nil); code != 404 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/open-iterm", nil); code != 404 {
 		t.Fatalf("missing session: %d", code)
 	}
 	if len(calls) != 0 {
 		t.Fatalf("osascript ran without a session: %v", calls)
 	}
 
-	if err := f.s.Tmux.Start(context.Background(), "deck-BO-1", t.TempDir(), "sleep 30"); err != nil {
+	if err := f.s.Tmux.Start(context.Background(), "deck-DEMO-1", t.TempDir(), "sleep 30"); err != nil {
 		t.Fatal(err)
 	}
-	code, body := f.json(t, "POST", "/api/cards/BO-1/open-iterm", nil)
+	code, body := f.json(t, "POST", "/api/cards/DEMO-1/open-iterm", nil)
 	if code != 200 {
 		t.Fatalf("open: %d %v", code, body)
 	}
-	want := []string{"osascript", "-", bin + " -L " + f.s.Tmux.Socket, "deck-BO-1"}
+	want := []string{"osascript", "-", bin + " -L " + f.s.Tmux.Socket, "deck-DEMO-1"}
 	if len(calls) != 1 || strings.Join(calls[0], "|") != strings.Join(want, "|") {
 		t.Fatalf("args %q, want %q", calls, want)
 	}
-	if strings.Contains(script, "deck-BO-1") || !strings.Contains(script, "item 2 of argv") {
+	if strings.Contains(script, "deck-DEMO-1") || !strings.Contains(script, "item 2 of argv") {
 		t.Fatalf("session must come from argv, script:\n%s", script)
 	}
 }

@@ -103,9 +103,9 @@ func TestPrepareFromOriginBaseAndIdempotent(t *testing.T) {
 	run(t, seed, "push", "-q", "origin", "master")
 	run(t, e.clones["svc"], "fetch", "-q")
 
-	dir := e.prepare(t, e.spec("BO-1", "feature/BO-1-x", "svc"))
+	dir := e.prepare(t, e.spec("DEMO-1", "feature/DEMO-1-x", "svc"))
 	wt := filepath.Join(dir, "svc")
-	if got := run(t, wt, "rev-parse", "--abbrev-ref", "HEAD"); got != "feature/BO-1-x" {
+	if got := run(t, wt, "rev-parse", "--abbrev-ref", "HEAD"); got != "feature/DEMO-1-x" {
 		t.Fatalf("branch = %s", got)
 	}
 	if run(t, wt, "rev-parse", "HEAD") != run(t, e.clones["svc"], "rev-parse", "origin/master") {
@@ -121,7 +121,7 @@ func TestPrepareFromOriginBaseAndIdempotent(t *testing.T) {
 
 	head := run(t, wt, "rev-parse", "HEAD")
 	os.WriteFile(filepath.Join(wt, "wip.txt"), []byte("wip"), 0o644)
-	e.prepare(t, e.spec("BO-1", "feature/BO-1-x", "svc"))
+	e.prepare(t, e.spec("DEMO-1", "feature/DEMO-1-x", "svc"))
 	if run(t, wt, "rev-parse", "HEAD") != head {
 		t.Fatal("re-run moved HEAD")
 	}
@@ -129,7 +129,7 @@ func TestPrepareFromOriginBaseAndIdempotent(t *testing.T) {
 		t.Fatal("re-run lost work")
 	}
 
-	if _, err := Prepare(context.Background(), e.spec("BO-1", "feature/other", "svc")); err == nil ||
+	if _, err := Prepare(context.Background(), e.spec("DEMO-1", "feature/other", "svc")); err == nil ||
 		!strings.Contains(err.Error(), "not feature/other") {
 		t.Fatalf("branch change err = %v", err)
 	}
@@ -137,11 +137,11 @@ func TestPrepareFromOriginBaseAndIdempotent(t *testing.T) {
 
 func TestPrepareExistingLocalBranch(t *testing.T) {
 	e := newEnv(t)
-	run(t, e.clones["svc"], "branch", "feature/BO-2", "master")
+	run(t, e.clones["svc"], "branch", "feature/DEMO-2", "master")
 	run(t, e.clones["svc"], "commit", "-q", "--allow-empty", "-m", "on master")
-	dir := e.prepare(t, e.spec("BO-2", "feature/BO-2", "svc"))
+	dir := e.prepare(t, e.spec("DEMO-2", "feature/DEMO-2", "svc"))
 	wt := filepath.Join(dir, "svc")
-	if run(t, wt, "rev-parse", "HEAD") != run(t, e.clones["svc"], "rev-parse", "feature/BO-2") {
+	if run(t, wt, "rev-parse", "HEAD") != run(t, e.clones["svc"], "rev-parse", "feature/DEMO-2") {
 		t.Fatal("worktree not on the existing local branch")
 	}
 }
@@ -149,14 +149,14 @@ func TestPrepareExistingLocalBranch(t *testing.T) {
 func TestPrepareExistingRemoteBranch(t *testing.T) {
 	e := newEnv(t)
 	seed := filepath.Join(e.tmp, "seed", "svc")
-	run(t, seed, "checkout", "-q", "-b", "feature/BO-3")
+	run(t, seed, "checkout", "-q", "-b", "feature/DEMO-3")
 	run(t, seed, "commit", "-q", "--allow-empty", "-m", "remote work")
-	run(t, seed, "push", "-q", "origin", "feature/BO-3")
+	run(t, seed, "push", "-q", "origin", "feature/DEMO-3")
 	run(t, e.clones["svc"], "fetch", "-q")
 
-	dir := e.prepare(t, e.spec("BO-3", "feature/BO-3", "svc"))
+	dir := e.prepare(t, e.spec("DEMO-3", "feature/DEMO-3", "svc"))
 	wt := filepath.Join(dir, "svc")
-	if got := run(t, wt, "rev-parse", "--abbrev-ref", "@{u}"); got != "origin/feature/BO-3" {
+	if got := run(t, wt, "rev-parse", "--abbrev-ref", "@{u}"); got != "origin/feature/DEMO-3" {
 		t.Fatalf("upstream = %s", got)
 	}
 	if run(t, wt, "rev-parse", "HEAD") != run(t, seed, "rev-parse", "HEAD") {
@@ -166,8 +166,8 @@ func TestPrepareExistingRemoteBranch(t *testing.T) {
 
 func TestPrepareBranchCheckedOutElsewhere(t *testing.T) {
 	e := newEnv(t)
-	run(t, e.clones["svc"], "checkout", "-q", "-b", "feature/BO-4")
-	_, err := Prepare(context.Background(), e.spec("BO-4", "feature/BO-4", "svc"))
+	run(t, e.clones["svc"], "checkout", "-q", "-b", "feature/DEMO-4")
+	_, err := Prepare(context.Background(), e.spec("DEMO-4", "feature/DEMO-4", "svc"))
 	var co *CheckedOutError
 	if !errors.As(err, &co) || !samePath(co.Path, e.clones["svc"]) || co.Missing {
 		t.Fatalf("err = %v", err)
@@ -175,40 +175,40 @@ func TestPrepareBranchCheckedOutElsewhere(t *testing.T) {
 	if !strings.Contains(err.Error(), "already checked out at") {
 		t.Fatalf("message = %v", err)
 	}
-	if _, err := os.Lstat(filepath.Join(e.cards, "BO-4", "svc")); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(e.cards, "DEMO-4", "svc")); !os.IsNotExist(err) {
 		t.Fatalf("card dir entry left behind: %v", err)
 	}
 }
 
 func TestPrepareGroupDirMirroring(t *testing.T) {
 	e := newEnv(t)
-	dir := e.prepare(t, e.spec("BO-5", "feature/BO-5", "platforms/x"))
+	dir := e.prepare(t, e.spec("DEMO-5", "feature/DEMO-5", "platforms/x"))
 	if fi, err := os.Lstat(filepath.Join(dir, "platforms")); err != nil || !fi.IsDir() || fi.Mode()&os.ModeSymlink != 0 {
 		t.Fatalf("platforms should be a real dir: %v", err)
 	}
-	if got := run(t, filepath.Join(dir, "platforms", "x"), "rev-parse", "--abbrev-ref", "HEAD"); got != "feature/BO-5" {
+	if got := run(t, filepath.Join(dir, "platforms", "x"), "rev-parse", "--abbrev-ref", "HEAD"); got != "feature/DEMO-5" {
 		t.Fatalf("x branch = %s", got)
 	}
 	isLink(t, filepath.Join(dir, "platforms", "y"), filepath.Join(e.ws, "platforms", "y"))
 	isLink(t, filepath.Join(dir, "svc"), filepath.Join(e.ws, "svc"))
 
 	// Selecting svc later swaps its symlink for a worktree.
-	e.prepare(t, e.spec("BO-5", "feature/BO-5", "platforms/x", "svc"))
+	e.prepare(t, e.spec("DEMO-5", "feature/DEMO-5", "platforms/x", "svc"))
 	if fi, err := os.Lstat(filepath.Join(dir, "svc", ".git")); err != nil || fi.IsDir() {
 		t.Fatalf("svc should be a worktree: %v", err)
 	}
 	wts, err := List(context.Background(), dir)
-	if err != nil || len(wts) != 2 || wts[0].Rel != "platforms/x" || wts[1].Rel != "svc" || wts[0].Branch != "feature/BO-5" {
+	if err != nil || len(wts) != 2 || wts[0].Rel != "platforms/x" || wts[1].Rel != "svc" || wts[0].Branch != "feature/DEMO-5" {
 		t.Fatalf("list = %+v %v", wts, err)
 	}
 }
 
 func TestTwoCardsSideBySide(t *testing.T) {
 	e := newEnv(t)
-	a := e.prepare(t, e.spec("BO-6", "feature/BO-6", "svc"))
-	b := e.prepare(t, e.spec("BO-7", "feature/BO-7", "svc"))
-	if run(t, filepath.Join(a, "svc"), "rev-parse", "--abbrev-ref", "HEAD") != "feature/BO-6" ||
-		run(t, filepath.Join(b, "svc"), "rev-parse", "--abbrev-ref", "HEAD") != "feature/BO-7" {
+	a := e.prepare(t, e.spec("DEMO-6", "feature/DEMO-6", "svc"))
+	b := e.prepare(t, e.spec("DEMO-7", "feature/DEMO-7", "svc"))
+	if run(t, filepath.Join(a, "svc"), "rev-parse", "--abbrev-ref", "HEAD") != "feature/DEMO-6" ||
+		run(t, filepath.Join(b, "svc"), "rev-parse", "--abbrev-ref", "HEAD") != "feature/DEMO-7" {
 		t.Fatal("worktrees not side by side")
 	}
 }
@@ -246,7 +246,7 @@ func TestCleanupKeepsUnsafeWorktrees(t *testing.T) {
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			key := "BO-" + map[string]string{"dirty": "10", "no upstream": "11", "unpushed": "12"}[c.name]
+			key := "DEMO-" + map[string]string{"dirty": "10", "no upstream": "11", "unpushed": "12"}[c.name]
 			dir := e.prepare(t, e.spec(key, "feature/"+key, "svc"))
 			wt := filepath.Join(dir, "svc")
 			c.setup(wt)
@@ -267,7 +267,7 @@ func TestCleanupKeepsUnsafeWorktrees(t *testing.T) {
 
 func TestCleanupCleanPushedRemovesCardDir(t *testing.T) {
 	e := newEnv(t)
-	dir := e.prepare(t, e.spec("BO-20", "feature/BO-20", "svc", "platforms/x"))
+	dir := e.prepare(t, e.spec("DEMO-20", "feature/DEMO-20", "svc", "platforms/x"))
 	for _, rel := range []string{"svc", "platforms/x"} {
 		wt := filepath.Join(dir, filepath.FromSlash(rel))
 		commit(t, wt)
@@ -286,15 +286,15 @@ func TestCleanupCleanPushedRemovesCardDir(t *testing.T) {
 			t.Fatalf("target %s lost: %v", p, err)
 		}
 	}
-	run(t, e.clones["svc"], "rev-parse", "--verify", "feature/BO-20")
-	if got := run(t, e.clones["svc"], "worktree", "list", "--porcelain"); strings.Contains(got, "BO-20") {
+	run(t, e.clones["svc"], "rev-parse", "--verify", "feature/DEMO-20")
+	if got := run(t, e.clones["svc"], "worktree", "list", "--porcelain"); strings.Contains(got, "DEMO-20") {
 		t.Fatalf("worktree still registered: %s", got)
 	}
 }
 
 func TestCleanupStrayFileKeepsCardDir(t *testing.T) {
 	e := newEnv(t)
-	dir := e.prepare(t, e.spec("BO-21", "feature/BO-21", "svc"))
+	dir := e.prepare(t, e.spec("DEMO-21", "feature/DEMO-21", "svc"))
 	run(t, filepath.Join(dir, "svc"), "push", "-q", "-u", "origin", "HEAD")
 	os.WriteFile(filepath.Join(dir, "notes.md"), []byte("mine"), 0o644)
 	rep := cleanup(t, dir)
@@ -311,11 +311,11 @@ func TestPrepareRejectsBadInput(t *testing.T) {
 	e := newEnv(t)
 	for _, sp := range []Spec{
 		e.spec("../x", "b", "svc"),
-		e.spec("BO-1", "", "svc"),
-		e.spec("BO-1", "b", "../svc"),
-		e.spec("BO-1", "b", "nope"),
-		e.spec("BO-1", "b"),
-		{Key: "BO-1", WorkspacePath: e.ws, CardsDir: filepath.Join(e.ws, "cards"), Branch: "b", Repos: []string{"svc"}},
+		e.spec("DEMO-1", "", "svc"),
+		e.spec("DEMO-1", "b", "../svc"),
+		e.spec("DEMO-1", "b", "nope"),
+		e.spec("DEMO-1", "b"),
+		{Key: "DEMO-1", WorkspacePath: e.ws, CardsDir: filepath.Join(e.ws, "cards"), Branch: "b", Repos: []string{"svc"}},
 	} {
 		if _, err := Prepare(context.Background(), sp); err == nil {
 			t.Errorf("prepare %+v: no error", sp)
@@ -336,7 +336,7 @@ func TestCleanupIgnoredFiles(t *testing.T) {
 		{"lists three and counts", []string{"k1.env", "k2.env", "k3.env", "k4.env", "node_modules/y"}, false, "4 ignored file(s) outside generated dirs: k1.env, k2.env, k3.env, …"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			key := "BO-" + map[string]string{"env kept": "30", "generated only removed": "31", "lists three and counts": "32"}[c.name]
+			key := "DEMO-" + map[string]string{"env kept": "30", "generated only removed": "31", "lists three and counts": "32"}[c.name]
 			dir := e.prepare(t, e.spec(key, "feature/"+key, "svc"))
 			wt := filepath.Join(dir, "svc")
 			os.WriteFile(filepath.Join(wt, ".gitignore"), []byte("*.env\n.env\nnode_modules/\ndist/\n.cache/\n"), 0o644)
@@ -364,7 +364,7 @@ func TestCleanupIgnoredFiles(t *testing.T) {
 func TestCleanupUntrackedHiddenByConfig(t *testing.T) {
 	e := newEnv(t)
 	run(t, e.clones["svc"], "config", "status.showUntrackedFiles", "no")
-	dir := e.prepare(t, e.spec("BO-33", "feature/BO-33", "svc"))
+	dir := e.prepare(t, e.spec("DEMO-33", "feature/DEMO-33", "svc"))
 	wt := filepath.Join(dir, "svc")
 	run(t, wt, "push", "-q", "-u", "origin", "HEAD")
 	os.WriteFile(filepath.Join(wt, "new.go"), []byte("package x"), 0o644)

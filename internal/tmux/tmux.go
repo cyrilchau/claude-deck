@@ -42,7 +42,7 @@ func (t Tmux) Path() string {
 
 func SessionName(key string) string { return Prefix + key }
 
-// Targets are prefixed with "=" because tmux otherwise prefix-matches (deck-BO-1 would hit deck-BO-12).
+// Targets are prefixed with "=" because tmux otherwise prefix-matches (deck-DEMO-1 would hit deck-DEMO-12).
 func sessionTarget(name string) string { return "=" + name }
 func paneTarget(name string) string    { return "=" + name + ":" }
 

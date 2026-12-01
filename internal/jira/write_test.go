@@ -31,7 +31,7 @@ func TestWritesFallBackToGateway(t *testing.T) {
 	defer site.Close()
 	var gotBody string
 	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/ex/jira/cloud-w/rest/api/3/issue/BO-7/transitions" {
+		if r.Method != http.MethodPost || r.URL.Path != "/ex/jira/cloud-w/rest/api/3/issue/DEMO-7/transitions" {
 			t.Errorf("gateway got %s %s", r.Method, r.URL.Path)
 		}
 		b, _ := io.ReadAll(r.Body)
@@ -43,7 +43,7 @@ func TestWritesFallBackToGateway(t *testing.T) {
 	gatewayRoot = gw.URL
 	t.Cleanup(func() { gatewayRoot = old; apiBases.Delete(site.URL) })
 
-	if err := New(site.URL, "me@x.com", "tok").Transition(context.Background(), "BO-7", "31"); err != nil {
+	if err := New(site.URL, "me@x.com", "tok").Transition(context.Background(), "DEMO-7", "31"); err != nil {
 		t.Fatal(err)
 	}
 	if gotBody != `{"transition":{"id":"31"}}` {
@@ -57,7 +57,7 @@ func TestValidationError(t *testing.T) {
 		w.Write([]byte(`{"errorMessages":["Nope"],"errors":{"customfield_10010":"Team is required."}}`))
 	}))
 	defer srv.Close()
-	_, err := New(srv.URL, "e", "t").CreateIssue(context.Background(), NewIssue{Project: "BO", IssueTypeID: "1", Summary: "x"})
+	_, err := New(srv.URL, "e", "t").CreateIssue(context.Background(), NewIssue{Project: "DEMO", IssueTypeID: "1", Summary: "x"})
 	var ve *ValidationError
 	if !errors.As(err, &ve) {
 		t.Fatalf("err = %v", err)
@@ -77,10 +77,10 @@ func TestReadsProjectsTypesTransitions(t *testing.T) {
 			if r.URL.RawQuery != "action=create&maxResults=50&orderBy=lastIssueUpdatedTime" {
 				t.Errorf("query = %s", r.URL.RawQuery)
 			}
-			w.Write([]byte(`{"values":[{"key":"BO","name":"Back Office"},{"key":"bad key","name":"x"}]}`))
-		case "/rest/api/3/issue/createmeta/BO/issuetypes":
+			w.Write([]byte(`{"values":[{"key":"DEMO","name":"Demo"},{"key":"bad key","name":"x"}]}`))
+		case "/rest/api/3/issue/createmeta/DEMO/issuetypes":
 			w.Write([]byte(`{"issueTypes":[{"id":"10001","name":"Task","subtask":false},{"id":"10002","name":"Sub-task","subtask":true}]}`))
-		case "/rest/api/3/issue/BO-1/transitions":
+		case "/rest/api/3/issue/DEMO-1/transitions":
 			w.Write([]byte(`{"transitions":[{"id":"21","name":"Start","to":{"name":"In Progress","statusCategory":{"key":"indeterminate"}}}]}`))
 		default:
 			t.Errorf("unexpected %s", r.URL.Path)
@@ -90,14 +90,14 @@ func TestReadsProjectsTypesTransitions(t *testing.T) {
 	c := New(srv.URL, "e", "t")
 	ctx := context.Background()
 	ps, err := c.Projects(ctx)
-	if err != nil || len(ps) != 1 || ps[0].Key != "BO" {
+	if err != nil || len(ps) != 1 || ps[0].Key != "DEMO" {
 		t.Fatalf("projects = %+v, %v", ps, err)
 	}
-	ts, err := c.IssueTypes(ctx, "BO")
+	ts, err := c.IssueTypes(ctx, "DEMO")
 	if err != nil || len(ts) != 1 || ts[0].Name != "Task" {
 		t.Fatalf("types = %+v, %v", ts, err)
 	}
-	tr, err := c.Transitions(ctx, "BO-1")
+	tr, err := c.Transitions(ctx, "DEMO-1")
 	if err != nil || len(tr) != 1 || tr[0].To.Name != "In Progress" || tr[0].To.Category != "indeterminate" {
 		t.Fatalf("transitions = %+v, %v", tr, err)
 	}

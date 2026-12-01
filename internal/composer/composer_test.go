@@ -15,28 +15,28 @@ func TestPrompt(t *testing.T) {
 		in   Input
 		want string
 	}{
-		{"empty", Input{Key: "BO-1"}, ""},
+		{"empty", Input{Key: "DEMO-1"}, ""},
 		{"full", Input{
-			Key: "BO-1", URL: "https://j/browse/BO-1", BaseBranch: "master", Branch: "feature/BO-1-x",
-			WorkspacePath: "/ws/bee", Repos: []string{"platforms/a", "bee-specs"},
+			Key: "DEMO-1", URL: "https://j/browse/DEMO-1", BaseBranch: "master", Branch: "feature/DEMO-1-x",
+			WorkspacePath: "/ws/api", Repos: []string{"platforms/a", "api-specs"},
 			ExtraInfo: "  line one\nline two\n", Files: []string{"spec.pdf"},
 			Links: []Link{{URL: "https://doc"}, {Label: "Figma", URL: "https://figma"}},
-		}, "https://j/browse/BO-1\n" +
-			"Root branch: master. Ticket branch: feature/BO-1-x.\n" +
-			"Workspace: /ws/bee\n" +
-			"Repos in scope: platforms/a, bee-specs\n" +
+		}, "https://j/browse/DEMO-1\n" +
+			"Root branch: master. Ticket branch: feature/DEMO-1-x.\n" +
+			"Workspace: /ws/api\n" +
+			"Repos in scope: platforms/a, api-specs\n" +
 			"Extra context:\nline one\nline two\n" +
-			"Knowledge:\n- tasks/BO-1/context/spec.pdf\n- https://doc\n- Figma: https://figma"},
+			"Knowledge:\n- tasks/DEMO-1/context/spec.pdf\n- https://doc\n- Figma: https://figma"},
 		{"worktrees", Input{
-			Key: "BO-4", Branch: "feature/BO-4", Repos: []string{"platforms/a", "svc"}, CardDir: "/cards/BO-4",
-		}, "Ticket branch: feature/BO-4.\n" +
+			Key: "DEMO-4", Branch: "feature/DEMO-4", Repos: []string{"platforms/a", "svc"}, CardDir: "/cards/DEMO-4",
+		}, "Ticket branch: feature/DEMO-4.\n" +
 			"Repos in scope: platforms/a, svc\n" +
-			"Worktrees (already on feature/BO-4): /cards/BO-4/platforms/a, /cards/BO-4/svc"},
-		{"partial", Input{Key: "BO-2", URL: "u", Branch: "b", ExtraInfo: "   "},
+			"Worktrees (already on feature/DEMO-4): /cards/DEMO-4/platforms/a, /cards/DEMO-4/svc"},
+		{"partial", Input{Key: "DEMO-2", URL: "u", Branch: "b", ExtraInfo: "   "},
 			"u\nTicket branch: b."},
-		{"subtasks", Input{Key: "BO-5", URL: "u", Subtasks: []string{"BO-6 [BE] api", "BO-7 ui"}, Branch: "b"},
-			"u\nSub-tasks assigned to me: BO-6 [BE] api, BO-7 ui\nTicket branch: b."},
-		{"links only", Input{Key: "BO-3", Links: []Link{{Label: "x", URL: "x"}}},
+		{"subtasks", Input{Key: "DEMO-5", URL: "u", Subtasks: []string{"DEMO-6 [BE] api", "DEMO-7 ui"}, Branch: "b"},
+			"u\nSub-tasks assigned to me: DEMO-6 [BE] api, DEMO-7 ui\nTicket branch: b."},
+		{"links only", Input{Key: "DEMO-3", Links: []Link{{Label: "x", URL: "x"}}},
 			"Knowledge:\n- x"},
 	}
 	for _, tc := range tests {
@@ -50,13 +50,13 @@ func TestPrompt(t *testing.T) {
 
 func TestLaunchArgs(t *testing.T) {
 	settings := `{"autoMemoryDirectory":"` + workspace.MemoryDir("/ws") + `"}`
-	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Summary: "Sửa lỗi", WorkspacePath: "/ws", Prompt: "p", Skill: SavvyFlow})
-	want := []string{"claude", "--session-id", "u-1", "-n", "BO-1 · Sửa lỗi", "--settings", settings, "/savvy-flow:savvy-flow p"}
+	got := LaunchArgs(Launch{SessionID: "u-1", Key: "DEMO-1", Summary: "Sửa lỗi", WorkspacePath: "/ws", Prompt: "p", Skill: SavvyFlow})
+	want := []string{"claude", "--session-id", "u-1", "-n", "DEMO-1 · Sửa lỗi", "--settings", settings, "/savvy-flow:savvy-flow p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q", got)
 	}
-	got = LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Prompt: "p"})
-	want = []string{"claude", "--session-id", "u-1", "-n", "BO-1", "p"}
+	got = LaunchArgs(Launch{SessionID: "u-1", Key: "DEMO-1", Prompt: "p"})
+	want = []string{"claude", "--session-id", "u-1", "-n", "DEMO-1", "p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("no workspace got %q", got)
 	}
@@ -69,8 +69,8 @@ func TestLaunchArgs(t *testing.T) {
 }
 
 func TestPermissionModeArgs(t *testing.T) {
-	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Prompt: "p", PermissionMode: "plan", Skill: SavvyFlow})
-	want := []string{"claude", "--session-id", "u-1", "-n", "BO-1", "--permission-mode", "plan", "/savvy-flow:savvy-flow p"}
+	got := LaunchArgs(Launch{SessionID: "u-1", Key: "DEMO-1", Prompt: "p", PermissionMode: "plan", Skill: SavvyFlow})
+	want := []string{"claude", "--session-id", "u-1", "-n", "DEMO-1", "--permission-mode", "plan", "/savvy-flow:savvy-flow p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("launch got %q", got)
 	}
@@ -112,8 +112,8 @@ func TestShellQuote(t *testing.T) {
 }
 
 func TestDisplayCommand(t *testing.T) {
-	got := DisplayCommand("/Users/x/.claude-ghn", []string{"claude", "-n", "BO-1 · it's"})
-	want := `CLAUDE_CONFIG_DIR='/Users/x/.claude-ghn' 'claude' '-n' 'BO-1 · it'\''s'`
+	got := DisplayCommand("/Users/x/.claude-main", []string{"claude", "-n", "DEMO-1 · it's"})
+	want := `CLAUDE_CONFIG_DIR='/Users/x/.claude-main' 'claude' '-n' 'DEMO-1 · it'\''s'`
 	if got != want {
 		t.Fatalf("got %s", got)
 	}

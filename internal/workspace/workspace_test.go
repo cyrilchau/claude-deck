@@ -17,7 +17,7 @@ func TestSlug(t *testing.T) {
 		{"Đồng bộ dữ liệu nhân viên", "dong-bo-du-lieu-nhan-vien"},
 		{"Cập nhật thông tin số điện thoại", "cap-nhat-thong-tin-so-dien-thoai"},
 		{"ĐẶC BIỆT Ưu tiên", "dac-biet-uu-tien"},
-		{"[HR] Tự động duyệt eform", "hr-tu-dong-duyet-eform"},
+		{"[Ops] Tự động duyệt đơn", "ops-tu-dong-duyet-don"},
 		{"", ""},
 		{"!!!", ""},
 		{"one two three four five six seven eight nine", "one-two-three-four-five-six-seven-eight"},
@@ -37,10 +37,10 @@ func TestSlug(t *testing.T) {
 }
 
 func TestBranch(t *testing.T) {
-	if got := Branch("feature/<KEY>-<slug>", "BO-12", "Sửa lỗi"); got != "feature/BO-12-sua-loi" {
+	if got := Branch("feature/<KEY>-<slug>", "DEMO-12", "Sửa lỗi"); got != "feature/DEMO-12-sua-loi" {
 		t.Fatalf("got %q", got)
 	}
-	if got := Branch("feature/<KEY>-<slug>", "BO-12", ""); got != "feature/BO-12" {
+	if got := Branch("feature/<KEY>-<slug>", "DEMO-12", ""); got != "feature/DEMO-12" {
 		t.Fatalf("empty slug: got %q", got)
 	}
 }

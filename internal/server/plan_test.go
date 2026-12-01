@@ -18,13 +18,13 @@ func TestPlanFeedback(t *testing.T) {
 	PlanEscapeSettle = 50 * time.Millisecond
 	t.Cleanup(func() { PlanEscapeSettle = old })
 
-	if code, _ := f.json(t, "GET", "/api/cards/BO-1/plan", nil); code != 404 {
+	if code, _ := f.json(t, "GET", "/api/cards/DEMO-1/plan", nil); code != 404 {
 		t.Fatalf("no session → %d", code)
 	}
-	if err := f.s.Store.InsertSession(ctx, store.Session{ID: "p1", CardKey: "BO-1", TmuxName: "deck-BO-1", Status: "running"}); err != nil {
+	if err := f.s.Store.InsertSession(ctx, store.Session{ID: "p1", CardKey: "DEMO-1", TmuxName: "deck-DEMO-1", Status: "running"}); err != nil {
 		t.Fatal(err)
 	}
-	if code, _ := f.json(t, "GET", "/api/cards/BO-1/plan", nil); code != 404 {
+	if code, _ := f.json(t, "GET", "/api/cards/DEMO-1/plan", nil); code != 404 {
 		t.Fatalf("no plan → %d", code)
 	}
 	if err := f.s.Store.SetSessionPlan(ctx, "p1", "# Plan\n- step one"); err != nil {
@@ -32,17 +32,17 @@ func TestPlanFeedback(t *testing.T) {
 	}
 	msg := "Feedback on the plan:\n> - step one\nsplit this"
 	// Escape would interrupt a working Claude: refuse until the approval dialog is up.
-	if code, body := f.json(t, "POST", "/api/cards/BO-1/plan/feedback", map[string]any{"message": msg}); code != 409 {
+	if code, body := f.json(t, "POST", "/api/cards/DEMO-1/plan/feedback", map[string]any{"message": msg}); code != 409 {
 		t.Fatalf("while running %d %v", code, body)
 	}
 	if err := f.s.Store.SetSessionStatus(ctx, "p1", "waiting", "Claude Code needs your approval for the plan"); err != nil {
 		t.Fatal(err)
 	}
-	code, out := f.json(t, "GET", "/api/cards/BO-1/plan", nil)
+	code, out := f.json(t, "GET", "/api/cards/DEMO-1/plan", nil)
 	if code != 200 || out["plan"] != "# Plan\n- step one" || out["pending"] != true || out["sessionId"] != "p1" {
 		t.Fatalf("plan %d %v", code, out)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/plan/feedback", map[string]any{"message": msg}); code != 409 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/plan/feedback", map[string]any{"message": msg}); code != 409 {
 		t.Fatalf("no tmux session → %d", code)
 	}
 	dir := t.TempDir()
@@ -50,15 +50,15 @@ func TestPlanFeedback(t *testing.T) {
 	if err := os.WriteFile(script, []byte("#!/bin/sh\nexec cat -v\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.Tmux.Start(ctx, "deck-BO-1", dir, script); err != nil {
+	if err := f.s.Tmux.Start(ctx, "deck-DEMO-1", dir, script); err != nil {
 		t.Fatal(err)
 	}
-	if code, body := f.json(t, "POST", "/api/cards/BO-1/plan/feedback", map[string]any{"message": msg}); code != 200 {
+	if code, body := f.json(t, "POST", "/api/cards/DEMO-1/plan/feedback", map[string]any{"message": msg}); code != 200 {
 		t.Fatalf("send %d %v", code, body)
 	}
 	var pane string
 	for i := 0; i < 50; i++ {
-		b, _ := f.s.Tmux.Command(ctx, "capture-pane", "-p", "-t", "=deck-BO-1:").Output()
+		b, _ := f.s.Tmux.Command(ctx, "capture-pane", "-p", "-t", "=deck-DEMO-1:").Output()
 		pane = string(b)
 		if strings.Contains(pane, "split this") {
 			break
@@ -73,11 +73,11 @@ func TestPlanFeedback(t *testing.T) {
 		t.Fatalf("session after send: %+v", s)
 	}
 	var n int
-	f.s.Store.DB.QueryRow(`SELECT COUNT(*) FROM prompts WHERE card_key = 'BO-1' AND command = 'plan'`).Scan(&n)
+	f.s.Store.DB.QueryRow(`SELECT COUNT(*) FROM prompts WHERE card_key = 'DEMO-1' AND command = 'plan'`).Scan(&n)
 	if n != 1 {
 		t.Fatalf("prompt rows = %d", n)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/plan/feedback", map[string]any{"message": msg}); code != 409 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/plan/feedback", map[string]any{"message": msg}); code != 409 {
 		t.Fatalf("second send → %d", code)
 	}
 }

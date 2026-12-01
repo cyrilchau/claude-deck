@@ -79,6 +79,8 @@ Deck chạy `claude` theo account bạn chọn cho từng thẻ.
 
 Workspace là thư mục chứa các repo bạn làm việc. Trong sidebar, bấm **+** cạnh *Workspaces*, chọn thư mục, đặt ID và mẫu tên nhánh (mặc định `feature/<KEY>-<slug>`). Deck tự tìm các repo git bên trong. Menu **…** trên từng workspace để sửa mẫu nhánh, mở trong VS Code hoặc Terminal, hay gỡ workspace.
 
+Nhánh gốc (ô **Root branch** trong Compose) mặc định là `master`. Repo dùng `main` thì sửa ô này cho thẻ; mẫu tên nhánh ticket thì đổi trong menu **…** của workspace.
+
 ## 5. savvy-flow (tuỳ chọn)
 
 Nếu account của thẻ đã cài plugin **savvy-flow**, prompt của Execute sẽ bắt đầu bằng `/savvy-flow:savvy-flow` để Claude chạy theo quy trình đó. Nếu chưa cài, deck gửi prompt thường. Phần xem trước trong Compose luôn cho thấy đúng lệnh sẽ chạy.

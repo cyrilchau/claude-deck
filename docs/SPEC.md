@@ -143,7 +143,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 
 ```sql
 cards (
-  key TEXT PRIMARY KEY,              -- BO-1234
+  key TEXT PRIMARY KEY,              -- DEMO-1234
   summary TEXT, status TEXT, status_category TEXT, issue_type TEXT, project TEXT,
   url TEXT, updated_at TEXT,         -- Jira mirror, refreshed on board load
   account_id TEXT, workspace_id TEXT,
@@ -187,10 +187,10 @@ Drawer: account picker (default `defaultAccount`), workspace picker, repos (mult
    ```sh
    #!/bin/zsh -il
    export CLAUDE_CONFIG_DIR='/Users/you/.claude-work'   # omitted for the default account (~/.claude)
-   export CLAUDE_DECK_CARD='BO-1234'
+   export CLAUDE_DECK_CARD='DEMO-1234'
    export CLAUDE_CODE_SCROLL_SPEED='3'
    cd '/path/to/cwd'
-   exec claude --session-id '<uuid>' -n 'BO-1234 · <summary>' --settings '{"autoMemoryDirectory":"<mem>"}' '/savvy-flow:savvy-flow <prompt>'
+   exec claude --session-id '<uuid>' -n 'DEMO-1234 · <summary>' --settings '{"autoMemoryDirectory":"<mem>"}' '/savvy-flow:savvy-flow <prompt>'
    ```
    (`-il` gives the login PATH under launchd, where `~/.local/bin` is otherwise missing. `CLAUDE_CODE_SCROLL_SPEED=3`: xterm.js sends one wheel report per notch, and fullscreen Claude Code otherwise scrolls one line per report.) `<mem>` is the workspace's real memory dir, `~/.claude/projects/<path with / as ->/memory`; every launch, resume and chat passes it, because account config dirs reach that dir through a symlink and Claude Code asks for permission to write through it.
 3. `tmux new-session -d -s deck-<KEY> -x 200 -y 50 '<script>'`, then `set-option -t deck-<KEY> remain-on-exit on` and `window-size latest`.

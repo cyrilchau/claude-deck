@@ -58,23 +58,23 @@ func TestDefaultAccountLaunch(t *testing.T) {
 	if len(accts) != 1 || accts[0].(map[string]any)["id"] != "default" || accts[0].(map[string]any)["email"] != "me@x.test" {
 		t.Fatalf("accounts = %v", accts)
 	}
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
-	code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w"})
+	code, sess := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
 	if code != 200 || sess["accountId"] != "default" {
 		t.Fatalf("execute %d %v", code, sess)
 	}
-	script, _ := os.ReadFile(filepath.Join(f.s.Config.DataDir, "run", "BO-1-"+sess["id"].(string)+".sh"))
-	if strings.Contains(string(script), "CLAUDE_CONFIG_DIR") || !strings.Contains(string(script), "export CLAUDE_DECK_CARD='BO-1'") {
+	script, _ := os.ReadFile(filepath.Join(f.s.Config.DataDir, "run", "DEMO-1-"+sess["id"].(string)+".sh"))
+	if strings.Contains(string(script), "CLAUDE_CONFIG_DIR") || !strings.Contains(string(script), "export CLAUDE_DECK_CARD='DEMO-1'") {
 		t.Fatalf("script = %s", script)
 	}
 }
 
 func TestSavvyFlowPrefix(t *testing.T) {
 	f := newFixture(t, false)
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w"})
 	command := func() string {
 		t.Helper()
-		code, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil)
+		code, p := f.json(t, "GET", "/api/cards/DEMO-1/preview", nil)
 		if code != 200 {
 			t.Fatalf("preview %d %v", code, p)
 		}

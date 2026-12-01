@@ -119,7 +119,7 @@ func TestChatLifecycle(t *testing.T) {
 	if code, _ := f.json(t, "PATCH", "/api/chats/CHAT-1", map[string]string{"name": "  "}); code != 400 {
 		t.Fatalf("blank rename = %d", code)
 	}
-	if code, _ := f.json(t, "PATCH", "/api/chats/BO-1", map[string]string{"name": "x"}); code != 400 {
+	if code, _ := f.json(t, "PATCH", "/api/chats/DEMO-1", map[string]string{"name": "x"}); code != 400 {
 		t.Fatalf("rename ticket = %d", code)
 	}
 	code, ren := f.json(t, "PATCH", "/api/chats/CHAT-1", map[string]string{"name": "Renamed"})
@@ -192,7 +192,7 @@ func TestBoardSkipsChatKeys(t *testing.T) {
 		case "/rest/api/3/field":
 			w.Write([]byte(`[]`))
 		case "/rest/api/3/search/jql":
-			w.Write([]byte(`{"isLast":true,"issues":[` + issue("BO-1") + `,` + issue(card.Key) + `]}`))
+			w.Write([]byte(`{"isLast":true,"issues":[` + issue("DEMO-1") + `,` + issue(card.Key) + `]}`))
 		default:
 			t.Errorf("unexpected %s", r.URL.Path)
 		}
@@ -207,7 +207,7 @@ func TestBoardSkipsChatKeys(t *testing.T) {
 	for _, c := range body["columns"].([]any) {
 		issues = append(issues, c.(map[string]any)["issues"].([]any)...)
 	}
-	if len(issues) != 1 || issues[0].(map[string]any)["key"] != "BO-1" {
+	if len(issues) != 1 || issues[0].(map[string]any)["key"] != "DEMO-1" {
 		t.Fatalf("issues = %v", issues)
 	}
 	if got, _ := f.s.Store.GetCard(ctx, card.Key); got.Project != store.LocalProject || got.Summary != "mine" {

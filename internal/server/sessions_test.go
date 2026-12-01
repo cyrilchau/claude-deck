@@ -89,7 +89,7 @@ func newFixture(t *testing.T, withTmux bool) *fixture {
 	}
 	f.h = s.Handler()
 	if err := st.UpsertCardMirror(context.Background(), store.CardMirror{
-		Key: "BO-1", Summary: "Sửa lỗi it's", URL: "https://j/browse/BO-1",
+		Key: "DEMO-1", Summary: "Sửa lỗi it's", URL: "https://j/browse/DEMO-1",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -130,7 +130,7 @@ func upload(t *testing.T, f *fixture, name string, data []byte) (int, map[string
 	fw, _ := mw.CreateFormFile("file", name)
 	fw.Write(data)
 	mw.Close()
-	return f.do(t, "POST", "/api/cards/BO-1/knowledge", &buf, mw.FormDataContentType())
+	return f.do(t, "POST", "/api/cards/DEMO-1/knowledge", &buf, mw.FormDataContentType())
 }
 
 func TestConfigAndCompose(t *testing.T) {
@@ -148,10 +148,10 @@ func TestConfigAndCompose(t *testing.T) {
 	if code, _ := upload(t, f, "a.txt", []byte("x")); code != http.StatusBadRequest {
 		t.Fatalf("upload without workspace = %d", code)
 	}
-	if code, _ := f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "nope"}); code != 400 {
+	if code, _ := f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "nope"}); code != 400 {
 		t.Fatalf("unknown workspace = %d", code)
 	}
-	code, saved := f.json(t, "PUT", "/api/cards/BO-1", map[string]any{
+	code, saved := f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{
 		"workspaceId": "w", "repos": []string{"platforms/svc"}, "extraInfo": "note",
 		"links": []map[string]string{{"label": "Doc", "url": " https://doc "}, {"url": ""}},
 	})
@@ -168,46 +168,46 @@ func TestConfigAndCompose(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("upload %d %v", code, k)
 	}
-	copied := filepath.Join(f.ws, "tasks", "BO-1", "context", "spec.md")
+	copied := filepath.Join(f.ws, "tasks", "DEMO-1", "context", "spec.md")
 	if b, err := os.ReadFile(copied); err != nil || string(b) != "hello" {
 		t.Fatalf("copied file: %q %v", b, err)
 	}
 
-	code, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil)
+	code, p := f.json(t, "GET", "/api/cards/DEMO-1/preview", nil)
 	if code != 200 {
 		t.Fatalf("preview %d %v", code, p)
 	}
-	wantPrompt := "https://j/browse/BO-1\nRoot branch: master. Ticket branch: feature/BO-1-sua-loi-it-s.\n" +
+	wantPrompt := "https://j/browse/DEMO-1\nRoot branch: master. Ticket branch: feature/DEMO-1-sua-loi-it-s.\n" +
 		"Workspace: " + f.ws + "\nRepos in scope: platforms/svc\nExtra context:\nnote\n" +
-		"Knowledge:\n- tasks/BO-1/context/spec.md\n- Doc: https://doc"
-	if p["prompt"] != wantPrompt || p["branch"] != "feature/BO-1-sua-loi-it-s" || p["cwd"] != f.ws {
+		"Knowledge:\n- tasks/DEMO-1/context/spec.md\n- Doc: https://doc"
+	if p["prompt"] != wantPrompt || p["branch"] != "feature/DEMO-1-sua-loi-it-s" || p["cwd"] != f.ws {
 		t.Fatalf("preview = %#v", p)
 	}
-	if cmd := p["command"].(string); !strings.HasPrefix(cmd, "CLAUDE_CONFIG_DIR='"+f.cfgDir+"' 'claude' '--session-id' '<session-id>' '-n' 'BO-1 · Sửa lỗi it'\\''s'") {
+	if cmd := p["command"].(string); !strings.HasPrefix(cmd, "CLAUDE_CONFIG_DIR='"+f.cfgDir+"' 'claude' '--session-id' '<session-id>' '-n' 'DEMO-1 · Sửa lỗi it'\\''s'") {
 		t.Fatalf("command = %s", cmd)
 	}
 
-	if code, _ := f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "permissionMode": "yolo"}); code != 400 {
+	if code, _ := f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "permissionMode": "yolo"}); code != 400 {
 		t.Fatalf("invalid permission mode = %d", code)
 	}
 	modeSave := map[string]any{"workspaceId": "w", "repos": []string{"platforms/svc"}, "extraInfo": "note", "permissionMode": "plan"}
-	if code, saved := f.json(t, "PUT", "/api/cards/BO-1", modeSave); code != 200 || saved["settings"].(map[string]any)["permissionMode"] != "plan" {
+	if code, saved := f.json(t, "PUT", "/api/cards/DEMO-1", modeSave); code != 200 || saved["settings"].(map[string]any)["permissionMode"] != "plan" {
 		t.Fatalf("save plan %d %v", code, saved)
 	}
-	if _, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil); !strings.Contains(p["command"].(string), "'--permission-mode' 'plan'") {
+	if _, p := f.json(t, "GET", "/api/cards/DEMO-1/preview", nil); !strings.Contains(p["command"].(string), "'--permission-mode' 'plan'") {
 		t.Fatalf("plan command = %s", p["command"])
 	}
 	modeSave["permissionMode"] = ""
-	f.json(t, "PUT", "/api/cards/BO-1", modeSave)
-	if _, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil); strings.Contains(p["command"].(string), "--permission-mode") {
+	f.json(t, "PUT", "/api/cards/DEMO-1", modeSave)
+	if _, p := f.json(t, "GET", "/api/cards/DEMO-1/preview", nil); strings.Contains(p["command"].(string), "--permission-mode") {
 		t.Fatalf("default command = %s", p["command"])
 	}
 
 	id := fmt.Sprint(int64(k["id"].(float64)))
-	if code, _ := f.json(t, "DELETE", "/api/cards/BO-2/knowledge/"+id, nil); code != 404 {
+	if code, _ := f.json(t, "DELETE", "/api/cards/DEMO-2/knowledge/"+id, nil); code != 404 {
 		t.Fatalf("delete via other card = %d", code)
 	}
-	if code, _ := f.json(t, "DELETE", "/api/cards/BO-1/knowledge/"+id, nil); code != 204 {
+	if code, _ := f.json(t, "DELETE", "/api/cards/DEMO-1/knowledge/"+id, nil); code != 204 {
 		t.Fatalf("delete = %d", code)
 	}
 	if _, err := os.Stat(copied); !os.IsNotExist(err) {
@@ -233,15 +233,15 @@ func readArgs(t *testing.T, f *fixture, first string) []string {
 func TestExecuteResumeStop(t *testing.T) {
 	f := newFixture(t, true)
 	ctx := context.Background()
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/execute", nil); code != 400 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil); code != 400 {
 		t.Fatalf("execute without workspace = %d", code)
 	}
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "extraInfo": "it's $(echo no)"})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "extraInfo": "it's $(echo no)"})
 
 	events, cancel := f.s.Bus.Subscribe()
 	defer cancel()
-	code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
-	if code != 200 || sess["status"] != "starting" || sess["tmuxName"] != "deck-BO-1" || sess["cwd"] != f.ws {
+	code, sess := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
+	if code != 200 || sess["status"] != "starting" || sess["tmuxName"] != "deck-DEMO-1" || sess["cwd"] != f.ws {
 		t.Fatalf("execute %d %v", code, sess)
 	}
 	select {
@@ -254,19 +254,19 @@ func TestExecuteResumeStop(t *testing.T) {
 	}
 	id := sess["id"].(string)
 	args := readArgs(t, f, "--session-id")
-	if args[1] != id || args[3] != "BO-1 · Sửa lỗi it's" || args[4] != "--settings" || !strings.Contains(args[5], "autoMemoryDirectory") ||
-		!strings.HasPrefix(args[6], "/savvy-flow:savvy-flow https://j/browse/BO-1") {
+	if args[1] != id || args[3] != "DEMO-1 · Sửa lỗi it's" || args[4] != "--settings" || !strings.Contains(args[5], "autoMemoryDirectory") ||
+		!strings.HasPrefix(args[6], "/savvy-flow:savvy-flow https://j/browse/DEMO-1") {
 		t.Fatalf("args = %q", args)
 	}
 	if !strings.Contains(strings.Join(args, "\n"), "Extra context:\nit's $(echo no)") {
 		t.Fatalf("prompt not passed verbatim: %q", args)
 	}
-	script, _ := os.ReadFile(filepath.Join(f.s.Config.DataDir, "run", "BO-1-"+id+".sh"))
-	if !strings.Contains(string(script), "export CLAUDE_DECK_CARD='BO-1'") || !strings.Contains(string(script), "export CLAUDE_CODE_SCROLL_SPEED='3'") {
+	script, _ := os.ReadFile(filepath.Join(f.s.Config.DataDir, "run", "DEMO-1-"+id+".sh"))
+	if !strings.Contains(string(script), "export CLAUDE_DECK_CARD='DEMO-1'") || !strings.Contains(string(script), "export CLAUDE_CODE_SCROLL_SPEED='3'") {
 		t.Fatalf("script = %s", script)
 	}
 
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/execute", nil); code != http.StatusConflict {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil); code != http.StatusConflict {
 		t.Fatalf("second execute = %d", code)
 	}
 	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil); code != http.StatusConflict {
@@ -282,14 +282,14 @@ func TestExecuteResumeStop(t *testing.T) {
 	if code != 200 || stopped["status"] != "done" {
 		t.Fatalf("stop %d %v", code, stopped)
 	}
-	if st, _ := f.s.Tmux.State(ctx, "deck-BO-1"); st != tmux.Missing {
+	if st, _ := f.s.Tmux.State(ctx, "deck-DEMO-1"); st != tmux.Missing {
 		t.Fatalf("tmux after stop = %s", st)
 	}
 
 	if sess["permissionMode"] != "" {
 		t.Fatalf("launched mode = %v", sess["permissionMode"])
 	}
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w", "extraInfo": "it's $(echo no)", "permissionMode": "plan"})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "extraInfo": "it's $(echo no)", "permissionMode": "plan"})
 	os.Remove(f.argsLog)
 	code, resumed := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil)
 	if code != 200 || resumed["status"] != "starting" || resumed["resumedFrom"] != id || resumed["permissionMode"] != "plan" {
@@ -300,9 +300,9 @@ func TestExecuteResumeStop(t *testing.T) {
 	}
 
 	// The pane exits: reconcile closes the session but leaves nothing else running.
-	f.s.Tmux.Command(ctx, "send-keys", "-t", "=deck-BO-1:", "C-d").Run()
+	f.s.Tmux.Command(ctx, "send-keys", "-t", "=deck-DEMO-1:", "C-d").Run()
 	for i := 0; i < 100; i++ {
-		if st, _ := f.s.Tmux.State(ctx, "deck-BO-1"); st == tmux.Dead {
+		if st, _ := f.s.Tmux.State(ctx, "deck-DEMO-1"); st == tmux.Dead {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -315,11 +315,11 @@ func TestExecuteResumeStop(t *testing.T) {
 	}
 
 	// A dead pane does not block a new execute.
-	code, again := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	code, again := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
 	if code != 200 || again["id"] == id {
 		t.Fatalf("execute after dead %d %v", code, again)
 	}
-	if latest, _ := f.s.Store.LatestSession(ctx, "BO-1"); latest.ID != again["id"] {
+	if latest, _ := f.s.Store.LatestSession(ctx, "DEMO-1"); latest.ID != again["id"] {
 		t.Fatalf("latest = %+v", latest)
 	}
 }
@@ -329,7 +329,7 @@ func TestUploadTooLarge(t *testing.T) {
 		t.Skip("allocates 51 MB")
 	}
 	f := newFixture(t, false)
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w"})
 	if code, out := upload(t, f, "big.bin", make([]byte, maxUpload+1<<20)); code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("big upload = %d %v", code, out)
 	}
@@ -337,7 +337,7 @@ func TestUploadTooLarge(t *testing.T) {
 
 func TestHookRoute(t *testing.T) {
 	f := newFixture(t, false)
-	if err := f.s.Store.InsertSession(context.Background(), store.Session{ID: "s1", CardKey: "BO-1", Status: "starting"}); err != nil {
+	if err := f.s.Store.InsertSession(context.Background(), store.Session{ID: "s1", CardKey: "DEMO-1", Status: "starting"}); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := f.json(t, "POST", "/hook", map[string]string{"session_id": "nope", "hook_event_name": "Stop"}); code != http.StatusNoContent {
@@ -359,10 +359,10 @@ func TestExecuteExitedImmediately(t *testing.T) {
 		t.Fatalf("not the fixture's fake claude: %s %v", fake, err)
 	}
 	os.WriteFile(fake, []byte("#!/bin/sh\nexit 3\n"), 0o755)
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w"})
 	events, cancel := f.s.Bus.Subscribe()
 	defer cancel()
-	code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	code, sess := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
 	if code != 200 {
 		t.Fatalf("execute %d %v", code, sess)
 	}
@@ -388,7 +388,7 @@ func TestBackgroundReconcilePublishes(t *testing.T) {
 	f := newFixture(t, true)
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	f.s.Store.InsertSession(ctx, store.Session{ID: "orphan", CardKey: "BO-1", TmuxName: "deck-BO-1", Status: "running"})
+	f.s.Store.InsertSession(ctx, store.Session{ID: "orphan", CardKey: "DEMO-1", TmuxName: "deck-DEMO-1", Status: "running"})
 	oldR, oldF, oldC := reconcileEvery, cleanupFirst, cleanupEvery
 	reconcileEvery, cleanupFirst, cleanupEvery = 20*time.Millisecond, time.Hour, time.Hour
 	t.Cleanup(func() { reconcileEvery, cleanupFirst, cleanupEvery = oldR, oldF, oldC })

@@ -27,7 +27,7 @@ func TestDiscoverAccounts(t *testing.T) {
 	home := t.TempDir()
 	writeConfigDir(t, filepath.Join(home, ".claude-a"), login("a@x.test"))
 	writeConfigDir(t, filepath.Join(home, ".claude-b"), `{"projects":{}}`) // never logged in
-	writeConfigDir(t, filepath.Join(home, ".claude-ghn"), login("g@x.test"))
+	writeConfigDir(t, filepath.Join(home, ".claude-main"), login("g@x.test"))
 	writeConfigDir(t, filepath.Join(home, ".claude-taken"), login("t@x.test"))
 	writeConfigDir(t, filepath.Join(home, ".claude-a b"), login("s@x.test"))
 	writeConfigDir(t, filepath.Join(home, ".claude"), login("hub@x.test"))
@@ -36,8 +36,8 @@ func TestDiscoverAccounts(t *testing.T) {
 	}
 	other := filepath.Join(t.TempDir(), "elsewhere")
 	writeConfigDir(t, other, login("o@x.test"))
-	c := &Config{Home: home, DefaultAccount: "ghn", Accounts: []Account{
-		{ID: "ghn", Label: "GHN", ConfigDir: filepath.Join(home, ".claude-ghn")},
+	c := &Config{Home: home, DefaultAccount: "main", Accounts: []Account{
+		{ID: "main", Label: "Main", ConfigDir: filepath.Join(home, ".claude-main")},
 		{ID: "taken", Label: "Taken", ConfigDir: other},
 	}}
 
@@ -45,14 +45,14 @@ func TestDiscoverAccounts(t *testing.T) {
 	for _, a := range c.AccountList() {
 		got = append(got, a.ID+"|"+a.Label+"|"+a.Email)
 	}
-	want := []string{"ghn|GHN|g@x.test", "taken|Taken|o@x.test", "a|a|a@x.test"}
+	want := []string{"main|Main|g@x.test", "taken|Taken|o@x.test", "a|a|a@x.test"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("accounts = %v, want %v", got, want)
 	}
 	if a, ok := c.FindAccount("a"); !ok || a.ConfigDir != filepath.Join(home, ".claude-a") {
 		t.Fatalf("FindAccount(a) = %+v %v", a, ok)
 	}
-	if a, ok := c.FindAccount(""); !ok || a.ID != "ghn" {
+	if a, ok := c.FindAccount(""); !ok || a.ID != "main" {
 		t.Fatalf("FindAccount('') = %+v %v", a, ok)
 	}
 	if _, ok := c.FindAccount("b"); ok {

@@ -60,15 +60,15 @@ func byPath(r Repo) map[string]File {
 
 func TestInspectWorktree(t *testing.T) {
 	clone := fixture(t)
-	wt := filepath.Join(filepath.Dir(clone), "cards", "BO-1", "repo")
-	gitT(t, clone, "worktree", "add", "-q", "--no-track", "-b", "feature/BO-1", wt, "origin/master")
+	wt := filepath.Join(filepath.Dir(clone), "cards", "DEMO-1", "repo")
+	gitT(t, clone, "worktree", "add", "-q", "--no-track", "-b", "feature/DEMO-1", wt, "origin/master")
 	write(t, filepath.Join(wt, "src", "new.go"), "package src\n")
 	gitT(t, wt, "add", ".")
 	gitT(t, wt, "commit", "-q", "-m", "add new.go")
 	write(t, filepath.Join(wt, "a.txt"), "one\nTWO\nthree\n\tindented\tline\n")
 	write(t, filepath.Join(wt, "notes.md"), "untracked\nfile")
 
-	r := Inspect(context.Background(), "repo", wt, "feature/BO-1", "master")
+	r := Inspect(context.Background(), "repo", wt, "feature/DEMO-1", "master")
 	if r.Base != "origin/master" || r.Ahead != 1 || r.Behind != 0 || !r.Uncommitted || r.MergeBase == "" {
 		t.Fatalf("summary %+v", r)
 	}
@@ -97,14 +97,14 @@ func TestInspectWorktree(t *testing.T) {
 
 func TestInspectNotCheckedOut(t *testing.T) {
 	clone := fixture(t)
-	gitT(t, clone, "checkout", "-q", "-b", "feature/BO-2")
+	gitT(t, clone, "checkout", "-q", "-b", "feature/DEMO-2")
 	write(t, filepath.Join(clone, "a.txt"), "one\ntwo\nthree\nfour\n")
 	gitT(t, clone, "commit", "-q", "-am", "four")
 	gitT(t, clone, "checkout", "-q", "master")
 	write(t, filepath.Join(clone, "big.txt"), "dirty\n")
 	write(t, filepath.Join(clone, "u.txt"), "untracked\n")
 
-	r := Inspect(context.Background(), "repo", clone, "feature/BO-2", "master")
+	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-2", "master")
 	if r.Uncommitted || len(r.Files) != 1 || r.Files[0].Path != "a.txt" || r.Files[0].Additions != 1 {
 		t.Fatalf("files %+v", r)
 	}
@@ -115,8 +115,8 @@ func TestInspectNotCheckedOut(t *testing.T) {
 
 func TestInspectMissingBranch(t *testing.T) {
 	clone := fixture(t)
-	r := Inspect(context.Background(), "repo", clone, "feature/BO-3", "master")
-	if len(r.Files) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "feature/BO-3 does not exist") {
+	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-3", "master")
+	if len(r.Files) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "feature/DEMO-3 does not exist") {
 		t.Fatalf("%+v", r)
 	}
 	r = Inspect(context.Background(), "repo", clone, "master", "develop")
@@ -127,7 +127,7 @@ func TestInspectMissingBranch(t *testing.T) {
 
 func TestInspectRenameBinaryTruncation(t *testing.T) {
 	clone := fixture(t)
-	gitT(t, clone, "checkout", "-q", "-b", "feature/BO-4")
+	gitT(t, clone, "checkout", "-q", "-b", "feature/DEMO-4")
 	gitT(t, clone, "mv", "big.txt", "moved.txt")
 	os.WriteFile(filepath.Join(clone, "img.bin"), []byte{0x89, 'P', 'N', 'G', 0, 1, 2, 3}, 0o644)
 	write(t, filepath.Join(clone, "huge.txt"), strings.Repeat("0123456789\n", 200))
@@ -139,7 +139,7 @@ func TestInspectRenameBinaryTruncation(t *testing.T) {
 	old := MaxFileBytes
 	MaxFileBytes = 1000
 	t.Cleanup(func() { MaxFileBytes = old })
-	r := Inspect(context.Background(), "repo", clone, "feature/BO-4", "master")
+	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-4", "master")
 	files := byPath(r)
 	if f := files["moved.txt"]; f.Status != "R" || f.OldPath != "big.txt" || f.Additions != 0 || f.Deletions != 0 {
 		t.Fatalf("rename %+v", f)
@@ -160,7 +160,7 @@ func TestInspectRenameBinaryTruncation(t *testing.T) {
 	oldRepo := MaxRepoBytes
 	MaxRepoBytes = 300
 	t.Cleanup(func() { MaxRepoBytes = oldRepo })
-	r = Inspect(context.Background(), "repo", clone, "feature/BO-4", "master")
+	r = Inspect(context.Background(), "repo", clone, "feature/DEMO-4", "master")
 	total, truncated := 0, 0
 	for _, f := range r.Files {
 		total += len(f.Patch)

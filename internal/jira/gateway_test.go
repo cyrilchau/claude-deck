@@ -44,7 +44,7 @@ func TestScopedTokenFallsBackToGateway(t *testing.T) {
 		if err != nil || u.DisplayName != "Me" {
 			t.Fatalf("call %d: user = %+v, err = %v", i, u, err)
 		}
-		if got := c.BrowseURL("BO-1"); got != site.URL+"/browse/BO-1" {
+		if got := c.BrowseURL("DEMO-1"); got != site.URL+"/browse/DEMO-1" {
 			t.Fatalf("BrowseURL = %s", got)
 		}
 	}

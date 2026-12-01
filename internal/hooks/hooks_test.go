@@ -64,12 +64,12 @@ func newHarness(t *testing.T) *harness {
 	}
 	t.Cleanup(func() { st.Close() })
 	ctx := context.Background()
-	if err := st.UpsertCardMirror(ctx, store.CardMirror{Key: "BO-1", Summary: "Fix it"}); err != nil {
+	if err := st.UpsertCardMirror(ctx, store.CardMirror{Key: "DEMO-1", Summary: "Fix it"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, s := range []store.Session{
-		{ID: "old", CardKey: "BO-1", Status: "done", StartedAt: "2026-01-01T00:00:00Z"},
-		{ID: "s1", CardKey: "BO-1", Status: "starting", StartedAt: "2026-01-02T00:00:00Z"},
+		{ID: "old", CardKey: "DEMO-1", Status: "done", StartedAt: "2026-01-01T00:00:00Z"},
+		{ID: "s1", CardKey: "DEMO-1", Status: "starting", StartedAt: "2026-01-02T00:00:00Z"},
 	} {
 		if err := st.InsertSession(ctx, s); err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestHandler(t *testing.T) {
 	})
 	t.Run("resume start by card header aliases the latest open session", func(t *testing.T) {
 		x := newHarness(t)
-		if code := x.post(t, "BO-1", `{"session_id":"forked","hook_event_name":"SessionStart","source":"resume"}`); code != http.StatusNoContent {
+		if code := x.post(t, "DEMO-1", `{"session_id":"forked","hook_event_name":"SessionStart","source":"resume"}`); code != http.StatusNoContent {
 			t.Fatalf("code = %d", code)
 		}
 		if s := x.status(t, "s1"); s.Status != "waiting" || s.Detail != "Your turn" {
@@ -143,14 +143,14 @@ func TestHandler(t *testing.T) {
 		if s := x.status(t, "s1"); s.Status != "waiting" || s.Detail != "Your turn" {
 			t.Fatalf("s1 after aliased Stop = %q %q", s.Status, s.Detail)
 		}
-		x.post(t, "BO-1", `{"session_id":"forked","hook_event_name":"SessionEnd","reason":"other"}`)
+		x.post(t, "DEMO-1", `{"session_id":"forked","hook_event_name":"SessionEnd","reason":"other"}`)
 		if s := x.status(t, "s1"); s.Status != "done" {
 			t.Fatalf("s1 after aliased SessionEnd = %q", s.Status)
 		}
 	})
 	t.Run("clear start by card header aliases too", func(t *testing.T) {
 		x := newHarness(t)
-		x.post(t, "BO-1", `{"session_id":"cleared","hook_event_name":"SessionStart","source":"clear"}`)
+		x.post(t, "DEMO-1", `{"session_id":"cleared","hook_event_name":"SessionStart","source":"clear"}`)
 		x.post(t, "none", `{"session_id":"cleared","hook_event_name":"UserPromptSubmit"}`)
 		if s := x.status(t, "s1"); s.Status != "running" {
 			t.Fatalf("s1 = %q", s.Status)
@@ -167,7 +167,7 @@ func TestHandler(t *testing.T) {
 			`{"session_id":"sub","hook_event_name":"SessionStart","source":"startup"}`,
 			`{"session_id":"sub","hook_event_name":"Stop"}`,
 		} {
-			if code := x.post(t, "BO-1", body); code != http.StatusNoContent {
+			if code := x.post(t, "DEMO-1", body); code != http.StatusNoContent {
 				t.Fatalf("code = %d", code)
 			}
 		}
@@ -193,7 +193,7 @@ func TestHandler(t *testing.T) {
 		x.post(t, "none", `{"session_id":"s1","hook_event_name":"Notification","message":"Allow Bash?","notification_type":"permission_prompt"}`)
 		select {
 		case n := <-x.notify:
-			if n.msg != "Allow Bash?" || n.title != "BO-1 · Fix it" {
+			if n.msg != "Allow Bash?" || n.title != "DEMO-1 · Fix it" {
 				t.Fatalf("notify = %+v", n)
 			}
 		case <-time.After(time.Second):
@@ -218,7 +218,7 @@ func TestHandler(t *testing.T) {
 	})
 	t.Run("bad json", func(t *testing.T) {
 		x := newHarness(t)
-		if code := x.post(t, "BO-1", `{`); code != http.StatusBadRequest {
+		if code := x.post(t, "DEMO-1", `{`); code != http.StatusBadRequest {
 			t.Fatalf("code = %d", code)
 		}
 	})

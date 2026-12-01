@@ -20,11 +20,11 @@ func TestBoardRollsUpSubtasksAndSprints(t *testing.T) {
 	}
 	parentOf := func(k string) string { return `,"parent":{"key":"` + k + `","fields":{"summary":"P"}}` }
 	main := []string{
-		issue("BO-1", "Task", 0, `[{"id":75,"name":"S75","state":"closed"},{"id":76,"name":"S76","state":"active"}]`, ""),
-		issue("BO-2", "Epic", 1, `null`, ""),
-		issue("BO-3", "Story", 0, `[{"id":78,"name":"S78","state":"future"},{"id":77,"name":"S77","state":"future"}]`, ""),
-		issue("BO-4", "Sub-task", -1, `null`, parentOf("BO-1")),
-		issue("BO-5", "Sub-task", -1, `null`, parentOf("BO-20")),
+		issue("DEMO-1", "Task", 0, `[{"id":75,"name":"S75","state":"closed"},{"id":76,"name":"S76","state":"active"}]`, ""),
+		issue("DEMO-2", "Epic", 1, `null`, ""),
+		issue("DEMO-3", "Story", 0, `[{"id":78,"name":"S78","state":"future"},{"id":77,"name":"S77","state":"future"}]`, ""),
+		issue("DEMO-4", "Sub-task", -1, `null`, parentOf("DEMO-1")),
+		issue("DEMO-5", "Sub-task", -1, `null`, parentOf("DEMO-20")),
 	}
 	var keyInJQL string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -39,7 +39,7 @@ func TestBoardRollsUpSubtasksAndSprints(t *testing.T) {
 			if strings.HasPrefix(jql, "key in") {
 				keyInJQL = jql
 				w.Write([]byte(`{"isLast":true,"issues":[` +
-					strings.Replace(issue("BO-20", "Story", 0, `[{"id":70,"name":"S70","state":"closed"}]`, ""), `"Doing"`, `"Live"`, 1) + `]}`))
+					strings.Replace(issue("DEMO-20", "Story", 0, `[{"id":70,"name":"S70","state":"closed"}]`, ""), `"Doing"`, `"Live"`, 1) + `]}`))
 				return
 			}
 			w.Write([]byte(`{"isLast":true,"issues":[` + strings.Join(main, ",") + `]}`))
@@ -54,7 +54,7 @@ func TestBoardRollsUpSubtasksAndSprints(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("board = %d %v", code, body)
 	}
-	if keyInJQL != "key in (BO-20)" {
+	if keyInJQL != "key in (DEMO-20)" {
 		t.Fatalf("parent fetch jql = %q", keyInJQL)
 	}
 	b, _ := json.Marshal(body)
@@ -93,9 +93,9 @@ func TestBoardRollsUpSubtasksAndSprints(t *testing.T) {
 		}
 	}
 	want := map[string]row{
-		"BO-1":  {true, "BO-4", "S76"},
-		"BO-3":  {true, "", "S77"},
-		"BO-20": {false, "BO-5", ""},
+		"DEMO-1":  {true, "DEMO-4", "S76"},
+		"DEMO-3":  {true, "", "S77"},
+		"DEMO-20": {false, "DEMO-5", ""},
 	}
 	if len(rows) != len(want) {
 		t.Fatalf("cards = %v", rows)
@@ -108,8 +108,8 @@ func TestBoardRollsUpSubtasksAndSprints(t *testing.T) {
 	if len(got.Sprints) != 2 || got.Sprints[0].Name != "S76" || got.Sprints[1].Name != "S77" {
 		t.Errorf("sprints = %+v", got.Sprints)
 	}
-	card, err := f.s.Store.GetCard(context.Background(), "BO-20")
-	if err != nil || len(card.Subtasks) != 1 || card.Subtasks[0].Key != "BO-5" {
+	card, err := f.s.Store.GetCard(context.Background(), "DEMO-20")
+	if err != nil || len(card.Subtasks) != 1 || card.Subtasks[0].Key != "DEMO-5" {
 		t.Fatalf("stored subtasks = %+v, %v", card, err)
 	}
 }

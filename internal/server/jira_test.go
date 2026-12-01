@@ -36,13 +36,13 @@ func (fj *fakeJira) handler(t *testing.T) http.HandlerFunc {
 			w.Write([]byte(`{"accountId":"acc-me","displayName":"Me"}`))
 		case "POST /rest/api/3/issue":
 			w.WriteHeader(http.StatusCreated)
-			w.Write([]byte(`{"id":"1","key":"BO-42","self":"x"}`))
-		case "POST /rest/api/3/issue/BO-1/transitions":
+			w.Write([]byte(`{"id":"1","key":"DEMO-42","self":"x"}`))
+		case "POST /rest/api/3/issue/DEMO-1/transitions":
 			w.WriteHeader(http.StatusNoContent)
-		case "GET /rest/api/3/issue/BO-42", "GET /rest/api/3/issue/BO-1":
+		case "GET /rest/api/3/issue/DEMO-42", "GET /rest/api/3/issue/DEMO-1":
 			key := r.URL.Path[len("/rest/api/3/issue/"):]
-			w.Write([]byte(`{"key":"` + key + `","fields":{"summary":"New thing","status":{"name":"Doing","statusCategory":{"key":"indeterminate"}},"issuetype":{"name":"Task"},"project":{"key":"BO"}}}`))
-		case "GET /rest/api/3/issue/BO-1/transitions":
+			w.Write([]byte(`{"key":"` + key + `","fields":{"summary":"New thing","status":{"name":"Doing","statusCategory":{"key":"indeterminate"}},"issuetype":{"name":"Task"},"project":{"key":"DEMO"}}}`))
+		case "GET /rest/api/3/issue/DEMO-1/transitions":
 			w.Write([]byte(`{"transitions":[{"id":"31","name":"Done","to":{"name":"Done","statusCategory":{"key":"done"}}}]}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
@@ -65,16 +65,16 @@ func TestCreateIssue(t *testing.T) {
 	events, cancel := f.s.Bus.Subscribe()
 	defer cancel()
 	code, out := f.json(t, "POST", "/api/jira/issues", map[string]string{
-		"project": "BO", "issueTypeId": "10001", "summary": "  New thing ", "description": "a\nb\n\nc",
+		"project": "DEMO", "issueTypeId": "10001", "summary": "  New thing ", "description": "a\nb\n\nc",
 	})
-	if code != http.StatusCreated || out["key"] != "BO-42" {
+	if code != http.StatusCreated || out["key"] != "DEMO-42" {
 		t.Fatalf("create %d %v", code, out)
 	}
 	var got any
 	json.Unmarshal([]byte(fj.writes["POST /rest/api/3/issue"]), &got)
 	var want any
 	json.Unmarshal([]byte(`{"fields":{
-		"project":{"key":"BO"},"issuetype":{"id":"10001"},"summary":"New thing",
+		"project":{"key":"DEMO"},"issuetype":{"id":"10001"},"summary":"New thing",
 		"assignee":{"accountId":"acc-me"},
 		"description":{"type":"doc","version":1,"content":[
 			{"type":"paragraph","content":[{"type":"text","text":"a"},{"type":"hardBreak"},{"type":"text","text":"b"}]},
@@ -82,7 +82,7 @@ func TestCreateIssue(t *testing.T) {
 	if !jsonEqual(got, want) {
 		t.Fatalf("create body = %s", fj.writes["POST /rest/api/3/issue"])
 	}
-	card, err := f.s.Store.GetCard(context.Background(), "BO-42")
+	card, err := f.s.Store.GetCard(context.Background(), "DEMO-42")
 	if err != nil || card == nil || card.Summary != "New thing" {
 		t.Fatalf("mirror not stored: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestCreateIssue(t *testing.T) {
 
 func TestCreateIssueOmitsEmptyDescription(t *testing.T) {
 	f, fj := jiraFixture(t)
-	if code, out := f.json(t, "POST", "/api/jira/issues", map[string]string{"project": "BO", "issueTypeId": "1", "summary": "x", "description": " \n "}); code != 201 {
+	if code, out := f.json(t, "POST", "/api/jira/issues", map[string]string{"project": "DEMO", "issueTypeId": "1", "summary": "x", "description": " \n "}); code != 201 {
 		t.Fatalf("create %d %v", code, out)
 	}
 	var got map[string]map[string]any
@@ -106,9 +106,9 @@ func TestCreateIssueOmitsEmptyDescription(t *testing.T) {
 func TestCreateIssueValidation(t *testing.T) {
 	f, fj := jiraFixture(t)
 	for _, body := range []map[string]string{
-		{"project": "bo", "issueTypeId": "1", "summary": "x"},
-		{"project": "BO", "issueTypeId": "1/../2", "summary": "x"},
-		{"project": "BO", "issueTypeId": "1", "summary": "  "},
+		{"project": "demo", "issueTypeId": "1", "summary": "x"},
+		{"project": "DEMO", "issueTypeId": "1/../2", "summary": "x"},
+		{"project": "DEMO", "issueTypeId": "1", "summary": "  "},
 	} {
 		if code, _ := f.json(t, "POST", "/api/jira/issues", body); code != 400 {
 			t.Fatalf("%v → %d", body, code)
@@ -122,7 +122,7 @@ func TestCreateIssueValidation(t *testing.T) {
 func TestCreateIssueJiraFieldErrors(t *testing.T) {
 	f, fj := jiraFixture(t)
 	fj.failWith = `{"errorMessages":[],"errors":{"customfield_10010":"Team is required."}}`
-	code, out := f.json(t, "POST", "/api/jira/issues", map[string]string{"project": "BO", "issueTypeId": "1", "summary": "x"})
+	code, out := f.json(t, "POST", "/api/jira/issues", map[string]string{"project": "DEMO", "issueTypeId": "1", "summary": "x"})
 	if code != 400 || out["error"] != "customfield_10010: Team is required." {
 		t.Fatalf("got %d %v", code, out)
 	}
@@ -133,7 +133,7 @@ func TestCreateIssueJiraFieldErrors(t *testing.T) {
 
 func TestTransitions(t *testing.T) {
 	f, fj := jiraFixture(t)
-	code, out := f.json(t, "GET", "/api/cards/BO-1/transitions", nil)
+	code, out := f.json(t, "GET", "/api/cards/DEMO-1/transitions", nil)
 	ts, _ := out["transitions"].([]any)
 	if code != 200 || len(ts) != 1 {
 		t.Fatalf("list %d %v", code, out)
@@ -142,19 +142,19 @@ func TestTransitions(t *testing.T) {
 	if to["name"] != "Done" || to["category"] != "done" {
 		t.Fatalf("to = %v", to)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/BO-1/transitions", map[string]string{"id": "3 1"}); code != 400 {
+	if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/transitions", map[string]string{"id": "3 1"}); code != 400 {
 		t.Fatalf("bad id → %d", code)
 	}
-	if code, _ := f.json(t, "POST", "/api/cards/bo-1/transitions", map[string]string{"id": "31"}); code != 400 {
+	if code, _ := f.json(t, "POST", "/api/cards/demo-1/transitions", map[string]string{"id": "31"}); code != 400 {
 		t.Fatalf("bad key → %d", code)
 	}
-	if code, out := f.json(t, "POST", "/api/cards/BO-1/transitions", map[string]string{"id": "31"}); code != 200 {
+	if code, out := f.json(t, "POST", "/api/cards/DEMO-1/transitions", map[string]string{"id": "31"}); code != 200 {
 		t.Fatalf("transition %d %v", code, out)
 	}
-	if got := fj.writes["POST /rest/api/3/issue/BO-1/transitions"]; got != `{"transition":{"id":"31"}}` {
+	if got := fj.writes["POST /rest/api/3/issue/DEMO-1/transitions"]; got != `{"transition":{"id":"31"}}` {
 		t.Fatalf("transition body = %s", got)
 	}
-	card, _ := f.s.Store.GetCard(context.Background(), "BO-1")
+	card, _ := f.s.Store.GetCard(context.Background(), "DEMO-1")
 	if card == nil || card.Status != "Doing" {
 		t.Fatalf("mirror = %+v", card)
 	}

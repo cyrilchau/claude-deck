@@ -44,16 +44,16 @@ type workflowJira struct {
 func (wj *workflowJira) serve(t *testing.T, f *fixture) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
-		case "GET /rest/api/3/issue/BO-1/transitions":
+		case "GET /rest/api/3/issue/DEMO-1/transitions":
 			w.Write([]byte(`{"transitions":[` + wj.transitions + `]}`))
-		case "POST /rest/api/3/issue/BO-1/transitions":
+		case "POST /rest/api/3/issue/DEMO-1/transitions":
 			b, _ := io.ReadAll(r.Body)
 			wj.mu.Lock()
 			wj.posted = append(wj.posted, string(b))
 			wj.mu.Unlock()
 			w.WriteHeader(http.StatusNoContent)
-		case "GET /rest/api/3/issue/BO-1":
-			w.Write([]byte(`{"key":"BO-1","fields":{"summary":"S","status":{"name":"Developing","statusCategory":{"key":"indeterminate"}},"issuetype":{"name":"Task"},"project":{"key":"BO"}}}`))
+		case "GET /rest/api/3/issue/DEMO-1":
+			w.Write([]byte(`{"key":"DEMO-1","fields":{"summary":"S","status":{"name":"Developing","statusCategory":{"key":"indeterminate"}},"issuetype":{"name":"Task"},"project":{"key":"DEMO"}}}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -78,24 +78,24 @@ func TestMoveCardStatus(t *testing.T) {
 	wj := &workflowJira{transitions: boWorkflow}
 	wj.serve(t, f)
 	for _, body := range []map[string]string{{"status": "Done"}, {"status": "Live"}, {"status": ""}} {
-		if code, _ := f.json(t, "POST", "/api/cards/BO-1/status", body); code != http.StatusBadRequest {
+		if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/status", body); code != http.StatusBadRequest {
 			t.Fatalf("%v → %d", body, code)
 		}
 	}
-	code, out := f.json(t, "POST", "/api/cards/BO-1/status", map[string]string{"status": "ready for test"})
+	code, out := f.json(t, "POST", "/api/cards/DEMO-1/status", map[string]string{"status": "ready for test"})
 	if code != 200 || out["status"] != "Ready for Test" {
 		t.Fatalf("move %d %v", code, out)
 	}
 	if got := wj.posts(); len(got) != 1 || got[0] != `{"transition":{"id":"101"}}` {
 		t.Fatalf("posted = %q", got)
 	}
-	if card, _ := f.s.Store.GetCard(context.Background(), "BO-1"); card.Status != "Developing" {
+	if card, _ := f.s.Store.GetCard(context.Background(), "DEMO-1"); card.Status != "Developing" {
 		t.Fatalf("mirror not refreshed: %+v", card)
 	}
 
 	wj.transitions = `{"id":"91","name":"Done","to":{"name":"Done","statusCategory":{"key":"done"}}}`
-	code, out = f.json(t, "POST", "/api/cards/BO-1/status", map[string]string{"status": "Developing"})
-	if code != http.StatusConflict || out["error"] != "BO-1 has no transition to Developing" {
+	code, out = f.json(t, "POST", "/api/cards/DEMO-1/status", map[string]string{"status": "Developing"})
+	if code != http.StatusConflict || out["error"] != "DEMO-1 has no transition to Developing" {
 		t.Fatalf("missing transition %d %v", code, out)
 	}
 }
@@ -103,9 +103,9 @@ func TestMoveCardStatus(t *testing.T) {
 func TestExecuteMovesTodoToDeveloping(t *testing.T) {
 	f := newFixture(t, true)
 	ctx := context.Background()
-	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w"})
 	setStatus := func(status, category string) {
-		if err := f.s.Store.UpsertCardMirror(ctx, store.CardMirror{Key: "BO-1", Summary: "S", Status: status, StatusCategory: category}); err != nil {
+		if err := f.s.Store.UpsertCardMirror(ctx, store.CardMirror{Key: "DEMO-1", Summary: "S", Status: status, StatusCategory: category}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -118,7 +118,7 @@ func TestExecuteMovesTodoToDeveloping(t *testing.T) {
 	setStatus("Todo", "new")
 	wj := &workflowJira{transitions: boWorkflow}
 	wj.serve(t, f)
-	code, sess := f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	code, sess := f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
 	if code != 200 || sess["jiraError"] != nil {
 		t.Fatalf("execute %d %v", code, sess)
 	}
@@ -131,7 +131,7 @@ func TestExecuteMovesTodoToDeveloping(t *testing.T) {
 	setStatus("Developing", "indeterminate")
 	wj = &workflowJira{}
 	wj.serve(t, f)
-	code, sess = f.json(t, "POST", "/api/cards/BO-1/execute", nil)
+	code, sess = f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
 	if code != 200 || sess["jiraError"] != nil || len(wj.posts()) != 0 {
 		t.Fatalf("execute from developing %d %v %q", code, sess, wj.posts())
 	}
@@ -141,8 +141,8 @@ func TestExecuteMovesTodoToDeveloping(t *testing.T) {
 	setStatus("Todo", "new")
 	wj = &workflowJira{transitions: `{"id":"91","name":"Done","to":{"name":"Done","statusCategory":{"key":"done"}}}`}
 	wj.serve(t, f)
-	code, sess = f.json(t, "POST", "/api/cards/BO-1/execute", nil)
-	if code != 200 || sess["status"] != "starting" || sess["jiraError"] != "BO-1 has no transition to Developing" {
+	code, sess = f.json(t, "POST", "/api/cards/DEMO-1/execute", nil)
+	if code != 200 || sess["status"] != "starting" || sess["jiraError"] != "DEMO-1 has no transition to Developing" {
 		t.Fatalf("execute with jira error %d %v", code, sess)
 	}
 	stop(sess["id"].(string))

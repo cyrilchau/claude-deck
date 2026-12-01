@@ -28,11 +28,11 @@ func TestSearchPaging(t *testing.T) {
 		resp := map[string]any{}
 		switch q.Get("nextPageToken") {
 		case "":
-			resp["issues"] = []map[string]any{{"key": "BO-1"}, {"key": "BO-2"}}
+			resp["issues"] = []map[string]any{{"key": "DEMO-1"}, {"key": "DEMO-2"}}
 			resp["nextPageToken"] = "p2"
 			resp["isLast"] = false
 		case "p2":
-			resp["issues"] = []map[string]any{{"key": "BO-3"}}
+			resp["issues"] = []map[string]any{{"key": "DEMO-3"}}
 			resp["isLast"] = true
 		default:
 			t.Errorf("unexpected token %q", q.Get("nextPageToken"))
@@ -50,7 +50,7 @@ func TestSearchPaging(t *testing.T) {
 	for _, is := range issues {
 		keys = append(keys, is.Key)
 	}
-	if got := strings.Join(keys, ","); got != "BO-1,BO-2,BO-3" || calls != 2 {
+	if got := strings.Join(keys, ","); got != "DEMO-1,DEMO-2,DEMO-3" || calls != 2 {
 		t.Fatalf("keys = %s, calls = %d", got, calls)
 	}
 }
