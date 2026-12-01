@@ -43,7 +43,8 @@ func newFixture(t *testing.T, withTmux bool) *fixture {
 	os.MkdirAll(filepath.Join(ws, "platforms"), 0o755)
 	os.Symlink(real, filepath.Join(ws, "platforms", "svc"))
 	cfgDir := filepath.Join(tmp, "claude-cfg")
-	os.MkdirAll(cfgDir, 0o755)
+	os.MkdirAll(filepath.Join(cfgDir, "plugins"), 0o755)
+	os.WriteFile(filepath.Join(cfgDir, "plugins", "installed_plugins.json"), []byte(`{"version":2,"plugins":{"savvy-flow@kit":[]}}`), 0o600)
 	st, err := store.Open(filepath.Join(tmp, "deck.db"))
 	if err != nil {
 		t.Fatal(err)

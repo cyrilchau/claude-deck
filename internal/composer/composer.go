@@ -92,8 +92,13 @@ func permissionArgs(mode string) []string {
 	return []string{"--permission-mode", mode}
 }
 
+// SavvyFlow is the skill a ticket prompt starts with when the account has the savvy-flow plugin.
+const SavvyFlow = "/savvy-flow:savvy-flow"
+
 type Launch struct {
 	SessionID, Key, Summary, WorkspacePath, Prompt, PermissionMode string
+	// Skill prefixes the prompt; empty sends the prompt alone.
+	Skill string
 }
 
 // LaunchArgs is the argv for a new interactive claude session.
@@ -105,7 +110,10 @@ func LaunchArgs(l Launch) []string {
 	args := []string{"claude", "--session-id", l.SessionID, "-n", name}
 	args = append(args, permissionArgs(l.PermissionMode)...)
 	args = append(args, memorySettings(l.WorkspacePath)...)
-	return append(args, "/savvy-flow:savvy-flow "+l.Prompt)
+	if l.Skill == "" {
+		return append(args, l.Prompt)
+	}
+	return append(args, l.Skill+" "+l.Prompt)
 }
 
 // ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.

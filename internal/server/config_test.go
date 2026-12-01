@@ -68,3 +68,36 @@ func TestDefaultAccountLaunch(t *testing.T) {
 		t.Fatalf("script = %s", script)
 	}
 }
+
+func TestSavvyFlowPrefix(t *testing.T) {
+	f := newFixture(t, false)
+	f.json(t, "PUT", "/api/cards/BO-1", map[string]any{"workspaceId": "w"})
+	command := func() string {
+		t.Helper()
+		code, p := f.json(t, "GET", "/api/cards/BO-1/preview", nil)
+		if code != 200 {
+			t.Fatalf("preview %d %v", code, p)
+		}
+		return p["command"].(string)
+	}
+	off, on := false, true
+	for _, c := range []struct {
+		name      string
+		installed bool
+		force     *bool
+		want      bool
+	}{
+		{"installed", true, nil, true},
+		{"installed but off", true, &off, false},
+		{"not installed", false, nil, false},
+		{"not installed but on", false, &on, true},
+	} {
+		if !c.installed {
+			os.Remove(filepath.Join(f.cfgDir, "plugins", "installed_plugins.json"))
+		}
+		f.s.Config.SavvyFlow = c.force
+		if got := strings.Contains(command(), "/savvy-flow:savvy-flow "); got != c.want {
+			t.Fatalf("%s: prefix = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

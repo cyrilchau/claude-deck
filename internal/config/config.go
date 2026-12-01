@@ -39,6 +39,8 @@ type Config struct {
 	CardsDir       string      `json:"cardsDir"`
 	DefaultAccount string      `json:"defaultAccount"`
 	Notify         bool        `json:"notify"`
+	// SavvyFlow forces the /savvy-flow prefix on (true) or off (false); unset follows whether the account has the plugin.
+	SavvyFlow *bool `json:"savvyFlow,omitempty"`
 
 	DataDir string `json:"-"`
 	// Home is scanned for logged-in .claude-<name> account dirs; empty disables discovery.

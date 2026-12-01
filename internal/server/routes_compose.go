@@ -318,9 +318,13 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 		}
 	}
 	c.prompt = composer.Prompt(in)
+	skill := ""
+	if c.accountOK && s.Config.UseSavvyFlow(c.account) {
+		skill = composer.SavvyFlow
+	}
 	c.argv = composer.LaunchArgs(composer.Launch{
 		SessionID: sessionID, Key: key, Summary: card.Summary, WorkspacePath: c.ws.Path, Prompt: c.prompt,
-		PermissionMode: cs.PermissionMode,
+		PermissionMode: cs.PermissionMode, Skill: skill,
 	})
 	c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
 	return c, nil

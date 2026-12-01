@@ -50,13 +50,13 @@ func TestPrompt(t *testing.T) {
 
 func TestLaunchArgs(t *testing.T) {
 	settings := `{"autoMemoryDirectory":"` + workspace.MemoryDir("/ws") + `"}`
-	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Summary: "Sửa lỗi", WorkspacePath: "/ws", Prompt: "p"})
+	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Summary: "Sửa lỗi", WorkspacePath: "/ws", Prompt: "p", Skill: SavvyFlow})
 	want := []string{"claude", "--session-id", "u-1", "-n", "BO-1 · Sửa lỗi", "--settings", settings, "/savvy-flow:savvy-flow p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q", got)
 	}
 	got = LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Prompt: "p"})
-	want = []string{"claude", "--session-id", "u-1", "-n", "BO-1", "/savvy-flow:savvy-flow p"}
+	want = []string{"claude", "--session-id", "u-1", "-n", "BO-1", "p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("no workspace got %q", got)
 	}
@@ -69,7 +69,7 @@ func TestLaunchArgs(t *testing.T) {
 }
 
 func TestPermissionModeArgs(t *testing.T) {
-	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Prompt: "p", PermissionMode: "plan"})
+	got := LaunchArgs(Launch{SessionID: "u-1", Key: "BO-1", Prompt: "p", PermissionMode: "plan", Skill: SavvyFlow})
 	want := []string{"claude", "--session-id", "u-1", "-n", "BO-1", "--permission-mode", "plan", "/savvy-flow:savvy-flow p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("launch got %q", got)
