@@ -234,8 +234,12 @@ func Run(o Options, stdout, stderr io.Writer) error {
 		return err
 	}
 	if bytes.Equal(src, out) {
+		// The hub may be current while a newly added account dir still lacks the hooks.
 		fmt.Fprintf(stdout, "%s: already up to date\n", o.Settings)
-		return nil
+		if o.DryRun {
+			return nil
+		}
+		return runSync(o, stdout, stderr)
 	}
 	if o.DryRun {
 		fmt.Fprint(stdout, Diff(o.Settings, string(src), string(out)))
@@ -263,6 +267,11 @@ func Run(o Options, stdout, stderr io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(stdout, "wrote %s\n", o.Settings)
+	return runSync(o, stdout, stderr)
+}
+
+// runSync runs the account sync script that copies the hub's hooks into every account config dir.
+func runSync(o Options, stdout, stderr io.Writer) error {
 	if o.NoSync || o.Sync == "" {
 		return nil
 	}

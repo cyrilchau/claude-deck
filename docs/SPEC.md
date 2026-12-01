@@ -225,7 +225,7 @@ Hook command added to `~/.claude/settings.json` (hub) for `SessionStart`, `UserP
 curl -s -m1 -X POST -H 'Content-Type: application/json' -H "X-Deck: ${CLAUDE_DECK_CARD:-none}" --data-binary @- http://localhost:7777/hook >/dev/null 2>&1 || true
 ```
 
-`claude-deck hooks install` merges these entries idempotently (never touches other hooks), then runs `~/.claude/bin/sync-claude-accounts.sh` so both accounts get them. The handler matches by payload `session_id`, then by recorded alias. For an unknown id it uses the `X-Deck` card key only for `SessionStart` with source `resume`/`clear`, recording the new id as an alias of the card's open session; every other event from an unknown id (e.g. a nested `claude -p` that inherited `CLAUDE_DECK_CARD`) is ignored with 204.
+`claude-deck hooks install` merges these entries idempotently (never touches other hooks), then runs `~/.claude/bin/sync-claude-accounts.sh` so every account config dir gets them; the sync runs even when the hub is already current, so a newly added account dir picks them up. The handler matches by payload `session_id`, then by recorded alias. For an unknown id it uses the `X-Deck` card key only for `SessionStart` with source `resume`/`clear`, recording the new id as an alias of the card's open session; every other event from an unknown id (e.g. a nested `claude -p` that inherited `CLAUDE_DECK_CARD`) is ignored with 204.
 
 | Event | New status |
 |-------|------------|

@@ -226,3 +226,39 @@ func TestRunFollowsSymlinkAtomically(t *testing.T) {
 		t.Fatalf("temp files left: %v", tmp)
 	}
 }
+
+func TestRunSyncsWhenHubIsUpToDate(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "settings.json")
+	installed, err := Merge([]byte(fixtureSettings), Command(7777), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(path, installed, 0o600)
+	marker := filepath.Join(dir, "synced")
+	script := filepath.Join(dir, "sync.sh")
+	os.WriteFile(script, []byte("#!/bin/sh\necho x >> '"+marker+"'\n"), 0o700)
+	runs := func() int {
+		b, _ := os.ReadFile(marker)
+		return strings.Count(string(b), "x")
+	}
+	o := Options{Install: true, Settings: path, Sync: script, Port: 7777}
+	for _, c := range []struct {
+		name         string
+		dryRun, skip bool
+		want         int
+	}{
+		{"dry run never syncs", true, false, 0},
+		{"no-sync skips it", false, true, 0},
+		{"up to date still syncs", false, false, 1},
+	} {
+		o.DryRun, o.NoSync = c.dryRun, c.skip
+		var out, errb bytes.Buffer
+		if err := Run(o, &out, &errb); err != nil || !strings.Contains(out.String(), "already up to date") {
+			t.Fatalf("%s: %v %s", c.name, err, out.String())
+		}
+		if got := runs(); got != c.want {
+			t.Fatalf("%s: sync ran %d times, want %d", c.name, got, c.want)
+		}
+	}
+}
