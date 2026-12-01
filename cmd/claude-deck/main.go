@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"claude-deck/internal/config"
@@ -58,7 +59,7 @@ const usage = `usage: claude-deck <command>
   stop                  stop the running deck (Claude sessions keep running in tmux)
   serve                 run the server in the foreground
   version               print the version
-  hooks install|uninstall [--dry-run]   status hooks in ~/.claude/settings.json
+  hooks install|uninstall [--dry-run]   status hooks in ~/.claude/settings.json and every account dir
   install [--dry-run]   autostart at login (optional): install the LaunchAgent
   uninstall [--dry-run] autostart at login (optional): remove the LaunchAgent
   status                autostart at login (optional) and whether a deck is running
@@ -83,14 +84,36 @@ func hooksCmd(args []string) error {
 	if err != nil {
 		return err
 	}
+	if cfg.Home, err = os.UserHomeDir(); err != nil {
+		return err
+	}
+	hub := config.ExpandHome(*settings)
 	return hooks.Run(hooks.Options{
 		Install:  args[0] == "install",
-		Settings: config.ExpandHome(*settings),
+		Settings: hub,
+		Accounts: accountSettings(cfg, hub),
 		Sync:     config.ExpandHome("~/.claude/bin/sync-claude-accounts.sh"),
 		Port:     cfg.Port,
 		DryRun:   *dry,
 		NoSync:   *noSync,
 	}, os.Stdout, os.Stderr)
+}
+
+// accountSettings lists each existing account dir's settings.json; ~/.claude is the hub itself.
+func accountSettings(cfg *config.Config, hub string) []string {
+	var out []string
+	for _, a := range cfg.AccountList() {
+		if a.ConfigDir == "" {
+			continue
+		}
+		if fi, err := os.Stat(a.ConfigDir); err != nil || !fi.IsDir() {
+			continue
+		}
+		if p := filepath.Join(a.ConfigDir, "settings.json"); p != hub {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func launchdCmd(cmd string, args []string) error {

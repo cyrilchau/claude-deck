@@ -242,60 +242,75 @@ func Merge(src []byte, cmd string, install bool) ([]byte, error) {
 type Options struct {
 	Install  bool
 	Settings string
+	// Accounts are other config dirs' settings.json files that get the same entries; a missing one is created on install only.
+	Accounts []string
 	Sync     string
 	Port     int
 	DryRun   bool
 	NoSync   bool
 }
 
+// Run updates the hub settings and every account's, then runs the sync script; the hub may be current while a new account dir is not.
 func Run(o Options, stdout, stderr io.Writer) error {
-	src, err := os.ReadFile(o.Settings)
+	for _, path := range append([]string{o.Settings}, o.Accounts...) {
+		if err := apply(o, path, stdout); err != nil {
+			return err
+		}
+	}
+	if o.DryRun {
+		return nil
+	}
+	return runSync(o, stdout, stderr)
+}
+
+// apply merges the deck's entries into one settings.json, backing up the old body.
+func apply(o Options, path string, stdout io.Writer) error {
+	src, err := os.ReadFile(path)
 	exists := err == nil
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	out, err := Merge(src, Command(o.Port), o.Install)
-	if err != nil {
-		return err
-	}
-	if bytes.Equal(src, out) {
-		// The hub may be current while a newly added account dir still lacks the hooks.
-		fmt.Fprintf(stdout, "%s: already up to date\n", o.Settings)
-		if o.DryRun {
-			return nil
-		}
-		return runSync(o, stdout, stderr)
-	}
-	if o.DryRun {
-		fmt.Fprint(stdout, Diff(o.Settings, string(src), string(out)))
+	if !exists && !o.Install {
 		return nil
 	}
-	target := o.Settings
+	out, err := Merge(src, Command(o.Port), o.Install)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if bytes.Equal(src, out) {
+		fmt.Fprintf(stdout, "%s: already up to date\n", path)
+		return nil
+	}
+	if o.DryRun {
+		fmt.Fprint(stdout, Diff(path, string(src), string(out)))
+		return nil
+	}
+	target := path
 	mode := fs.FileMode(0o644)
 	if exists {
 		// Writing through a symlinked settings.json must update its target, not replace the link.
-		if target, err = filepath.EvalSymlinks(o.Settings); err != nil {
+		if target, err = filepath.EvalSymlinks(path); err != nil {
 			return err
 		}
 		if st, err := os.Stat(target); err == nil {
 			mode = st.Mode().Perm()
 		}
-		bak, err := writeBackup(o.Settings, src, mode)
+		bak, err := writeBackup(path, src, mode)
 		if err != nil {
 			return fmt.Errorf("backup: %w", err)
 		}
 		fmt.Fprintf(stdout, "backup: %s\n", bak)
-	} else if fi, err := os.Lstat(o.Settings); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("%s is a dangling symlink", o.Settings)
+	} else if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		return fmt.Errorf("%s is a dangling symlink", path)
 	}
 	if err := writeAtomic(target, out, mode); err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "wrote %s\n", o.Settings)
-	return runSync(o, stdout, stderr)
+	fmt.Fprintf(stdout, "wrote %s\n", path)
+	return nil
 }
 
-// runSync runs the account sync script that copies the hub's hooks into every account config dir.
+// runSync runs the optional account sync script (skills, plugins and more, beyond the deck's hooks).
 func runSync(o Options, stdout, stderr io.Writer) error {
 	if o.NoSync || o.Sync == "" {
 		return nil

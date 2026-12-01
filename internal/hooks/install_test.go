@@ -278,3 +278,43 @@ func TestInstalled(t *testing.T) {
 		}
 	}
 }
+
+func TestRunWritesAccountSettings(t *testing.T) {
+	dir := t.TempDir()
+	hub := filepath.Join(dir, "hub.json")
+	os.WriteFile(hub, []byte(fixtureSettings), 0o600)
+	kept := filepath.Join(dir, "a", "settings.json")
+	os.MkdirAll(filepath.Dir(kept), 0o700)
+	os.WriteFile(kept, []byte(`{"theme":"dark"}`), 0o600)
+	fresh := filepath.Join(dir, "b", "settings.json")
+	os.MkdirAll(filepath.Dir(fresh), 0o700)
+	untouched := filepath.Join(dir, "c", "settings.json")
+	os.MkdirAll(filepath.Dir(untouched), 0o700)
+
+	var out, errb bytes.Buffer
+	o := Options{Install: true, Settings: hub, Accounts: []string{kept, fresh}, Port: 7777, NoSync: true}
+	if err := Run(o, &out, &errb); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{hub, kept, fresh} {
+		if b, _ := os.ReadFile(p); !Installed(b) {
+			t.Fatalf("%s: hooks missing:\n%s", p, b)
+		}
+	}
+	if b, _ := os.ReadFile(kept); !strings.Contains(string(b), `"theme": "dark"`) {
+		t.Fatalf("other keys lost: %s", b)
+	}
+
+	o.Install, o.Accounts = false, []string{kept, fresh, untouched}
+	if err := Run(o, &out, &errb); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{hub, kept, fresh} {
+		if b, _ := os.ReadFile(p); Installed(b) || strings.Contains(string(b), "X-Deck") {
+			t.Fatalf("%s: hooks left after uninstall:\n%s", p, b)
+		}
+	}
+	if _, err := os.Stat(untouched); err == nil {
+		t.Fatal("uninstall created a settings file")
+	}
+}
