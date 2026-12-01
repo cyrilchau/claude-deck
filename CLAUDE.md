@@ -12,7 +12,7 @@ Docs: `docs/SPEC.md` (scope, API, data model, UI design) · `docs/PLAN.md` (task
 - `make test` / `make lint` / `make check` (check = vet, gofmt, tests, typecheck, eslint, build)
 - `go test -short ./...` skips tmux/git integration tests
 - `make app` — `build/Claude Deck.app` (bundled binary, launcher running `open`, generated icon); `make install-app` copies it to `~/Applications`
-- `claude-deck open [--no-browser] | stop` — on-demand: start a detached server if none answers, open the UI; stop via `POST /api/shutdown`
+- `claude-deck open [--no-browser] | stop` — on-demand: start a detached server if none answers, open the UI in the default browser; stop via `POST /api/shutdown`
 - `claude-deck install | uninstall | status` — optional autostart at login, LaunchAgent `vn.ghn.claude-deck` (re-run `install` after `make build` to ship a new build); `status` also reports an on-demand instance
 - `claude-deck hooks install | uninstall [--dry-run]` — status hooks in `~/.claude/settings.json`, then the account sync script
 

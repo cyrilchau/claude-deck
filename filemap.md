@@ -61,7 +61,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/server.go` — also `RunBackground`: 30s reconcile, Done-card auto-cleanup (1 min, then every 10 min)
 - `internal/store/migrations/0003_session_aliases.sql` — resumed/cleared session ids → deck session
 - `internal/store/migrations/0004_card_subtasks.sql` — `cards.subtasks` (rolled-up sub-tasks, JSON)
-- `internal/launchd/ondemand.go` — `open` (detached `serve`, health wait, Chrome app window) and `stop`
+- `internal/launchd/ondemand.go` — `open` (detached `serve`, health wait, default browser) and `stop`
 - `internal/server/routes_shutdown.go` — `POST /api/shutdown` (202, then cancels the serve context)
 - `web/src/components/StopDeck.tsx` — sidebar "Stop deck" button + confirm; `web/src/lib/stopped.ts` event that `main.tsx` uses to swap in the stopped message
 - `tools/icon/main.go` — generates the 1024px app icon PNG (stdlib only)

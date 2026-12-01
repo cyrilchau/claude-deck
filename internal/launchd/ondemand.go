@@ -12,8 +12,6 @@ import (
 	"time"
 )
 
-const chromeApp = "/Applications/Google Chrome.app"
-
 // startWait bounds how long open and stop wait for health to flip.
 var startWait = 8 * time.Second
 
@@ -34,11 +32,7 @@ func (m *Manager) Open(ctx context.Context, noBrowser bool) error {
 	if noBrowser {
 		return nil
 	}
-	args := []string{url}
-	if _, err := os.Stat(chromeApp); err == nil {
-		args = []string{"-na", "Google Chrome", "--args", "--app=" + url}
-	}
-	if out, err := m.Run(ctx, "open", args...); err != nil {
+	if out, err := m.Run(ctx, "open", url); err != nil {
 		return fmt.Errorf("open %s: %w: %s", url, err, out)
 	}
 	return nil

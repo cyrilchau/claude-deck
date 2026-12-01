@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -56,7 +57,8 @@ func TestOpenWhenRunningDoesNotStart(t *testing.T) {
 	if err := m.Open(context.Background(), false); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "already running") || len(runs) != 1 || !strings.HasPrefix(runs[0], "open ") {
+	want := fmt.Sprintf("open http://localhost:%d", port)
+	if !strings.Contains(out.String(), "already running") || len(runs) != 1 || runs[0] != want {
 		t.Fatalf("out %q runs %v", out.String(), runs)
 	}
 }
