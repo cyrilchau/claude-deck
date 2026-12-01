@@ -69,7 +69,8 @@ Planned layout; tasks update this file as they add or move files.
 - `tools/icon/main.go` — generates the 1024px app icon PNG (stdlib only)
 - `tools/app/Info.plist.in` — app bundle Info.plist template (`@VERSION@`)
 - `build/` — `make app` output (git-ignored)
-- `README.md` — setup, everyday use, features
+- `README.md` — setup, everyday use, features (English)
+- `HUONG-DAN.md` — user guide in Vietnamese: install, accounts, everyday use, troubleshooting
 - `internal/server/routes_chats.go` — `POST /api/chats`, `PATCH|DELETE /api/chats/{key}` (ticket-free chats as local `CHAT-<n>` cards)
 - `internal/store/chats.go` — local chat cards: create (counter-allocated key), rename, delete with their rows
 - `internal/store/migrations/0005_counters.sql` — `counters` (next chat number)

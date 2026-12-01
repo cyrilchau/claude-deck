@@ -5,7 +5,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 ## 1. Goals
 
 - See every assigned, not-done Jira ticket on one board, grouped by Jira status.
-- From a card: pick account + workspace, add context (extra info, files, links), preview the prompt, and launch `claude` running `/savvy-flow:savvy-flow` in one click.
+- From a card: pick account + workspace, add context (extra info, files, links), preview the prompt, and launch `claude` in one click (through `/savvy-flow:savvy-flow` when the account has that plugin).
 - Type into that session from the board (xterm.js), or open it in iTerm (`tmux -CC attach`). Sessions survive a backend restart.
 - Know at a glance which sessions are Running / Waiting for you / Done, with a macOS notification when one starts waiting.
 - Create an adhoc Jira ticket from the board and launch it the same way.
@@ -16,7 +16,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 
 - No multi-user, no remote access, no auth beyond binding to loopback.
 - No Jira editing beyond: create issue (adhoc) and status transition — both only on an explicit confirm click.
-- No settings UI: accounts, workspaces, branch templates and JQL live in `config.json` (seeded with defaults, edited by hand, reloaded on restart). Accounts are also discovered: every logged-in `~/.claude-<name>` dir (its `.claude.json` has `oauthAccount`) not named in `config.json` is an account with id and label `<name>`, rescanned on each lookup so a new login shows up without a restart; `config.json` entries come first and keep their labels. `~/.claude` itself is never an account.
+- No settings UI: accounts, workspaces, branch templates and JQL live in `config.json` (seeded with defaults, edited by hand, reloaded on restart). Accounts are also discovered: every logged-in `~/.claude-<name>` dir (its `.claude.json` has `oauthAccount`) not named in `config.json` is an account with id and label `<name>`, rescanned on each lookup so a new login shows up without a restart; `config.json` entries come first and keep their labels. When no account is configured or discovered, `~/.claude` is offered as `default` (label Default) and launched without `CLAUDE_CONFIG_DIR`, since setting it would move `.claude.json` and ask for a new login; a `config.json` entry with `"configDir": ""` keeps it next to profiles. An empty `defaultAccount` means the first account.
 - No reimplementation of Claude Code: the deck only launches the real `claude` CLI and reads hook events. No transcript parsing beyond what hooks send.
 - No push, no MR creation — that stays inside the Claude sessions.
 - Not cross-platform: macOS only (Keychain via `security`, launchd, osascript, iTerm).
@@ -40,7 +40,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 | Database | `<data>/deck.db` |
 | Launch scripts | `<data>/run/<KEY>-<session-uuid>.sh` |
 | Log | `~/Library/Logs/claude-deck.log` |
-| Card dirs (B5) | `/Users/ghn/Documents/GHN-projects/.cards/<KEY>/` |
+| Card dirs (B5) | `<cardsDir>/<KEY>/`, default `~/claude-deck/cards/<KEY>/` |
 | Knowledge files | `<workspace>/tasks/<KEY>/context/` |
 | Workspace memory | `~/.claude/projects/<path-key>/memory`, path-key = workspace abs path with `/` → `-` |
 
@@ -54,21 +54,15 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
     "keychainService": "claude-deck-jira",
     "jql": "assignee = currentUser() AND (statusCategory != Done OR (status in (Done, Live) AND updated >= -14d)) ORDER BY updated DESC"
   },
-  "accounts": [
-    { "id": "ghn", "label": "GHN", "configDir": "~/.claude-ghn" },
-    { "id": "personal", "label": "Personal", "configDir": "~/.claude-personal" }
-  ],
-  "workspaces": [
-    { "id": "aligno", "path": "/Users/ghn/Documents/GHN-projects/workspace/aligno-workspace", "branchTemplate": "feature/<KEY>-<slug>" },
-    { "id": "bee", "path": "/Users/ghn/Documents/GHN-projects/workspace/bee-workspace", "branchTemplate": "feature/<KEY>-<slug>" },
-    { "id": "candidate", "path": "/Users/ghn/Documents/GHN-projects/workspace/candidate-workspace", "branchTemplate": "feature/<KEY>-<slug>" },
-    { "id": "hrm", "path": "/Users/ghn/Documents/GHN-projects/workspace/hrm-workspace", "branchTemplate": "feature/<KEY>-<slug>" }
-  ],
-  "cardsDir": "/Users/ghn/Documents/GHN-projects/.cards",
-  "defaultAccount": "ghn",
+  "accounts": [],
+  "workspaces": [],
+  "cardsDir": "~/claude-deck/cards",
+  "defaultAccount": "",
   "notify": true
 }
 ```
+
+Accounts are discovered (§2 non-goals) and workspaces are added from the sidebar. An entry looks like `{ "id": "work", "label": "Work", "configDir": "~/.claude-work" }` and `{ "id": "api", "path": "~/code/api-workspace", "branchTemplate": "feature/<KEY>-<slug>" }`. Optional `"savvyFlow": true | false` forces the savvy-flow prefix (§7.2); unset, it follows whether the card's account has the plugin installed.
 
 `<slug>`: summary lower-cased, ASCII-folded (Vietnamese diacritics removed, `đ`→`d`), non-alphanumerics → `-`, trimmed, max 40 chars.
 
@@ -192,7 +186,7 @@ Drawer: account picker (default `defaultAccount`), workspace picker, repos (mult
 2. Write `<data>/run/<KEY>-<uuid>.sh`:
    ```sh
    #!/bin/zsh -il
-   export CLAUDE_CONFIG_DIR='/Users/ghn/.claude-ghn'
+   export CLAUDE_CONFIG_DIR='/Users/you/.claude-work'   # omitted for the default account (~/.claude)
    export CLAUDE_DECK_CARD='BO-1234'
    export CLAUDE_CODE_SCROLL_SPEED='3'
    cd '/path/to/cwd'
@@ -215,7 +209,7 @@ Knowledge:
 - tasks/<KEY>/context/<file>
 - <link>
 ```
-Empty sections are omitted. The launch argument is `"/savvy-flow:savvy-flow " + prompt`.
+Empty sections are omitted. The launch argument is `"/savvy-flow:savvy-flow " + prompt` when `savvyFlow` is true, or unset and the account's `plugins/installed_plugins.json` lists a `savvy-flow@…` plugin; otherwise the prompt alone.
 
 Permission mode: card settings carry `permissionMode` (`cards.permission_mode`, empty = no flag, so the account default applies; otherwise one of `acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk`, `plan`, else 400). When set, launch adds `--permission-mode <mode>` after `-n` (and it shows in the preview command). Resume uses the card's current mode, so switching mode then resuming takes effect. `sessions.permission_mode` records the mode of the last (re)start, then follows the `permission_mode` every hook payload carries (Shift+Tab, plan approval; `default` reads as Ask before edits), so it changes at the next hook event; it is returned on session rows and badges. The card's saved mode does not follow it. UI: a Mode select above the branches offers Auto (default) = empty, Ask before edits = `manual`, Edit automatically = `acceptEdits`, Plan mode = `plan`, Bypass permissions = `bypassPermissions` (`auto` and `dontAsk` are API-only); Bypass shows a red warning and Execute asks to confirm. The terminal toolbar shows a muted chip with the session's current mode label when it is not the default.
 
@@ -226,7 +220,7 @@ Hook command added to `~/.claude/settings.json` (hub) for `SessionStart`, `UserP
 curl -s -m1 -X POST -H 'Content-Type: application/json' -H "X-Deck: ${CLAUDE_DECK_CARD:-none}" --data-binary @- http://localhost:7777/hook >/dev/null 2>&1 || true
 ```
 
-`claude-deck hooks install` merges these entries idempotently (never touches other hooks), then runs `~/.claude/bin/sync-claude-accounts.sh` so every account config dir gets them; the sync runs even when the hub is already current, so a newly added account dir picks them up. The handler matches by payload `session_id`, then by recorded alias. For an unknown id it uses the `X-Deck` card key only for `SessionStart` with source `resume`/`clear`, recording the new id as an alias of the card's open session; every other event from an unknown id (e.g. a nested `claude -p` that inherited `CLAUDE_DECK_CARD`) is ignored with 204.
+`claude-deck hooks install` merges these entries idempotently (never touches other hooks, backs up a changed file) into `~/.claude/settings.json` and into `settings.json` of every existing account dir (created on install when missing; uninstall leaves missing files alone). It then runs the optional `~/.claude/bin/sync-claude-accounts.sh` when present, even when every file was already current. The handler matches by payload `session_id`, then by recorded alias. For an unknown id it uses the `X-Deck` card key only for `SessionStart` with source `resume`/`clear`, recording the new id as an alias of the card's open session; every other event from an unknown id (e.g. a nested `claude -p` that inherited `CLAUDE_DECK_CARD`) is ignored with 204.
 
 | Event | New status |
 |-------|------------|

@@ -2,17 +2,19 @@
 
 A local macOS board for working Jira tickets with Claude Code. Your assigned tickets show up as cards; from a card you compose a prompt and launch a real interactive `claude` session in tmux, streamed live into the browser with xterm.js. One Go binary serves the API and the embedded React UI on `127.0.0.1` only. Run it on demand from the app (or `claude-deck open`) and stop it when you are done; Claude sessions keep running in tmux in between.
 
+Hướng dẫn tiếng Việt: [`HUONG-DAN.md`](HUONG-DAN.md).
+
 ## Requirements
 
 - macOS
 - Go 1.25 and Node 24 (to build)
 - tmux
-- `claude` (Claude Code CLI) on your PATH
+- `claude` (Claude Code CLI), logged in and on the PATH of your login shell
 - iTerm2 (optional, for "Open in iTerm")
 
 ## First-time setup
 
-1. Store your Jira API token in the Keychain (copy the token first; the account is your Jira email):
+1. Store your Jira API token in the Keychain (create it at https://id.atlassian.com/manage-profile/security/api-tokens and copy it first; the account is your Jira email):
 
    ```sh
    security add-generic-password -U -s claude-deck-jira -a <email> -w "$(pbpaste)"
@@ -24,7 +26,7 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
    make app && make install-app
    ```
 
-3. Install the Claude Code status hooks (they report Running/Waiting/Ended back to the deck):
+3. Install the Claude Code status hooks (they report Running/Waiting/Ended back to the deck). They go into `~/.claude/settings.json` and every account dir's `settings.json`, keeping everything else and backing up the old file:
 
    ```sh
    claude-deck hooks install     # add --dry-run to preview the diff
@@ -34,20 +36,33 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
 
 ## Everyday use
 
-- **Start**: open **Claude Deck** from `~/Applications` (or Spotlight), or run `claude-deck open`. It starts the server in the background if it is not running and opens the UI (an app-style Chrome window when Google Chrome is installed, else your default browser). `--no-browser` only starts the server.
+- **Start**: open **Claude Deck** from `~/Applications` (or Spotlight), or run `claude-deck open`. It starts the server in the background if it is not running and opens the UI in your default browser. `--no-browser` only starts the server.
 - **Stop**: the stop button at the bottom of the sidebar ("Stop deck"), or `claude-deck stop`. Running Claude sessions keep going in tmux; reopen the app to see them again.
 - **Autostart at login (optional)**: `claude-deck install` installs a LaunchAgent (`vn.ghn.claude-deck`, KeepAlive) and `claude-deck uninstall` removes it. `claude-deck status` shows the LaunchAgent and whether a deck is running, either under launchd or on demand. While the LaunchAgent is installed, `stop` is undone by launchd restarting the server.
 
+## Accounts
+
+- With only `~/.claude`, the deck offers a **Default** account and runs `claude` without `CLAUDE_CONFIG_DIR`.
+- Every logged-in `~/.claude-<name>` profile is picked up as an account named `<name>`, without a restart. Create one with `CLAUDE_CONFIG_DIR=~/.claude-work claude auth login --email you@example.com`, then run `claude-deck hooks install` again.
+- An account marked **no hooks** has no deck hooks in its settings, so its sessions stay at *Starting*; `claude-deck hooks install` fixes it.
+- `accounts` in `config.json` is optional: use it to rename a profile or to keep Default next to profiles (`{"id": "default", "label": "Default", "configDir": ""}`).
+
+## savvy-flow (optional)
+
+Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's account has the savvy-flow plugin installed, and sends the plain prompt otherwise. Set `"savvyFlow": true` or `false` in `config.json` to force it. The prompt preview shows the exact command.
+
 ## Features
 
-- Board scoped to the current sprint, with a sprint/backlog filter.
+- Board with Todo / Developing / Testing / Done columns, scoped to the current sprint, with a sprint/backlog filter. Execute moves a Todo ticket to Developing; "Ready for test" moves a Developing one on.
 - Tasks only; sub-tasks are rolled up into their parent card.
 - "Needs you" panel listing every session waiting for input.
 - Card panel: compose (repos, branch, extra info), knowledge files, prompt preview, and Execute.
-- Permission mode per card and per new chat (Auto (default), Ask before edits, Edit automatically, Plan mode, Bypass permissions), passed as `claude --permission-mode`; Bypass warns and asks before Execute, and the terminal toolbar shows a non-default mode.
-- Accounts (separate Claude config dirs) and workspaces with repo discovery.
-- tmux-backed sessions with live terminals in the browser.
-- Sessions view with tabs and grid layouts; resume ended sessions, stop running ones.
+- Permission mode per card and per new chat (Auto (default), Ask before edits, Edit automatically, Plan mode, Bypass permissions), passed as `claude --permission-mode`; Bypass warns and asks before Execute, and the terminal toolbar shows the session's current mode as Claude reports it.
+- Execute reads **Restart** while the card has a session: it stops the old one and starts a new one after a confirm.
+- Accounts (see above) and workspaces with repo discovery.
+- tmux-backed sessions with live terminals in the browser: Shift+Enter inserts a newline, the wheel scrolls three lines per notch, and selecting text copies it.
+- Sessions view with tabs and grid layouts. **End session** types `/exit` when Claude waits at an empty prompt; **Stop** kills it at once; **Resume** reopens an ended session; **Delete** removes a card's sessions from the deck (Claude's transcripts stay).
+- Plan review (`#/plan/<KEY>`): when Claude submits a plan, comment on its lines and send the feedback back.
 - Running / Waiting / Ended state via Claude Code hooks, plus macOS notifications when a session waits.
 - Adhoc ticket creation and "Move to…" status transitions, each behind a confirm.
 - Per-card git worktrees so cards run in parallel, with safe cleanup (only clean, pushed worktrees).
@@ -63,8 +78,8 @@ A local macOS board for working Jira tickets with Claude Code. Your assigned tic
 
 - Data dir: `~/Library/Application Support/claude-deck/` (`config.json`, `deck.db`); override with `CLAUDE_DECK_DATA_DIR`.
 - Log: `~/Library/Logs/claude-deck.log` (both `open` and the LaunchAgent append here).
-- Cards dir: `cardsDir` in `config.json` (per-card worktree mirrors).
-- `config.json` keys: `port` (default 7777), `jira` (`baseUrl`, `keychainService`, `jql`), `accounts`, `workspaces` (`id`, `path`, `branchTemplate`), `cardsDir`, `defaultAccount`, `notify`.
+- Cards dir: `cardsDir` in `config.json` (per-card worktrees), default `~/claude-deck/cards`.
+- `config.json` keys: `port` (default 7777), `jira` (`baseUrl`, `keychainService`, `jql`), `accounts` and `defaultAccount` (optional), `workspaces` (`id`, `path`, `branchTemplate`), `cardsDir`, `notify`, `savvyFlow` (optional).
 
 ## Development
 
