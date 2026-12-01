@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -127,6 +128,30 @@ func ours(entry json.RawMessage) bool {
 		}
 	}
 	return false
+}
+
+// Installed reports whether a settings.json body has the deck's entry for every event it subscribes to.
+func Installed(settings []byte) bool {
+	top, err := parseObject(settings)
+	if err != nil {
+		return false
+	}
+	raw, ok := top.get("hooks")
+	if !ok {
+		return false
+	}
+	hooks, err := parseObject(raw)
+	if err != nil {
+		return false
+	}
+	for _, ev := range Events {
+		var list []json.RawMessage
+		raw, ok := hooks.get(ev)
+		if !ok || json.Unmarshal(raw, &list) != nil || !slices.ContainsFunc(list, ours) {
+			return false
+		}
+	}
+	return true
 }
 
 // Merge adds (install) or removes the deck's hook entries in a settings.json body, keeping everything else.

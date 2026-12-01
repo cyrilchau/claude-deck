@@ -22,6 +22,7 @@ type Account struct {
 	ID        string `json:"id"`
 	Label     string `json:"label"`
 	ConfigDir string `json:"configDir"`
+	Email     string `json:"-"` // read from the dir's login, never saved
 }
 
 type Workspace struct {
@@ -40,6 +41,8 @@ type Config struct {
 	Notify         bool        `json:"notify"`
 
 	DataDir string `json:"-"`
+	// Home is scanned for logged-in .claude-<name> account dirs; empty disables discovery.
+	Home string `json:"-"`
 
 	// mu guards Workspaces, which the UI can change while handlers read them.
 	mu sync.RWMutex
@@ -147,14 +150,19 @@ func (c *Config) FindWorkspace(id string) (Workspace, bool) {
 	return Workspace{}, false
 }
 
-// AccountList returns a copy of the configured accounts.
+// AccountList returns the configured accounts, then the discovered ones, each with its login email.
 func (c *Config) AccountList() []Account {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	return append([]Account{}, c.Accounts...)
+	out := make([]Account, 0, len(c.Accounts))
+	for _, a := range c.Accounts {
+		a.Email, _ = loginEmail(a.ConfigDir)
+		out = append(out, a)
+	}
+	return append(out, c.discovered()...)
 }
 
-// FindAccount looks up id, falling back to DefaultAccount when id is empty.
+// FindAccount looks up id among configured then discovered accounts, falling back to DefaultAccount when id is empty.
 func (c *Config) FindAccount(id string) (Account, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -162,6 +170,11 @@ func (c *Config) FindAccount(id string) (Account, bool) {
 		id = c.DefaultAccount
 	}
 	for _, a := range c.Accounts {
+		if a.ID == id {
+			return a, true
+		}
+	}
+	for _, a := range c.discovered() {
 		if a.ID == id {
 			return a, true
 		}

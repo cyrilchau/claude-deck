@@ -3,8 +3,11 @@ package server
 import (
 	"context"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"claude-deck/internal/config"
+	"claude-deck/internal/hooks"
 	"claude-deck/internal/workspace"
 )
 
@@ -22,14 +25,32 @@ type workspaceView struct {
 	Error          string           `json:"error,omitempty"`
 }
 
+type accountView struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Email string `json:"email,omitempty"`
+	// Hooks is false until the dir's settings.json carries the deck's hooks, without which its sessions never leave "starting".
+	Hooks bool `json:"hooks"`
+}
+
+func viewAccount(a config.Account) accountView {
+	b, _ := os.ReadFile(filepath.Join(a.ConfigDir, "settings.json"))
+	return accountView{ID: a.ID, Label: a.Label, Email: a.Email, Hooks: hooks.Installed(b)}
+}
+
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	list := s.Config.WorkspaceList()
 	wss := make([]workspaceView, 0, len(list))
 	for _, ws := range list {
 		wss = append(wss, viewWorkspace(r.Context(), ws))
 	}
+	accts := s.Config.AccountList()
+	views := make([]accountView, 0, len(accts))
+	for _, a := range accts {
+		views = append(views, viewAccount(a))
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"accounts":       s.Config.AccountList(),
+		"accounts":       views,
 		"workspaces":     wss,
 		"defaultAccount": s.Config.DefaultAccount,
 	})

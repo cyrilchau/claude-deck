@@ -262,3 +262,19 @@ func TestRunSyncsWhenHubIsUpToDate(t *testing.T) {
 		}
 	}
 }
+
+func TestInstalled(t *testing.T) {
+	full, err := Merge([]byte(fixtureSettings), Command(7777), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Installed(full) {
+		t.Fatal("installed settings not recognised")
+	}
+	partial := strings.Replace(string(full), `"Stop"`, `"StopX"`, 1)
+	for name, body := range map[string]string{"empty": "", "no hooks": fixtureSettings, "missing an event": partial, "not json": "{"} {
+		if Installed([]byte(body)) {
+			t.Fatalf("%s: reported installed", name)
+		}
+	}
+}

@@ -163,7 +163,9 @@ export interface CleanupReport {
 export interface Account {
   id: string
   label: string
-  configDir: string
+  email?: string
+  /** False until the account's settings.json has the deck's hooks; its sessions never leave Starting without them. */
+  hooks: boolean
 }
 
 export interface Repo {

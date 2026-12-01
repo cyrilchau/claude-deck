@@ -1,0 +1,47 @@
+package server
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"claude-deck/internal/hooks"
+)
+
+func TestConfigAccounts(t *testing.T) {
+	f := newFixture(t, false)
+	os.WriteFile(filepath.Join(f.cfgDir, ".claude.json"), []byte(`{"oauthAccount":{"emailAddress":"acct@x.test"}}`), 0o600)
+	settings, err := hooks.Merge(nil, hooks.Command(7777), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(f.cfgDir, "settings.json"), settings, 0o600)
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, ".claude-new"), 0o700)
+	os.WriteFile(filepath.Join(home, ".claude-new", ".claude.json"), []byte(`{"oauthAccount":{"emailAddress":"new@x.test"}}`), 0o600)
+	f.s.Config.Home = home
+
+	code, cfg := f.json(t, "GET", "/api/config", nil)
+	if code != 200 {
+		t.Fatalf("config %d %v", code, cfg)
+	}
+	accts := cfg["accounts"].([]any)
+	if len(accts) != 2 {
+		t.Fatalf("accounts = %v", accts)
+	}
+	want := []map[string]any{
+		{"id": "acct", "label": "A", "email": "acct@x.test", "hooks": true},
+		{"id": "new", "label": "new", "email": "new@x.test", "hooks": false},
+	}
+	for i, w := range want {
+		got := accts[i].(map[string]any)
+		if len(got) != len(w) {
+			t.Fatalf("account %d fields = %v", i, got)
+		}
+		for k, v := range w {
+			if got[k] != v {
+				t.Fatalf("account %d %s = %v, want %v", i, k, got[k], v)
+			}
+		}
+	}
+}

@@ -8,7 +8,7 @@ import { Icon } from '../../components/Icon'
 import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
 import { bypassMode, bypassWarning } from '../../lib/permissionMode'
 import { closeCard, reviewHref } from '../../lib/route'
-import { workspaceColor } from '../../lib/workspace'
+import { accountOption, workspaceColor } from '../../lib/workspace'
 import { ErrorBanner } from '../board/ErrorBanner'
 import { TerminalPane } from '../terminal/TerminalPane'
 import { useApplySession } from '../../api/useApplySession'
@@ -18,6 +18,7 @@ import { boardColumnOf, moveOnBoard } from '../board/moveCard'
 import { ReadyForTest } from '../board/ReadyForTest'
 import { DeleteSessionsDialog } from '../sessions/DeleteSessionsDialog'
 import { showToast } from '../../lib/toast'
+import { NoHooksNote } from '../../components/NoHooksNote'
 import { SessionState } from './SessionState'
 import { useCardDraft } from './useCardDraft'
 
@@ -215,12 +216,13 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
                       >
                         {missingAccount && <option value={draft.accountId}>Pick an account</option>}
                         {cfg.accounts.map((a) => (
-                          <option key={a.id} value={a.id}>{a.label || a.id}</option>
+                          <option key={a.id} value={a.id} title={a.email}>{accountOption(a)}</option>
                         ))}
                       </select>
                       <Icon name="chev" size={14} className="chev" />
                     </span>
                     {showRequired && missingAccount && <span className="err">Required</span>}
+                    {cfg.accounts.find((a) => a.id === draft.accountId)?.hooks === false && <NoHooksNote />}
                   </>
                 )
               ) : (

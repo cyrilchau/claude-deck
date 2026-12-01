@@ -5,7 +5,7 @@ import { AddWorkspaceDialog } from '../features/workspaces/AddWorkspaceDialog'
 import { WorkspaceRow } from '../features/workspaces/WorkspaceRow'
 import type { Auth } from '../api/types'
 import { sessionsHref, type View } from '../lib/route'
-import { workspaceColor } from '../lib/workspace'
+import { noHooksHint, workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
 import { StopDeck } from './StopDeck'
 
@@ -74,9 +74,13 @@ export function Sidebar({ auth, ticketCount, view }: {
         <>
           <h4>Accounts</h4>
           {cfg.accounts.map((a) => (
-            <div className="ws" key={a.id}>
+            <div className="ws" key={a.id} title={a.email}>
               <span className="name">{a.label || a.id}</span>
-              <span className="count">{byAccount.get(a.id) ?? 0} live</span>
+              {a.hooks ? (
+                <span className="count">{byAccount.get(a.id) ?? 0} live</span>
+              ) : (
+                <span className="count warn" title={noHooksHint}>no hooks</span>
+              )}
             </div>
           ))}
         </>

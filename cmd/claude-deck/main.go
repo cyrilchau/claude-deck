@@ -136,6 +136,9 @@ func serve(log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	if cfg.Home, err = os.UserHomeDir(); err != nil {
+		return err
+	}
 	st, err := store.Open(cfg.DBPath())
 	if err != nil {
 		return fmt.Errorf("open store: %w", err)

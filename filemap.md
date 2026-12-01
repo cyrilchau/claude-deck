@@ -4,6 +4,7 @@ Planned layout; tasks update this file as they add or move files.
 
 - `cmd/claude-deck/main.go` — entry point and subcommands (`serve`, `open`, `stop`, `hooks install`, `install`, `uninstall`, `status`)
 - `internal/config/` — `config.json` load/seed, paths (data dir, log, cards dir)
+- `internal/config/accounts.go` — discovery of logged-in `~/.claude-<name>` account dirs and their login email
 - `internal/store/` — SQLite open, migrations runner, queries
 - `internal/store/migrations/` — numbered SQL migrations (`0001_init.sql` = full schema)
 - `internal/server/` — HTTP server, middleware (host check, `X-Deck`), SPA embed, `routes_<area>.go` self-registering routes (`health`, `auth`, `board`, `cards`, `events`)
@@ -41,7 +42,8 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/terminal/` — Terminal (xterm + WS bridge, reconnect), TerminalPane (toolbar, Stop/Resume, empty state)
 - `web/src/api/useApplySession.ts` — applies session results to the query cache
 - `web/src/components/ConfirmDialog.tsx` — confirm modal
-- `web/src/lib/workspace.ts` — workspace colours, account labels
+- `web/src/lib/workspace.ts` — workspace colours, account labels, account picker text and the no-hooks hint
+- `web/src/components/NoHooksNote.tsx` — warning under an account picker when the account lacks the deck's hooks
 - `internal/hooks/` — `hooks.go` (`/hook` handler, state machine, osascript notifier), `install.go` + `diff.go` (`hooks install|uninstall`: merge, backup, dry-run diff, sync)
 - `internal/server/routes_hook.go` — `POST /hook`
 - `internal/store/hooks.go` — capped `hook_events`, latest open session lookup

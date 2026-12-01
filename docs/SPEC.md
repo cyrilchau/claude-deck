@@ -16,7 +16,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 
 - No multi-user, no remote access, no auth beyond binding to loopback.
 - No Jira editing beyond: create issue (adhoc) and status transition — both only on an explicit confirm click.
-- No settings UI: accounts, workspaces, branch templates and JQL live in `config.json` (seeded with defaults, edited by hand, reloaded on restart).
+- No settings UI: accounts, workspaces, branch templates and JQL live in `config.json` (seeded with defaults, edited by hand, reloaded on restart). Accounts are also discovered: every logged-in `~/.claude-<name>` dir (its `.claude.json` has `oauthAccount`) not named in `config.json` is an account with id and label `<name>`, rescanned on each lookup so a new login shows up without a restart; `config.json` entries come first and keep their labels. `~/.claude` itself is never an account.
 - No reimplementation of Claude Code: the deck only launches the real `claude` CLI and reads hook events. No transcript parsing beyond what hooks send.
 - No push, no MR creation — that stays inside the Claude sessions.
 - Not cross-platform: macOS only (Keychain via `security`, launchd, osascript, iTerm).
@@ -109,7 +109,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `GET /api/auth` | B1 | Keychain + `/myself` check → `{ok, email, displayName, accountId}` or `{ok:false, reason}` |
 | `GET /api/board` | B1 | Issues from the JQL, grouped into status columns, each with its card's session badge |
 | `GET /api/cards/{key}` | B1 | Issue details (description as text), card settings, sessions, knowledge |
-| `GET /api/config` | B2 | Accounts, workspaces (with discovered repos), defaults |
+| `GET /api/config` | B2 | Accounts `{id, label, email?, hooks}` (`hooks` = the dir's `settings.json` has the deck's entry for every subscribed event), workspaces (with discovered repos), defaults |
 | `PUT /api/cards/{key}` | B2 | Save card settings (account, workspace, repos, base branch, extra info, links, permission mode) |
 | `POST /api/cards/{key}/knowledge` | B2 | Multipart upload → `<workspace>/tasks/<KEY>/context/<file>` |
 | `DELETE /api/cards/{key}/knowledge/{id}` | B2 | Remove a knowledge entry (and the copied file) |
@@ -273,7 +273,7 @@ A chat is a ticket-free session in a workspace, stored as a local card: key `CHA
 Source of truth: `docs/design/mockup.html` (open it in a browser; the pill at the bottom switches views). Implement its tokens, layout and components in React; copy CSS values from it rather than inventing new ones. References it was built from (Mobbin): incident.io and hilos boards, Plain and Lightfield side panels, Devin and Cursor session/terminal layouts.
 
 - **Look**: light, quiet, neutral (Geist + Geist Mono, bundled via the `geist` npm package or `@fontsource/geist*`, no network fonts). Colour is reserved for session state: Running blue, Waiting amber, Ended green, no session = nothing. Terminals are dark panels.
-- **Shell**: 224px sidebar (My tickets, Sessions with "N need you", workspaces with counts, accounts with live counts, Jira connection at the bottom) + main area with a 48px toolbar.
+- **Shell**: 224px sidebar (My tickets, Sessions with "N need you", workspaces with counts, accounts with live counts (login email as tooltip; "no hooks" instead of the count for an account whose settings lack the deck's hooks, with a hint to run `claude-deck hooks install`; the account pickers in Compose and New chat flag it too), Jira connection at the bottom) + main area with a 48px toolbar.
 - **Board**: "Needs you" panel above the columns listing every waiting session (key, title, what Claude asks, workspace/account tags, age, Open). Columns per Jira status with a status icon and count; cards show type icon + key, session state pill (top-right), 2-line title, then workspace/account tags or priority, and age.
 - **Card panel**: slides over the board from the right. Narrow (620px) = ticket header, properties (Status, Session, Account, Workspace, Branch), tabs Overview / Compose. With a live or ended session it widens to ~1040px and shows the terminal on the right with a toolbar (state, tmux name, mode, Plan, Stop/Resume); Review and Open in iTerm live only in the Sessions view toolbar, since the panel header already has Review and Open in Terminal. Compose: repo chips, root + ticket branch, extra info, knowledge list + drop zone, prompt preview, sticky Execute.
 - **Sessions**: left list grouped Needs you / Running / Ended (ended rows offer Resume); right a dark area with one tab per open session and a Tabs / Grid toggle (grid = `repeat(auto-fit, minmax(420px, 1fr))` of live terminals).

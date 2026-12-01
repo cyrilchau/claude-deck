@@ -5,6 +5,8 @@ import { useConfig } from '../../api/queries'
 import type { ChatCreated } from '../../api/types'
 import { bypassMode, bypassWarning, permissionModes } from '../../lib/permissionMode'
 import { selectSession } from '../../lib/route'
+import { accountOption } from '../../lib/workspace'
+import { NoHooksNote } from '../../components/NoHooksNote'
 
 export function NewChatDialog({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient()
@@ -86,9 +88,10 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
             <label htmlFor="nc-acct">Account</label>
             <select id="nc-acct" className="input" value={account} onChange={(e) => setAccount(e.target.value)}>
               {accounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.label || a.id}</option>
+                <option key={a.id} value={a.id} title={a.email}>{accountOption(a)}</option>
               ))}
             </select>
+            {accounts.find((a) => a.id === account)?.hooks === false && <NoHooksNote />}
           </div>
         </div>
         <div className="field">
