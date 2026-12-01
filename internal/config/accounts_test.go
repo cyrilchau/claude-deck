@@ -74,3 +74,41 @@ func TestAccountEmailIsNeverSaved(t *testing.T) {
 		t.Fatalf("marshal = %s %v", b, err)
 	}
 }
+
+func TestDefaultAccountOnlyWithoutOthers(t *testing.T) {
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(login("me@x.test")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := &Config{Home: home}
+	got := c.AccountList()
+	if len(got) != 1 || got[0].ID != DefaultAccountID || got[0].Email != "me@x.test" || got[0].ConfigDir != "" ||
+		got[0].Dir(home) != filepath.Join(home, ".claude") {
+		t.Fatalf("accounts = %+v", got)
+	}
+	if a, ok := c.FindAccount(""); !ok || a.ID != DefaultAccountID {
+		t.Fatalf("FindAccount('') = %+v %v", a, ok)
+	}
+
+	writeConfigDir(t, filepath.Join(home, ".claude-work"), login("w@x.test"))
+	if got := c.AccountList(); len(got) != 1 || got[0].ID != "work" {
+		t.Fatalf("with a profile = %+v", got)
+	}
+	if a, ok := c.FindAccount(""); !ok || a.ID != "work" {
+		t.Fatalf("FindAccount('') with a profile = %+v %v", a, ok)
+	}
+	if _, ok := c.FindAccount(DefaultAccountID); ok {
+		t.Fatal("default offered next to a profile")
+	}
+}
+
+func TestDefaultsArePortable(t *testing.T) {
+	d := Defaults()
+	b, err := json.Marshal(&d)
+	if err != nil || strings.Contains(string(b), "/Users/") {
+		t.Fatalf("defaults = %s %v", b, err)
+	}
+	if len(d.Accounts) != 0 || len(d.Workspaces) != 0 || d.DefaultAccount != "" || d.CardsDir != "~/claude-deck/cards" {
+		t.Fatalf("defaults = %+v %+v %q %q", d.Accounts, d.Workspaces, d.DefaultAccount, d.CardsDir)
+	}
+}

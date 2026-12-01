@@ -369,7 +369,11 @@ func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.A
 		return "", http.StatusInternalServerError, err
 	}
 	// xterm.js sends one wheel report per notch, so fullscreen claude would scroll one line per notch.
-	env := map[string]string{"CLAUDE_CONFIG_DIR": acct.ConfigDir, "CLAUDE_DECK_CARD": key, "CLAUDE_CODE_SCROLL_SPEED": "3"}
+	env := map[string]string{"CLAUDE_DECK_CARD": key, "CLAUDE_CODE_SCROLL_SPEED": "3"}
+	// ~/.claude runs without CLAUDE_CONFIG_DIR: setting it moves .claude.json and asks for a new login.
+	if acct.ConfigDir != "" {
+		env["CLAUDE_CONFIG_DIR"] = acct.ConfigDir
+	}
 	script, err := tmux.WriteScript(s.Config.DataDir, key, scriptID, env, cwd, argv)
 	if err != nil {
 		return "", http.StatusInternalServerError, err

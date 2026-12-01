@@ -11,9 +11,37 @@ import (
 // accountName is the part after ".claude-" that a discovered account takes as its id and label.
 var accountName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$`)
 
-// loginEmail reads the Claude login stored in a config dir; ok is false when the dir holds no login.
-func loginEmail(dir string) (email string, ok bool) {
-	b, err := os.ReadFile(filepath.Join(dir, ".claude.json"))
+// DefaultAccountID names ~/.claude, offered only when no other account exists.
+const DefaultAccountID = "default"
+
+// Dir is the account's Claude config dir; an empty ConfigDir is ~/.claude, run without CLAUDE_CONFIG_DIR.
+func (a Account) Dir(home string) string {
+	if a.ConfigDir != "" {
+		return a.ConfigDir
+	}
+	return filepath.Join(home, ".claude")
+}
+
+// loginFile is where Claude keeps the account's login: ~/.claude.json for ~/.claude, else inside the dir.
+func (a Account) loginFile(home string) string {
+	if a.ConfigDir == "" {
+		return filepath.Join(home, ".claude.json")
+	}
+	return filepath.Join(a.ConfigDir, ".claude.json")
+}
+
+// accounts lists configured then discovered accounts, or ~/.claude alone when there are none; the caller holds mu.
+func (c *Config) accounts() []Account {
+	out := append(append([]Account{}, c.Accounts...), c.discovered()...)
+	if len(out) == 0 && c.Home != "" {
+		out = append(out, Account{ID: DefaultAccountID, Label: "Default"})
+	}
+	return out
+}
+
+// loginEmail reads the Claude login in a .claude.json file; ok is false when it holds no login.
+func loginEmail(file string) (email string, ok bool) {
+	b, err := os.ReadFile(file)
 	if err != nil {
 		return "", false
 	}
@@ -53,7 +81,7 @@ func (c *Config) discovered() []Account {
 		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 			continue
 		}
-		email, ok := loginEmail(dir)
+		email, ok := loginEmail(filepath.Join(dir, ".claude.json"))
 		if !ok {
 			continue
 		}

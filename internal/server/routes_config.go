@@ -33,8 +33,8 @@ type accountView struct {
 	Hooks bool `json:"hooks"`
 }
 
-func viewAccount(a config.Account) accountView {
-	b, _ := os.ReadFile(filepath.Join(a.ConfigDir, "settings.json"))
+func viewAccount(a config.Account, home string) accountView {
+	b, _ := os.ReadFile(filepath.Join(a.Dir(home), "settings.json"))
 	return accountView{ID: a.ID, Label: a.Label, Email: a.Email, Hooks: hooks.Installed(b)}
 }
 
@@ -47,7 +47,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	accts := s.Config.AccountList()
 	views := make([]accountView, 0, len(accts))
 	for _, a := range accts {
-		views = append(views, viewAccount(a))
+		views = append(views, viewAccount(a, s.Config.Home))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"accounts":       views,

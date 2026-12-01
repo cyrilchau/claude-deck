@@ -48,9 +48,8 @@ type Config struct {
 	mu sync.RWMutex
 }
 
+// Defaults seed a new config.json; accounts are discovered and workspaces are added from the sidebar.
 func Defaults() Config {
-	const ws = "/Users/ghn/Documents/GHN-projects/workspace/"
-	const tmpl = "feature/<KEY>-<slug>"
 	return Config{
 		Port: 7777,
 		Jira: Jira{
@@ -58,19 +57,10 @@ func Defaults() Config {
 			KeychainService: "claude-deck-jira",
 			JQL:             "assignee = currentUser() AND (statusCategory != Done OR (status in (Done, Live) AND updated >= -14d)) ORDER BY updated DESC",
 		},
-		Accounts: []Account{
-			{ID: "ghn", Label: "GHN", ConfigDir: "~/.claude-ghn"},
-			{ID: "personal", Label: "Personal", ConfigDir: "~/.claude-personal"},
-		},
-		Workspaces: []Workspace{
-			{ID: "aligno", Path: ws + "aligno-workspace", BranchTemplate: tmpl},
-			{ID: "bee", Path: ws + "bee-workspace", BranchTemplate: tmpl},
-			{ID: "candidate", Path: ws + "candidate-workspace", BranchTemplate: tmpl},
-			{ID: "hrm", Path: ws + "hrm-workspace", BranchTemplate: tmpl},
-		},
-		CardsDir:       "/Users/ghn/Documents/GHN-projects/.cards",
-		DefaultAccount: "ghn",
-		Notify:         true,
+		Accounts:   []Account{},
+		Workspaces: []Workspace{},
+		CardsDir:   "~/claude-deck/cards",
+		Notify:     true,
 	}
 }
 
@@ -154,28 +144,22 @@ func (c *Config) FindWorkspace(id string) (Workspace, bool) {
 func (c *Config) AccountList() []Account {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	out := make([]Account, 0, len(c.Accounts))
-	for _, a := range c.Accounts {
-		a.Email, _ = loginEmail(a.ConfigDir)
-		out = append(out, a)
+	out := c.accounts()
+	for i := range out {
+		out[i].Email, _ = loginEmail(out[i].loginFile(c.Home))
 	}
-	return append(out, c.discovered()...)
+	return out
 }
 
-// FindAccount looks up id among configured then discovered accounts, falling back to DefaultAccount when id is empty.
+// FindAccount looks up id; an empty id means DefaultAccount, or the first account when that is empty too.
 func (c *Config) FindAccount(id string) (Account, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	if id == "" {
 		id = c.DefaultAccount
 	}
-	for _, a := range c.Accounts {
-		if a.ID == id {
-			return a, true
-		}
-	}
-	for _, a := range c.discovered() {
-		if a.ID == id {
+	for _, a := range c.accounts() {
+		if id == "" || a.ID == id {
 			return a, true
 		}
 	}
