@@ -302,6 +302,8 @@ func apply(o Options, path string, stdout io.Writer) error {
 		fmt.Fprintf(stdout, "backup: %s\n", bak)
 	} else if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
 		return fmt.Errorf("%s is a dangling symlink", path)
+	} else if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
 	}
 	if err := writeAtomic(target, out, mode); err != nil {
 		return err

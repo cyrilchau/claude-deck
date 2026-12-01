@@ -88,8 +88,15 @@ func Load(dataDir string) (*Config, error) {
 	b, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		out, _ := json.MarshalIndent(&cfg, "", "  ")
-		if err := os.WriteFile(path, append(out, '\n'), 0o600); err != nil {
+		// Unescaped, so the JQL's ">=" stays readable for hand edits.
+		var out bytes.Buffer
+		enc := json.NewEncoder(&out)
+		enc.SetEscapeHTML(false)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(&cfg); err != nil {
+			return nil, err
+		}
+		if err := os.WriteFile(path, out.Bytes(), 0o600); err != nil {
 			return nil, err
 		}
 	case err != nil:

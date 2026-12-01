@@ -112,3 +112,14 @@ func TestDefaultsArePortable(t *testing.T) {
 		t.Fatalf("defaults = %+v %+v %q %q", d.Accounts, d.Workspaces, d.DefaultAccount, d.CardsDir)
 	}
 }
+
+func TestLoadSeedsReadableConfig(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Load(dir); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil || strings.Contains(string(b), "\\u00") || !strings.Contains(string(b), ">= -14d") {
+		t.Fatalf("seeded config = %s %v", b, err)
+	}
+}

@@ -318,3 +318,14 @@ func TestRunWritesAccountSettings(t *testing.T) {
 		t.Fatal("uninstall created a settings file")
 	}
 }
+
+func TestRunCreatesMissingHubDir(t *testing.T) {
+	hub := filepath.Join(t.TempDir(), "never-ran-claude", "settings.json")
+	var out, errb bytes.Buffer
+	if err := Run(Options{Install: true, Settings: hub, Port: 7777, NoSync: true}, &out, &errb); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(hub); !Installed(b) {
+		t.Fatalf("hub = %s", b)
+	}
+}
