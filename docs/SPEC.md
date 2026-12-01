@@ -28,7 +28,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 | Backend | Go 1.25, `net/http` (1.22+ `ServeMux` patterns), `github.com/creack/pty` v1.1.x, `github.com/coder/websocket` v1.8.x, `modernc.org/sqlite` (pure Go, no cgo), `github.com/google/uuid` |
 | Frontend | React 19 + Vite 7 + TypeScript 5.x, `@tanstack/react-query` v5, `@xterm/xterm` v5 + `@xterm/addon-fit`, Tailwind CSS v4 (`@tailwindcss/vite`) |
 | Packaging | `web/` builds into `internal/server/dist/`, embedded with `go:embed`; one binary `bin/claude-deck` |
-| Runtime | `localhost:7777` (bind `127.0.0.1` only), launchd agent `vn.ghn.claude-deck` |
+| Runtime | `localhost:7777` (bind `127.0.0.1` only), launchd agent `local.claude-deck` |
 | External | tmux 3.8, `claude` 2.1.x (`~/.local/bin/claude`), `security`, `osascript`, `git` |
 
 ## 4. Paths
@@ -92,7 +92,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `hooks` | `POST /hook` handler, status state machine, macOS notifier |
 | `events` | In-process pub/sub → SSE stream `/api/events` |
 | `isolation` | Card dir, `git worktree add`, symlinks, safe cleanup (B5) |
-| `launchd` | `install` / `uninstall` subcommands writing `~/Library/LaunchAgents/vn.ghn.claude-deck.plist` (B6) |
+| `launchd` | `install` / `uninstall` subcommands writing `~/Library/LaunchAgents/local.claude-deck.plist` (B6) |
 | `server` | Routes, middleware (host check, mutation header), embedded UI |
 
 ### HTTP API (all JSON)
@@ -276,7 +276,7 @@ Source of truth: `docs/design/mockup.html` (open it in a browser; the pill at th
 - Motion only for the panel slide (160ms) and nothing else; respect `prefers-reduced-motion`.
 
 ## 10. Workspace management
-Workspaces can be added, edited and removed from the UI; claude-deck rewrites only the `workspaces` key of `config.json` (atomic temp file + rename). API: `POST /api/workspaces/preview` `{path}`, `GET /api/workspaces/suggestions`, `POST /api/workspaces` `{path, id?, branchTemplate?}` → 201 `{workspace, warning?}`, `PATCH /api/workspaces/{id}` `{branchTemplate}`, `DELETE /api/workspaces/{id}` → 204, or 409 while sessions are live. SSE event `config` refreshes pickers. A card whose workspace was removed gets a 400 on preview/execute asking to pick another.
+Workspaces can be added, edited and removed from the UI; claude-deck rewrites only the `workspaces` key of `config.json` (atomic temp file + rename). API: `POST /api/workspaces/preview` `{path}`, `GET /api/workspaces/suggestions` (sibling dirs of configured workspaces that hold repos), `POST /api/workspaces` `{path, id?, branchTemplate?}` → 201 `{workspace, warning?}`, `PATCH /api/workspaces/{id}` `{branchTemplate}`, `DELETE /api/workspaces/{id}` → 204, or 409 while sessions are live. SSE event `config` refreshes pickers. A card whose workspace was removed gets a 400 on preview/execute asking to pick another.
 
 ## 11. Review and open
 **Review** (`GET /api/cards/{key}/review`, package `internal/review`, read-only git with `GIT_OPTIONAL_LOCKS=0`): for each repo in the card's settings (none → `{repos: [], note}`), the working dir is its worktree in the card dir if present, else the repo's real path; base = `origin/<baseBranch>` if that ref exists, else `<baseBranch>`; ticket branch = saved branch or the workspace template. When the working dir is on the ticket branch the diff runs from `merge-base(base, HEAD)` to the working tree (staged + unstaged) plus untracked files (`ls-files --others --exclude-standard`, shown as added); otherwise `merge-base..ticket` only, with a note that uncommitted changes are not shown. A missing ticket or base branch yields a note and no files. Per repo: branch, base, merge base, ahead/behind, `uncommitted`, up to 100 commits (`base..ticket`) and files `{path, oldPath?, status A|M|D|R, additions, deletions, binary, truncated, patch}` from `git diff --numstat` + `git diff -M --unified=3` split per file on `diff --git`; patches are capped at 200 KB per file and 3 MB per repo. **Send** pastes the message as one bracketed paste (`load-buffer` → `paste-buffer -p -d` → `send-keys Enter`), refuses with 409 unless `deck-<KEY>` is alive, and records it in `prompts` with command `review`. **UI** `#/review/<KEY>` in the main area: header (Back to card, Refresh, Open in VS Code for the repo), repo tabs, summary + collapsible commits, file list (status, path, +/−, Viewed) beside unified diffs; clicking a line number adds a line comment; comments, the general comment and Viewed marks live in localStorage per card; "Send to Claude" builds `Review comments for <KEY>:` / `- <repo>/<path>:<line> — <comment>` / general comment / `Please address these.`

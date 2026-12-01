@@ -34,7 +34,7 @@ func TestPlist(t *testing.T) {
 	}
 	out := string(Plist(p, jobPath))
 	for _, want := range []string{
-		"<key>Label</key>\n\t<string>vn.ghn.claude-deck</string>",
+		"<key>Label</key>\n\t<string>local.claude-deck</string>",
 		"<array>\n\t\t<string>/Users/u/.local/bin/claude-deck</string>\n\t\t<string>serve</string>\n\t</array>",
 		"<key>RunAtLoad</key>\n\t<true/>",
 		"<key>KeepAlive</key>\n\t<true/>",

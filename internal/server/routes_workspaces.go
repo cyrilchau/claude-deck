@@ -20,9 +20,6 @@ const (
 	maxSuggestions        = 20
 )
 
-// suggestRoot is scanned for workspace suggestions besides the parents of configured workspaces; var for tests.
-var suggestRoot = "~/Documents/GHN-projects/workspace"
-
 var workspaceIDRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 func init() {
@@ -135,7 +132,6 @@ func (s *Server) handleWorkspaceSuggestions(w http.ResponseWriter, r *http.Reque
 		configured[realPath(ws.Path)] = true
 		parents[filepath.Dir(ws.Path)] = true
 	}
-	parents[config.ExpandHome(suggestRoot)] = true
 	dirs := make([]string, 0, len(parents))
 	for p := range parents {
 		dirs = append(dirs, p)

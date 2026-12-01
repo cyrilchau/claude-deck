@@ -124,11 +124,6 @@ func TestWorkspaceSuggestions(t *testing.T) {
 	sibling := repoDir(t, filepath.Dir(f.ws), "sib-workspace", 2)
 	repoDir(t, filepath.Dir(f.ws), "no-repos", 0)
 	repoDir(t, filepath.Dir(f.ws), ".hidden", 1)
-	root := t.TempDir()
-	old := suggestRoot
-	suggestRoot = root
-	t.Cleanup(func() { suggestRoot = old })
-	child := repoDir(t, root, "child", 1)
 
 	code, out := f.json(t, "GET", "/api/workspaces/suggestions", nil)
 	if code != 200 {
@@ -139,7 +134,7 @@ func TestWorkspaceSuggestions(t *testing.T) {
 		m := s.(map[string]any)
 		got[m["path"].(string)] = m["repoCount"].(float64)
 	}
-	if len(got) != 2 || got[sibling] != 2 || got[child] != 1 {
+	if len(got) != 1 || got[sibling] != 2 {
 		t.Fatalf("suggestions %v", got)
 	}
 }

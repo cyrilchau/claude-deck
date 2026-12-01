@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const Label = "vn.ghn.claude-deck"
+const Label = "local.claude-deck"
 
 // systemPath always ends the job's PATH.
 var systemPath = []string{"/usr/bin", "/bin", "/usr/sbin", "/sbin"}

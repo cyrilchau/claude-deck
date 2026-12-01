@@ -38,7 +38,7 @@ Hướng dẫn tiếng Việt: [`HUONG-DAN.md`](HUONG-DAN.md).
 
 - **Start**: open **Claude Deck** from `~/Applications` (or Spotlight), or run `claude-deck open`. It starts the server in the background if it is not running and opens the UI in your default browser. `--no-browser` only starts the server.
 - **Stop**: the stop button at the bottom of the sidebar ("Stop deck"), or `claude-deck stop`. Running Claude sessions keep going in tmux; reopen the app to see them again.
-- **Autostart at login (optional)**: `claude-deck install` installs a LaunchAgent (`vn.ghn.claude-deck`, KeepAlive) and `claude-deck uninstall` removes it. `claude-deck status` shows the LaunchAgent and whether a deck is running, either under launchd or on demand. While the LaunchAgent is installed, `stop` is undone by launchd restarting the server.
+- **Autostart at login (optional)**: `claude-deck install` installs a LaunchAgent (`local.claude-deck`, KeepAlive) and `claude-deck uninstall` removes it. `claude-deck status` shows the LaunchAgent and whether a deck is running, either under launchd or on demand. While the LaunchAgent is installed, `stop` is undone by launchd restarting the server.
 
 ## Accounts
 

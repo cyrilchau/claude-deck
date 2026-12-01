@@ -7,7 +7,7 @@
 	<key>CFBundleDisplayName</key>
 	<string>Claude Deck</string>
 	<key>CFBundleIdentifier</key>
-	<string>vn.ghn.claude-deck.app</string>
+	<string>local.claude-deck.app</string>
 	<key>CFBundleExecutable</key>
 	<string>claude-deck-launcher</string>
 	<key>CFBundleIconFile</key>
