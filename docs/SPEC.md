@@ -121,7 +121,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `DELETE /api/cards/{key}/sessions` | B3 | Kill the card's tmux session if any, delete its sessions, aliases, hook events and prompts (400 for chats) |
 | `GET /api/sessions` | B3 | All sessions with status |
 | `GET /api/events` | B3 | SSE: `card`, `session` change events |
-| `WS /ws/term/{key}` | B2 | Terminal bridge for the card's live tmux session |
+| `WS /ws/term/{key}` | B2 | Terminal bridge for the card's live tmux session; the client sends Shift+Enter as `\n` (Ctrl+J), which Claude Code reads as a newline |
 | `POST /hook` | B3 | Claude Code hook payloads |
 | `GET /api/jira/projects`, `GET /api/jira/projects/{key}/issuetypes` | B4 | Adhoc form options |
 | `POST /api/jira/issues` | B4 | Create issue assigned to `/myself` (UI calls it only after confirm) |

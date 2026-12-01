@@ -77,6 +77,13 @@ export function Terminal({ cardKey, status, onState }: {
     const dataSub = term.onData((d) => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(enc.encode(d))
     })
+    // xterm sends \r for Shift+Enter too; Claude Code reads \n (Ctrl+J) as a newline in any terminal, tmux included.
+    term.attachCustomKeyEventHandler((ev) => {
+      if (ev.key !== 'Enter' || !ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return true
+      if (ev.type === 'keydown' && ws?.readyState === WebSocket.OPEN) ws.send(enc.encode('\n'))
+      ev.preventDefault()
+      return false
+    })
     const binSub = term.onBinary((d) => {
       if (ws?.readyState !== WebSocket.OPEN) return
       const b = new Uint8Array(d.length)
