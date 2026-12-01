@@ -28,13 +28,7 @@ Mọi thứ chạy trên máy bạn, chỉ mở ở `127.0.0.1`. Token Jira nằ
    ln -sf ~/Applications/"Claude Deck.app"/Contents/Resources/claude-deck ~/.local/bin/claude-deck
    ```
 
-3. Tạo Jira API token tại <https://id.atlassian.com/manage-profile/security/api-tokens> và copy nó. Sau đó lưu vào Keychain; `<email>` là email Jira của bạn:
-
-   ```sh
-   security add-generic-password -U -s claude-deck-jira -a <email> -w "$(pbpaste)"
-   ```
-
-4. Cài hook trạng thái. Hook báo về deck khi Claude đang chạy, chờ bạn hay đã thoát:
+3. Cài hook trạng thái. Hook báo về deck khi Claude đang chạy, chờ bạn hay đã thoát. Lần chạy đầu tiên, lệnh này cũng tạo file cấu hình `config.json`.
 
    ```sh
    claude-deck hooks install            # thêm --dry-run để xem trước thay đổi
@@ -42,7 +36,19 @@ Mọi thứ chạy trên máy bạn, chỉ mở ở `127.0.0.1`. Token Jira nằ
 
    Lệnh này ghi vào `~/.claude/settings.json` và `settings.json` của từng profile `~/.claude-*` (xem mục 3). Nó giữ nguyên các thiết lập khác và sao lưu file cũ thành `settings.json.bak-<thời điểm>`.
 
-5. Mở **Claude Deck** từ `~/Applications` (hoặc Spotlight), hoặc chạy `claude-deck open`. Deck mở bằng trình duyệt mặc định ở <http://localhost:7777>.
+4. Điền địa chỉ Jira của công ty vào khối `jira` trong `~/Library/Application Support/claude-deck/config.json`:
+
+   ```json
+   "baseUrl": "https://<tên-công-ty>.atlassian.net"
+   ```
+
+5. Tạo Jira API token tại <https://id.atlassian.com/manage-profile/security/api-tokens> và copy nó. Sau đó lưu vào Keychain; `<email>` là email Jira của bạn:
+
+   ```sh
+   security add-generic-password -U -s claude-deck-jira -a <email> -w "$(pbpaste)"
+   ```
+
+6. Mở **Claude Deck** từ `~/Applications` (hoặc Spotlight), hoặc chạy `claude-deck open`. Deck mở bằng trình duyệt mặc định ở <http://localhost:7777>. Nếu thiếu bước 4 hoặc 5, deck hiện màn **Connect Jira** chỉ cách làm tiếp.
 
 ## 3. Account Claude
 
@@ -165,7 +171,7 @@ Sửa `config.json` bằng tay xong thì khởi động lại deck để áp d�
 ## 9. Xử lý sự cố
 
 - **Phiên đứng ở Starting, hoặc account có "no hooks"**: chạy `claude-deck hooks install`, rồi Restart hoặc Resume phiên.
-- **Deck báo chưa kết nối Jira**: token chưa có trong Keychain hoặc đã hết hạn; làm lại bước 3 ở mục 2.
+- **Deck báo chưa kết nối Jira**: thiếu `jira.baseUrl` trong `config.json` (bước 4 ở mục 2), hoặc token chưa có trong Keychain hay đã hết hạn (bước 5).
 - **Cổng 7777 đã bị dùng**: đổi `port` trong `config.json`, chạy lại `claude-deck hooks install` (hook gọi về theo cổng), rồi khởi động lại deck.
 - **Phiên thoát ngay ("exited immediately")**: `claude` hoặc `tmux` không có trong `PATH` của login shell. Deck chạy phiên bằng `zsh -il`, nên hãy kiểm tra bằng `zsh -ilc 'which claude tmux'`.
 - **Xem log**: `tail -f ~/Library/Logs/claude-deck.log`.

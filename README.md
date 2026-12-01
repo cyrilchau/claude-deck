@@ -14,25 +14,29 @@ Hướng dẫn tiếng Việt: [`HUONG-DAN.md`](HUONG-DAN.md).
 
 ## First-time setup
 
-1. Store your Jira API token in the Keychain (create it at https://id.atlassian.com/manage-profile/security/api-tokens and copy it first; the account is your Jira email):
-
-   ```sh
-   security add-generic-password -U -s claude-deck-jira -a <email> -w "$(pbpaste)"
-   ```
-
-2. Build and install the app into `~/Applications`:
+1. Build and install the app into `~/Applications`:
 
    ```sh
    make app && make install-app
    ```
 
-3. Install the Claude Code status hooks (they report Running/Waiting/Ended back to the deck). They go into `~/.claude/settings.json` and every account dir's `settings.json`, keeping everything else and backing up the old file:
+   Use `bin/claude-deck` or `~/Applications/Claude Deck.app/Contents/Resources/claude-deck` if `claude-deck` is not on your PATH.
+
+2. Install the Claude Code status hooks (they report Running/Waiting/Ended back to the deck). They go into `~/.claude/settings.json` and every account dir's `settings.json`, keeping everything else and backing up the old file. The first run also creates `config.json`:
 
    ```sh
    claude-deck hooks install     # add --dry-run to preview the diff
    ```
 
-   Use `bin/claude-deck` or `~/Applications/Claude Deck.app/Contents/Resources/claude-deck` if `claude-deck` is not on your PATH.
+3. Set your Jira site in the `jira` block of `~/Library/Application Support/claude-deck/config.json`: `"baseUrl": "https://<your-site>.atlassian.net"`.
+
+4. Store your Jira API token in the Keychain (create it at https://id.atlassian.com/manage-profile/security/api-tokens and copy it first; the account is your Jira email):
+
+   ```sh
+   security add-generic-password -U -s claude-deck-jira -a <email> -w "$(pbpaste)"
+   ```
+
+Until steps 3 and 4 are done the deck shows a **Connect Jira** screen with the missing step.
 
 ## Everyday use
 

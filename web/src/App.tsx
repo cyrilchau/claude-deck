@@ -17,7 +17,7 @@ import { ReviewView } from './features/review/ReviewView'
 import { SessionsView } from './features/sessions/SessionsView'
 import { useCardRoute, usePlanRoute, useReviewRoute, useView } from './lib/route'
 
-const setupReasons = new Set(['no token', 'token rejected'])
+const setupReasons = new Set(['no jira url', 'no token', 'token rejected'])
 
 export default function App() {
   useDeckEvents()
@@ -62,6 +62,7 @@ export default function App() {
   if (setupReason) {
     content = (
       <SetupScreen
+        noURL={setupReason === 'no jira url'}
         rejected={setupReason === 'token rejected'}
         onCheck={checkAgain}
         checking={auth.isFetching || board.isFetching}

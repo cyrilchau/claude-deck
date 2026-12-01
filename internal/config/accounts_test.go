@@ -108,7 +108,7 @@ func TestDefaultsArePortable(t *testing.T) {
 	if err != nil || strings.Contains(string(b), "/Users/") {
 		t.Fatalf("defaults = %s %v", b, err)
 	}
-	if len(d.Accounts) != 0 || len(d.Workspaces) != 0 || d.DefaultAccount != "" || d.CardsDir != "~/claude-deck/cards" {
+	if len(d.Accounts) != 0 || len(d.Workspaces) != 0 || d.DefaultAccount != "" || d.CardsDir != "~/claude-deck/cards" || d.Jira.BaseURL != "" {
 		t.Fatalf("defaults = %+v %+v %q %q", d.Accounts, d.Workspaces, d.DefaultAccount, d.CardsDir)
 	}
 }

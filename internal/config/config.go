@@ -55,7 +55,7 @@ func Defaults() Config {
 	return Config{
 		Port: 7777,
 		Jira: Jira{
-			BaseURL:         "https://giaohangnhanh.atlassian.net",
+			BaseURL:         "",
 			KeychainService: "claude-deck-jira",
 			JQL:             "assignee = currentUser() AND (statusCategory != Done OR (status in (Done, Live) AND updated >= -14d)) ORDER BY updated DESC",
 		},

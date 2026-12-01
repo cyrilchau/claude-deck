@@ -101,3 +101,13 @@ func TestSavvyFlowPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthWithoutJiraSite(t *testing.T) {
+	f := newFixture(t, false)
+	f.s.Config.Jira.BaseURL = ""
+	f.s.Jira = KeychainJira(f.s.Config)
+	code, out := f.json(t, "GET", "/api/auth", nil)
+	if code != 200 || out["ok"] != false || out["reason"] != "no jira url" {
+		t.Fatalf("auth %d %v", code, out)
+	}
+}

@@ -34,6 +34,8 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 // jiraReason maps credential and Jira errors to a short, token-free reason.
 func jiraReason(err error) string {
 	switch {
+	case errors.Is(err, errNoJiraURL):
+		return "no jira url"
 	case errors.Is(err, keychain.ErrNotFound):
 		return "no token"
 	case errors.Is(err, jira.ErrUnauthorized):

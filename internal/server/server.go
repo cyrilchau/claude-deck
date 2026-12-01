@@ -54,8 +54,14 @@ var registrars []registrar
 // register is called from init() in routes_<area>.go files.
 func register(r registrar) { registrars = append(registrars, r) }
 
+// errNoJiraURL means config.json has no jira.baseUrl yet; checked before the Keychain is read.
+var errNoJiraURL = errors.New("jira.baseUrl is not set in config.json")
+
 func KeychainJira(cfg *config.Config) JiraFactory {
 	return func(ctx context.Context) (*jira.Client, error) {
+		if cfg.Jira.BaseURL == "" {
+			return nil, errNoJiraURL
+		}
 		email, err := keychain.Account(ctx, cfg.Jira.KeychainService)
 		if err != nil {
 			return nil, err

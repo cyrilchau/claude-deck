@@ -50,7 +50,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 {
   "port": 7777,
   "jira": {
-    "baseUrl": "https://giaohangnhanh.atlassian.net",
+    "baseUrl": "",
     "keychainService": "claude-deck-jira",
     "jql": "assignee = currentUser() AND (statusCategory != Done OR (status in (Done, Live) AND updated >= -14d)) ORDER BY updated DESC"
   },
@@ -62,7 +62,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 }
 ```
 
-Accounts are discovered (§2 non-goals) and workspaces are added from the sidebar. An entry looks like `{ "id": "work", "label": "Work", "configDir": "~/.claude-work" }` and `{ "id": "api", "path": "~/code/api-workspace", "branchTemplate": "feature/<KEY>-<slug>" }`. Optional `"savvyFlow": true | false` forces the savvy-flow prefix (§7.2); unset, it follows whether the card's account has the plugin installed.
+`jira.baseUrl` must be set by hand (`https://<site>.atlassian.net`); while it is empty `/api/auth` answers `{ok: false, reason: "no jira url"}` without reading the Keychain and the UI shows the setup screen with that step. Accounts are discovered (§2 non-goals) and workspaces are added from the sidebar. An entry looks like `{ "id": "work", "label": "Work", "configDir": "~/.claude-work" }` and `{ "id": "api", "path": "~/code/api-workspace", "branchTemplate": "feature/<KEY>-<slug>" }`. Optional `"savvyFlow": true | false` forces the savvy-flow prefix (§7.2); unset, it follows whether the card's account has the plugin installed.
 
 `<slug>`: summary lower-cased, ASCII-folded (Vietnamese diacritics removed, `đ`→`d`), non-alphanumerics → `-`, trimmed, max 40 chars.
 
