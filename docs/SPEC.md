@@ -194,10 +194,11 @@ Drawer: account picker (default `defaultAccount`), workspace picker, repos (mult
    #!/bin/zsh -il
    export CLAUDE_CONFIG_DIR='/Users/ghn/.claude-ghn'
    export CLAUDE_DECK_CARD='BO-1234'
+   export CLAUDE_CODE_SCROLL_SPEED='3'
    cd '/path/to/cwd'
    exec claude --session-id '<uuid>' -n 'BO-1234 · <summary>' --settings '{"autoMemoryDirectory":"<mem>"}' '/savvy-flow:savvy-flow <prompt>'
    ```
-   (`-il` gives the login PATH under launchd, where `~/.local/bin` is otherwise missing.) `<mem>` is the workspace's real memory dir, `~/.claude/projects/<path with / as ->/memory`; every launch, resume and chat passes it, because account config dirs reach that dir through a symlink and Claude Code asks for permission to write through it.
+   (`-il` gives the login PATH under launchd, where `~/.local/bin` is otherwise missing. `CLAUDE_CODE_SCROLL_SPEED=3`: xterm.js sends one wheel report per notch, and fullscreen Claude Code otherwise scrolls one line per report.) `<mem>` is the workspace's real memory dir, `~/.claude/projects/<path with / as ->/memory`; every launch, resume and chat passes it, because account config dirs reach that dir through a symlink and Claude Code asks for permission to write through it.
 3. `tmux new-session -d -s deck-<KEY> -x 200 -y 50 '<script>'`, then `set-option -t deck-<KEY> remain-on-exit on` and `window-size latest`.
 4. Insert `sessions` (status `starting`) and `prompts`.
 5. UI opens the terminal panel → `WS /ws/term/<KEY>` → `tmux attach -t deck-<KEY>` under a PTY. Binary frames carry bytes; a JSON text frame `{"type":"resize","cols":N,"rows":M}` resizes the PTY.

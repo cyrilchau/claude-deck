@@ -368,7 +368,8 @@ func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.A
 	if err := s.Store.CloseCardSessions(ctx, key); err != nil {
 		return "", http.StatusInternalServerError, err
 	}
-	env := map[string]string{"CLAUDE_CONFIG_DIR": acct.ConfigDir, "CLAUDE_DECK_CARD": key}
+	// xterm.js sends one wheel report per notch, so fullscreen claude would scroll one line per notch.
+	env := map[string]string{"CLAUDE_CONFIG_DIR": acct.ConfigDir, "CLAUDE_DECK_CARD": key, "CLAUDE_CODE_SCROLL_SPEED": "3"}
 	script, err := tmux.WriteScript(s.Config.DataDir, key, scriptID, env, cwd, argv)
 	if err != nil {
 		return "", http.StatusInternalServerError, err

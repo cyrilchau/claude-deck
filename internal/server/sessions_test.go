@@ -261,7 +261,7 @@ func TestExecuteResumeStop(t *testing.T) {
 		t.Fatalf("prompt not passed verbatim: %q", args)
 	}
 	script, _ := os.ReadFile(filepath.Join(f.s.Config.DataDir, "run", "BO-1-"+id+".sh"))
-	if !strings.Contains(string(script), "export CLAUDE_DECK_CARD='BO-1'") {
+	if !strings.Contains(string(script), "export CLAUDE_DECK_CARD='BO-1'") || !strings.Contains(string(script), "export CLAUDE_CODE_SCROLL_SPEED='3'") {
 		t.Fatalf("script = %s", script)
 	}
 
