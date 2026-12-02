@@ -66,6 +66,9 @@ func TestLaunchArgs(t *testing.T) {
 	if got := ChatArgs("id", "n", "hi", "", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--session-id", "id", "-n", "n", "--settings", settings, "hi"}) {
 		t.Fatalf("chat got %q", got)
 	}
+	if got := ChatArgs("id", "", "", "plan", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--session-id", "id", "--permission-mode", "plan", "--settings", settings}) {
+		t.Fatalf("unnamed chat got %q", got)
+	}
 }
 
 func TestPermissionModeArgs(t *testing.T) {

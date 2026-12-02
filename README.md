@@ -77,7 +77,7 @@ Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's acco
 - Open a session in iTerm (tmux integration).
 - Code review per card (`#/review/<KEY>`, "Review changes" in the card panel or "Review" in the terminal toolbar): each selected repo's ticket branch against its base, committed plus uncommitted and untracked changes when the branch is checked out; file list with "Viewed" marks, unified diffs, line comments kept in the browser, and "Send to Claude" pasting them into the live session.
 - Open a card (its card dir, workspace or a repo's worktree) or a workspace in VS Code or a terminal (iTerm when installed, else Terminal).
-- Chat sessions without a ticket: "New chat" starts Claude in a workspace, optionally with a first message; rename or delete chats from the Sessions view.
+- Chat sessions without a ticket: "New chat" starts Claude in a workspace (preselected while you view one), optionally with a first message; a chat left unnamed takes the title Claude gives the conversation; rename or delete chats from the Sessions view.
 - Configuration in `config.json`.
 - Workspaces managed from the sidebar: `+` adds one (path suggestions, repo preview, ID, branch template); a row's … menu edits the template or removes it.
 

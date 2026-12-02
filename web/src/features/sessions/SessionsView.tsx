@@ -300,7 +300,7 @@ export function SessionsView() {
             <Icon name="plus" />
             New chat
           </button>
-          {newChat && <NewChatDialog onClose={() => setNewChat(false)} />}
+          {newChat && <NewChatDialog workspace={wsId} onClose={() => setNewChat(false)} />}
         </div>
         {sessions.error && <div className="sess-group err">{sessions.error.message}</div>}
         {wsId && (

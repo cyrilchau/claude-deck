@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -61,8 +63,9 @@ func TestChatLifecycle(t *testing.T) {
 	}
 	id := sess["id"].(string)
 	args := readArgs(t, f, "--session-id")
-	if len(args) != 7 || args[1] != id || args[2] != "-n" || args[3] != "w chat 1" || args[4] != "--settings" ||
-		!strings.Contains(args[5], "autoMemoryDirectory") || args[6] != "explain it's $(x)" {
+	// No name given: no -n, so Claude Code titles the conversation itself.
+	if len(args) != 5 || args[1] != id || args[2] != "--settings" ||
+		!strings.Contains(args[3], "autoMemoryDirectory") || args[4] != "explain it's $(x)" {
 		t.Fatalf("args = %q", args)
 	}
 	joined := strings.Join(args, " ")
@@ -174,6 +177,95 @@ func TestChatLifecycle(t *testing.T) {
 	}
 	if code, out := f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w"}); code != 200 || out["card"].(map[string]any)["key"] != "CHAT-3" {
 		t.Fatalf("third create %d %v", code, out)
+	}
+}
+
+func TestChatTitleFromTranscript(t *testing.T) {
+	f := newFixture(t, true)
+	ctx := context.Background()
+	hook := func(id, event string) {
+		t.Helper()
+		if code, _ := f.json(t, "POST", "/hook", map[string]string{"session_id": id, "hook_event_name": event}); code != http.StatusNoContent {
+			t.Fatalf("hook %s = %d", event, code)
+		}
+	}
+	summary := func(key string) string {
+		t.Helper()
+		card, err := f.s.Store.GetCard(ctx, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return card.Summary
+	}
+	create := func(body map[string]any) string {
+		t.Helper()
+		os.Remove(f.argsLog)
+		code, out := f.json(t, "POST", "/api/chats", body)
+		if code != 200 {
+			t.Fatalf("create %d %v", code, out)
+		}
+		readArgs(t, f, "--session-id")
+		return out["session"].(map[string]any)["id"].(string)
+	}
+	title := func(text string) string {
+		return `{"type":"ai-title","aiTitle":` + strconv.Quote(text) + `,"sessionId":"x"}`
+	}
+	user := `{"type":"user","message":{"role":"user","content":"say \"ai-title\" twice"}}`
+
+	id := create(map[string]any{"workspaceId": "w", "message": "explain the cache"})
+	hook(id, "Stop")
+	if got := summary("CHAT-1"); got != "w chat 1" {
+		t.Fatalf("before any transcript = %q", got)
+	}
+	writeTranscript(t, f.cfgDir, id, user, title("First"), `{"type":"ai-title","aiTitle":`, title("Explain the\n  cache layer"))
+	hook(id, "PostToolUse")
+	if got := summary("CHAT-1"); got != "w chat 1" {
+		t.Fatalf("after a tool hook = %q", got)
+	}
+	hook(id, "Stop")
+	if got := summary("CHAT-1"); got != "Explain the cache layer" {
+		t.Fatalf("after Stop = %q", got)
+	}
+	if got, _ := f.s.Store.GetSession(ctx, id); got.Summary != "Explain the cache layer" || got.Status != "waiting" {
+		t.Fatalf("session after Stop = %+v", got)
+	}
+	// Once titled the name stays, and resume passes it on.
+	writeTranscript(t, f.cfgDir, id, title("Later"))
+	hook(id, "Notification")
+	if got := summary("CHAT-1"); got != "Explain the cache layer" {
+		t.Fatalf("titled chat renamed to %q", got)
+	}
+	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/stop", nil); code != 200 {
+		t.Fatalf("stop = %d", code)
+	}
+	os.Remove(f.argsLog)
+	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil); code != 200 {
+		t.Fatalf("resume = %d", code)
+	}
+	if args := readArgs(t, f, "--resume"); strings.Join(args[len(args)-2:], " ") != "-n Explain the cache layer" {
+		t.Fatalf("titled resume args = %q", args)
+	}
+
+	// Still untitled: resume leaves out -n so Claude can title it later.
+	id2 := create(map[string]any{"workspaceId": "w"})
+	if code, _ := f.json(t, "POST", "/api/sessions/"+id2+"/stop", nil); code != 200 {
+		t.Fatalf("stop 2 = %d", code)
+	}
+	writeTranscript(t, f.cfgDir, id2, user)
+	os.Remove(f.argsLog)
+	if code, _ := f.json(t, "POST", "/api/sessions/"+id2+"/resume", nil); code != 200 {
+		t.Fatalf("resume 2 = %d", code)
+	}
+	if args := readArgs(t, f, "--resume"); slices.Contains(args, "-n") {
+		t.Fatalf("untitled resume args = %q", args)
+	}
+
+	// A name the user gave is never replaced.
+	id3 := create(map[string]any{"workspaceId": "w", "name": "Mine"})
+	writeTranscript(t, f.cfgDir, id3, title("Claude's idea"))
+	hook(id3, "Stop")
+	if got := summary("CHAT-3"); got != "Mine" {
+		t.Fatalf("named chat = %q", got)
 	}
 }
 

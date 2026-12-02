@@ -115,7 +115,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	argv := composer.ResumeArgs(sess.ID, ws.Path, mode)
-	if store.IsChatKey(sess.CardKey) && sess.Summary != "" {
+	if store.IsChatKey(sess.CardKey) && sess.Summary != "" && !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
 		argv = append(argv, "-n", sess.Summary)
 	}
 	launchMu.Lock()

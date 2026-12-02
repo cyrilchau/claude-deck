@@ -281,7 +281,11 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	}
 	if store.IsChatKey(key) {
 		c.cwd, c.prompt = c.ws.Path, strings.TrimSpace(cs.ExtraInfo)
-		c.argv = composer.ChatArgs(sessionID, card.Summary, c.prompt, cs.PermissionMode, c.ws.Path)
+		name := card.Summary
+		if unnamedChat(key, cs.WorkspaceID, name) {
+			name = ""
+		}
+		c.argv = composer.ChatArgs(sessionID, name, c.prompt, cs.PermissionMode, c.ws.Path)
 		c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
 		return c, nil
 	}

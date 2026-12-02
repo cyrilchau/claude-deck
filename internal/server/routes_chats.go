@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"claude-deck/internal/composer"
@@ -21,8 +22,22 @@ func init() {
 	})
 }
 
+const maxChatName = 255
+
 func validChatName(name string) bool {
-	return name != "" && len(name) <= 255 && !strings.ContainsAny(name, "\r\n\x00")
+	return name != "" && len(name) <= maxChatName && !strings.ContainsAny(name, "\r\n\x00")
+}
+
+// defaultChatName stands in for a chat created without a name until Claude Code titles the conversation.
+func defaultChatName(workspaceID string, n int) string {
+	return fmt.Sprintf("%s chat %d", workspaceID, n)
+}
+
+// unnamedChat reports whether a chat card still carries its stand-in name.
+func unnamedChat(key, workspaceID, summary string) bool {
+	num, ok := strings.CutPrefix(key, "CHAT-")
+	n, err := strconv.Atoi(num)
+	return ok && err == nil && summary == defaultChatName(workspaceID, n)
 }
 
 func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
@@ -63,7 +78,7 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		if name != "" {
 			return name
 		}
-		return fmt.Sprintf("%s chat %d", ws.ID, n)
+		return defaultChatName(ws.ID, n)
 	}, store.CardSettings{AccountID: body.AccountID, WorkspaceID: ws.ID, ExtraInfo: strings.TrimSpace(body.Message),
 		PermissionMode: body.PermissionMode})
 	if err != nil {

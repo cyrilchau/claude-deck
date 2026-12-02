@@ -8,7 +8,8 @@ import { selectSession } from '../../lib/route'
 import { accountOption } from '../../lib/workspace'
 import { NoHooksNote } from '../../components/NoHooksNote'
 
-export function NewChatDialog({ onClose }: { onClose: () => void }) {
+/** `workspace` is the workspace being viewed: preselected, and a chat started in it stays in that view. */
+export function NewChatDialog({ workspace: viewed, onClose }: { workspace?: string | null; onClose: () => void }) {
   const qc = useQueryClient()
   const cfg = useConfig().data
   const workspaces = cfg?.workspaces ?? []
@@ -21,7 +22,8 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
   const [showRequired, setShowRequired] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const workspace = chosenWs || (workspaces.length === 1 ? (workspaces[0]?.id ?? '') : '')
+  const preset = viewed && workspaces.some((w) => w.id === viewed) ? viewed : ''
+  const workspace = chosenWs || preset || (workspaces.length === 1 ? (workspaces[0]?.id ?? '') : '')
   const account = chosenAcct || cfg?.defaultAccount || accounts[0]?.id || ''
 
   const start = async () => {
@@ -35,7 +37,7 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
         body: JSON.stringify({ workspaceId: workspace, accountId: account, name: name.trim(), message, permissionMode: mode }),
       })
       qc.invalidateQueries({ queryKey: ['sessions'] })
-      selectSession(res.card.key)
+      selectSession(res.card.key, preset && workspace === preset ? preset : null)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -103,7 +105,7 @@ export function NewChatDialog({ onClose }: { onClose: () => void }) {
             className="input"
             value={name}
             maxLength={255}
-            placeholder={`${workspace || 'workspace'} chat`}
+            placeholder="Empty: named from the conversation"
             onChange={(e) => setName(e.target.value)}
           />
         </div>

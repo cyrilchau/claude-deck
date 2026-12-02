@@ -83,6 +83,8 @@ type Handler struct {
 	// Notify is called (async) on a transition into waiting; nil disables notifications.
 	Notify func(msg, title string)
 	Log    *slog.Logger
+	// ChatTitle renames a still unnamed chat after Claude's own title; it reports whether the name changed.
+	ChatTitle func(ctx context.Context, sess *store.Session) bool
 
 	mu sync.Mutex
 }
@@ -126,7 +128,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.Log.Error("hook: mode", "session", sess.ID, "err", err)
 	}
-	if err := h.apply(ctx, sess, p, planChanged || modeChanged); err != nil {
+	titled := h.ChatTitle != nil && (p.Event == "Stop" || p.Event == "Notification") && h.ChatTitle(ctx, sess)
+	if err := h.apply(ctx, sess, p, planChanged || modeChanged || titled); err != nil {
 		h.Log.Error("hook: apply", "session", sess.ID, "err", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return

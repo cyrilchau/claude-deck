@@ -55,7 +55,7 @@ export function Sidebar({ auth, ticketCount, view }: {
           <Icon name="plus" size={14} />
           New chat
         </button>
-        {newChat && <NewChatDialog onClose={() => setNewChat(false)} />}
+        {newChat && <NewChatDialog workspace={wsView} onClose={() => setNewChat(false)} />}
       </nav>
       {cfg && (
         <>

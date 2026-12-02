@@ -117,8 +117,13 @@ func LaunchArgs(l Launch) []string {
 }
 
 // ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.
+// An empty name leaves out -n, so Claude Code titles the conversation itself.
 func ChatArgs(sessionID, name, message, permissionMode, workspacePath string) []string {
-	args := append([]string{"claude", "--session-id", sessionID, "-n", name}, permissionArgs(permissionMode)...)
+	args := []string{"claude", "--session-id", sessionID}
+	if name != "" {
+		args = append(args, "-n", name)
+	}
+	args = append(args, permissionArgs(permissionMode)...)
 	args = append(args, memorySettings(workspacePath)...)
 	if message != "" {
 		args = append(args, message)

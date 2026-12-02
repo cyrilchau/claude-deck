@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"claude-deck/internal/config"
 	"claude-deck/internal/store"
@@ -138,4 +140,77 @@ func tailLine(line []byte) (tailMessage, bool) {
 		text = "…" + string(r[len(r)-tailChars:])
 	}
 	return tailMessage{Role: l.Type, Text: text}, true
+}
+
+// readAITitle returns the last title Claude Code generated for the conversation, flattened to one chat-name line.
+func readAITitle(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	r := bufio.NewReader(f)
+	title := ""
+	for {
+		line, err := r.ReadBytes('\n')
+		if bytes.Contains(line, []byte(`"ai-title"`)) {
+			var e struct {
+				Type    string `json:"type"`
+				AITitle string `json:"aiTitle"`
+			}
+			if json.Unmarshal(line, &e) == nil && e.Type == "ai-title" {
+				if t := oneLineName(e.AITitle); t != "" {
+					title = t
+				}
+			}
+		}
+		if err == io.EOF {
+			return title, nil
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+}
+
+// oneLineName collapses whitespace and cuts s to the chat name limit on a rune boundary.
+func oneLineName(s string) string {
+	t := strings.Join(strings.Fields(strings.ReplaceAll(s, "\x00", "")), " ")
+	for len(t) > maxChatName {
+		_, size := utf8.DecodeLastRuneInString(t)
+		t = t[:len(t)-size]
+	}
+	return strings.TrimSpace(t)
+}
+
+// syncChatTitle renames a chat that still has its stand-in name after the title Claude Code gave the conversation.
+func (s *Server) syncChatTitle(ctx context.Context, sess *store.Session) bool {
+	if !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
+		return false
+	}
+	acct, ok := s.account(sess.AccountID)
+	if !ok {
+		return false
+	}
+	path, err := s.sessionTranscript(ctx, sess, acct)
+	if err != nil || path == "" {
+		if err != nil {
+			s.Log.Warn("chat title: find transcript", "id", sess.ID, "err", err)
+		}
+		return false
+	}
+	title, err := readAITitle(path)
+	if err != nil {
+		s.Log.Warn("chat title: read transcript", "id", sess.ID, "err", err)
+		return false
+	}
+	if title == "" {
+		return false
+	}
+	if err := s.Store.RenameCard(ctx, sess.CardKey, title); err != nil {
+		s.Log.Warn("chat title: rename", "key", sess.CardKey, "err", err)
+		return false
+	}
+	s.publish("card", map[string]string{"key": sess.CardKey})
+	return true
 }

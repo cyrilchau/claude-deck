@@ -132,7 +132,7 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 
 ### Chat không cần ticket
 
-**New chat** (trong sidebar hoặc màn Sessions) mở Claude trong một workspace, có thể kèm tin nhắn đầu. Chat đổi tên hoặc xoá được trong màn Sessions.
+**New chat** (trong sidebar hoặc màn Sessions) mở Claude trong một workspace, có thể kèm tin nhắn đầu. Đang xem một workspace thì workspace đó được chọn sẵn. Để trống tên thì chat tạm mang tên `<workspace> chat <n>`, rồi tự đổi sang tiêu đề Claude đặt cho cuộc trò chuyện sau lượt trả lời đầu tiên. Tên bạn tự đặt (lúc tạo hoặc bằng Rename) thì không bị đổi. Chat đổi tên hoặc xoá được trong màn Sessions.
 
 ### Thông báo
 

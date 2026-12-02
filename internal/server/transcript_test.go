@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"claude-deck/internal/config"
 	"claude-deck/internal/store"
@@ -164,6 +165,31 @@ func TestReadTail(t *testing.T) {
 	got, err = readTail(big, tailMessages)
 	if err != nil || len(got) != 2 || got[0].Text != "latest ask" || got[1].Text != "latest answer" {
 		t.Fatalf("big tail = %v %v", got, err)
+	}
+}
+
+func TestReadAITitle(t *testing.T) {
+	dir := t.TempDir()
+	none := writeTranscript(t, dir, "none", `{"type":"user","message":{"role":"user","content":"what is an \"ai-title\"?"}}`)
+	if got, err := readAITitle(none); err != nil || got != "" {
+		t.Fatalf("no title = %q %v", got, err)
+	}
+	long := strings.Repeat("é", 200)
+	p := writeTranscript(t, dir, "t",
+		`{"type":"ai-title","aiTitle":"First","sessionId":"t"}`,
+		`{"type":"ai-title","aiTitle":`,
+		`{"type":"ai-title","aiTitle":" \n ","sessionId":"t"}`,
+		`{"type":"ai-title","aiTitle":"`+long+`","sessionId":"t"}`,
+	)
+	got, err := readAITitle(p)
+	if err != nil || len(got) > maxChatName || !utf8.ValidString(got) || !strings.HasPrefix(long, got) || !validChatName(got) {
+		t.Fatalf("long title = %q (%d bytes) %v", got, len(got), err)
+	}
+	if got := oneLineName("a\tb\r\n c\x00d "); got != "a b cd" {
+		t.Fatalf("oneLineName = %q", got)
+	}
+	if _, err := readAITitle(filepath.Join(dir, "missing.jsonl")); err == nil {
+		t.Fatal("missing file read")
 	}
 }
 
