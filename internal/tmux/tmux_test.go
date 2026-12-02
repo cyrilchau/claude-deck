@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -240,5 +241,70 @@ func TestAttachPassesHyperlinks(t *testing.T) {
 	plain := tm.Command(ctx, "-u", "attach-session", "-t", sessionTarget("deck-DEMO-1"))
 	if out := attachOutput(t, plain, time.Second); strings.Contains(out, "https://example.com/x") {
 		t.Fatalf("a client without hyperlinks got the link, so the test proves nothing: %q", out)
+	}
+}
+
+func TestScrubEnv(t *testing.T) {
+	tm := newTest(t)
+	ctx := context.Background()
+	if err := tm.ScrubEnv(ctx); err != nil {
+		t.Fatalf("no server: %v", err)
+	}
+	if err := tm.Start(ctx, "deck-KEEP-1", t.TempDir(), script(t, "sleep 30")); err != nil {
+		t.Fatal(err)
+	}
+	set := map[string]string{
+		"CLAUDECODE": "1", "CLAUDE_CODE_ENTRYPOINT": "claude-desktop", "CLAUDE_AGENT_SDK_VERSION": "1",
+		"CLAUDE_EFFORT": "xhigh", "CLAUDE_DECK_DATA_DIR": "/tmp/x", "CLAUDE_CONFIG_DIR": "/keep", "KEEP_ME": "yes",
+	}
+	for k, v := range set {
+		if out, err := tm.Command(ctx, "set-environment", "-g", k, v).CombinedOutput(); err != nil {
+			t.Fatalf("set %s: %v %s", k, err, out)
+		}
+	}
+	if err := tm.ScrubEnv(ctx); err != nil {
+		t.Fatal(err)
+	}
+	out, err := tm.Command(ctx, "show-environment", "-g").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	global := string(out)
+	for _, k := range []string{"CLAUDECODE=", "CLAUDE_CODE_ENTRYPOINT=", "CLAUDE_AGENT_SDK_VERSION=", "CLAUDE_EFFORT=", "CLAUDE_DECK_DATA_DIR="} {
+		if strings.Contains(global, "\n"+k) || strings.HasPrefix(global, k) {
+			t.Fatalf("%s survived:\n%s", k, global)
+		}
+	}
+	if !strings.Contains(global, "KEEP_ME=yes") || !strings.Contains(global, "CLAUDE_CONFIG_DIR=/keep") {
+		t.Fatalf("scrubbed too much:\n%s", global)
+	}
+
+	// A pane started afterwards sees the clean environment.
+	dump := filepath.Join(t.TempDir(), "env")
+	if err := tm.Start(ctx, "deck-ENV-1", t.TempDir(), script(t, "env > "+dump)); err != nil {
+		t.Fatal(err)
+	}
+	var env []byte
+	for i := 0; i < 100 && len(env) == 0; i++ {
+		time.Sleep(50 * time.Millisecond)
+		env, _ = os.ReadFile(dump)
+	}
+	if !bytes.Contains(env, []byte("KEEP_ME=yes")) || bytes.Contains(env, []byte("CLAUDECODE=")) || bytes.Contains(env, []byte("CLAUDE_CODE_ENTRYPOINT=")) {
+		t.Fatalf("pane env:\n%s", env)
+	}
+}
+
+func TestHostEnv(t *testing.T) {
+	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "claude-desktop")
+	t.Setenv("HOME", "/Users/x")
+	for _, kv := range hostEnv() {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains([]string{"HOME", "USER", "LOGNAME", "SHELL", "PATH", "TMPDIR"}, name) {
+			t.Fatalf("host env passes %s", kv)
+		}
+	}
+	if !slices.Contains(hostEnv(), "HOME=/Users/x") {
+		t.Fatalf("host env = %q", hostEnv())
 	}
 }

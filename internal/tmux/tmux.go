@@ -103,7 +103,9 @@ func (t Tmux) EnsureServer(ctx context.Context) error {
 	if _, err := os.Stat(t.HostApp); err != nil {
 		return fmt.Errorf("%s is not installed; run make install-tmux-host", name)
 	}
-	if out, err := exec.CommandContext(ctx, "open", "-g", "-j", t.HostApp).CombinedOutput(); err != nil {
+	open := exec.CommandContext(ctx, "open", "-g", "-j", t.HostApp)
+	open.Env = hostEnv()
+	if out, err := open.CombinedOutput(); err != nil {
 		return fmt.Errorf("open %s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
 	deadline := time.Now().Add(hostWait)
@@ -118,6 +120,48 @@ func (t Tmux) EnsureServer(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// hostEnv is the environment the host app opens with: open hands its own environment to the app, and the
+// server's global environment reaches every pane, so a deck started from a Claude session must not pass that on.
+func hostEnv() []string {
+	var env []string
+	for _, k := range []string{"HOME", "USER", "LOGNAME", "SHELL", "PATH", "TMPDIR"} {
+		if v, ok := os.LookupEnv(k); ok {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
+// inheritedEnv matches what a parent Claude Code session exports; with it claude runs as that parent's child.
+var inheritedEnv = regexp.MustCompile(`^(CLAUDECODE|CLAUDE_CODE_\w+|CLAUDE_AGENT_SDK_\w+|CLAUDE_EFFORT|CLAUDE_PID|CLAUDE_PREVIEW_\w+|CLAUDE_DECK_DATA_DIR)$`)
+
+// ScrubEnv removes a parent Claude session's variables from the server's global environment; running panes keep theirs.
+func (t Tmux) ScrubEnv(ctx context.Context) error {
+	if t.ServerPID(ctx) == 0 {
+		return nil
+	}
+	out, err := t.run(ctx, "show-environment", "-g")
+	if err != nil {
+		return err
+	}
+	var args []string
+	for _, line := range strings.Split(out, "\n") {
+		name, _, _ := strings.Cut(line, "=")
+		if !inheritedEnv.MatchString(name) {
+			continue
+		}
+		if len(args) > 0 {
+			args = append(args, ";")
+		}
+		args = append(args, "set-environment", "-g", "-u", name)
+	}
+	if len(args) == 0 {
+		return nil
+	}
+	_, err = t.run(ctx, args...)
+	return err
 }
 
 // Probe lists dir from inside the running server; ErrNoAccess when macOS denies it, nil when no server runs yet.

@@ -363,6 +363,9 @@ func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.A
 	if err := s.Tmux.EnsureServer(ctx); err != nil {
 		return "", http.StatusServiceUnavailable, err
 	}
+	if err := s.Tmux.ScrubEnv(ctx); err != nil {
+		s.Log.Warn("tmux: scrub environment", "err", err)
+	}
 	if err := s.Tmux.Probe(ctx, cwd); errors.Is(err, tmux.ErrNoAccess) {
 		return "", http.StatusConflict, fmt.Errorf("the tmux host cannot read %s: allow Claude Deck Tmux in System Settings › Privacy & Security › Files and Folders", cwd)
 	} else if err != nil {

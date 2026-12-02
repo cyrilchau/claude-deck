@@ -243,6 +243,8 @@ func serve(log *slog.Logger) error {
 	tm := deckTmux(tmuxBin, cfg.Home)
 	if err := tm.EnsureServer(ctx); err != nil {
 		log.Error("tmux host", "err", err)
+	} else if err := tm.ScrubEnv(ctx); err != nil {
+		log.Warn("tmux: scrub environment", "err", err)
 	}
 	s := &server.Server{
 		Config:   cfg,
