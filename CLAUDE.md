@@ -13,6 +13,8 @@ Docs: `docs/SPEC.md` (scope, API, data model, UI design) · `docs/PLAN.md` (task
 - `go test -short ./...` skips tmux/git integration tests
 - `make app` — `build/Claude Deck.app` (bundled binary, launcher running `open`, generated icon); `make install-app` copies it to `~/Applications`
 - `claude-deck open [--no-browser] | stop` — on-demand: start a detached server if none answers, open the UI in the default browser; stop via `POST /api/shutdown`
+- `make install-tmux-host` — `~/Applications/Claude Deck Tmux.app`, the applet hosting the deck's tmux server (`-L claude-deck`); rebuilds only when its script changed, never from `make install-app`
+- `claude-deck tmux-host status | stop` — the deck's tmux server and its Documents access; `stop` ends every deck session
 - `claude-deck install | uninstall | status` — optional autostart at login, LaunchAgent `local.claude-deck` (re-run `install` after `make build` to ship a new build); `status` also reports an on-demand instance
 - `claude-deck hooks install | uninstall [--dry-run]` — status hooks in `~/.claude/settings.json` and every account dir, then the optional account sync script
 

@@ -1,0 +1,6 @@
+-- Hosts the claude-deck tmux server, so its panes read ~/Documents under this app's own permission.
+on run
+	try
+		do shell script "export LANG=en_US.UTF-8 COLORTERM=truecolor; s=$(/bin/launchctl getenv SSH_AUTH_SOCK); if [ -n \"$s\" ]; then export SSH_AUTH_SOCK=\"$s\"; fi; '@TMUX@' -L claude-deck -D >/dev/null 2>&1; exit 0"
+	end try
+end run

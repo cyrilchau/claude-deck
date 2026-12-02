@@ -68,6 +68,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/components/StopDeck.tsx` — sidebar "Stop deck" button + confirm; `web/src/lib/stopped.ts` event that `main.tsx` uses to swap in the stopped message
 - `tools/icon/main.go` — generates the 1024px app icon PNG (stdlib only)
 - `tools/app/Info.plist.in` — app bundle Info.plist template (`@VERSION@`)
+- `tools/tmuxhost/` — Claude Deck Tmux.app: applet script (`main.applescript.in`, `@TMUX@`) and `install.sh` (`make install-tmux-host`)
 - `build/` — `make app` output (git-ignored)
 - `README.md` — setup, everyday use, features (English)
 - `HUONG-DAN.md` — user guide in Vietnamese: install, accounts, everyday use, troubleshooting

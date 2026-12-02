@@ -19,7 +19,10 @@ Mọi thứ chạy trên máy bạn, chỉ mở ở `127.0.0.1`. Token Jira nằ
    ```sh
    git clone <url-repo> claude-deck && cd claude-deck
    make app && make install-app
+   make install-tmux-host
    ```
+
+   `make install-tmux-host` cài **Claude Deck Tmux.app**, một app nhỏ chạy nền (không hiện trên Dock) giữ tmux server riêng của deck. Nhờ app này, các phiên Claude luôn đọc được `~/Documents`, kể cả khi deck được bật từ một app khác rồi app đó khởi động lại. Nếu macOS hỏi cho phép Claude Deck Tmux truy cập Documents thì bấm **Allow**; chỉ cần một lần. Lệnh này chỉ build lại app khi nội dung app đổi, nên chạy lại bao nhiêu lần cũng được.
 
 2. Cho lệnh `claude-deck` vào `PATH`. Không bắt buộc, nhưng các bước sau viết theo cách này:
 
@@ -156,17 +159,20 @@ Sửa `config.json` bằng tay xong thì khởi động lại deck để áp d�
 ## 8. Bật, tắt, tự chạy, gỡ cài đặt
 
 - **Tắt**: nút *Stop deck* cuối sidebar, hoặc `claude-deck stop`. Các phiên Claude vẫn chạy trong tmux; mở lại deck là thấy.
+- **tmux server của deck**: `claude-deck tmux-host status` cho biết server có chạy không, có bao nhiêu phiên và có đọc được Documents không. `claude-deck tmux-host stop` tắt server, **kết thúc mọi phiên** của deck (resume lại từ deck sau). Deck tự bật lại server ở lần chạy phiên kế tiếp.
+- **Sau khi `brew upgrade tmux`**: chạy `claude-deck tmux-host stop` rồi resume các phiên, vì server bản cũ không nói chuyện được với tmux bản mới.
 - **Tự chạy khi đăng nhập máy** (tuỳ chọn): `claude-deck install`. Gỡ bằng `claude-deck uninstall`. `claude-deck status` cho biết deck đang chạy theo kiểu nào.
 - **Cập nhật** lên bản mới:
   1. `git pull`;
-  2. `make app && make install-app`;
+  2. `make app && make install-app && make install-tmux-host`;
   3. `claude-deck stop && claude-deck open`.
 - **Gỡ hẳn**:
 
   ```sh
   claude-deck hooks uninstall
   claude-deck uninstall
-  rm -rf ~/Applications/"Claude Deck.app" ~/Library/Application\ Support/claude-deck
+  claude-deck tmux-host stop
+  rm -rf ~/Applications/"Claude Deck.app" ~/Applications/"Claude Deck Tmux.app" ~/Library/Application\ Support/claude-deck
   security delete-generic-password -s claude-deck-jira
   ```
 
@@ -176,4 +182,5 @@ Sửa `config.json` bằng tay xong thì khởi động lại deck để áp d�
 - **Deck báo chưa kết nối Jira**: thiếu `jira.baseUrl` trong `config.json` (bước 4 ở mục 2), hoặc token chưa có trong Keychain hay đã hết hạn (bước 5).
 - **Cổng 7777 đã bị dùng**: đổi `port` trong `config.json`, chạy lại `claude-deck hooks install` (hook gọi về theo cổng), rồi khởi động lại deck.
 - **Phiên thoát ngay ("exited immediately")**: `claude` hoặc `tmux` không có trong `PATH` của login shell. Deck chạy phiên bằng `zsh -il`, nên hãy kiểm tra bằng `zsh -ilc 'which claude tmux'`.
+- **Thẻ báo "the tmux host cannot read …"**: tmux server của deck chưa có quyền đọc thư mục đó. Mở System Settings › Privacy & Security › Files and Folders, bật Documents cho **Claude Deck Tmux**, rồi chạy lại. `claude-deck tmux-host status` cho biết quyền hiện tại.
 - **Xem log**: `tail -f ~/Library/Logs/claude-deck.log`.

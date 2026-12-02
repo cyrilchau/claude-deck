@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -42,6 +43,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "claude-deck hooks:", err)
 			os.Exit(1)
 		}
+	case "tmux-host":
+		if err := tmuxHostCmd(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, "claude-deck tmux-host:", err)
+			os.Exit(1)
+		}
 	case "open", "stop", "install", "uninstall", "status":
 		if err := launchdCmd(cmd, os.Args[2:]); err != nil {
 			fmt.Fprintln(os.Stderr, "claude-deck "+cmd+":", err)
@@ -63,6 +69,7 @@ const usage = `usage: claude-deck <command>
   install [--dry-run]   autostart at login (optional): install the LaunchAgent
   uninstall [--dry-run] autostart at login (optional): remove the LaunchAgent
   status                autostart at login (optional) and whether a deck is running
+  tmux-host status|stop the tmux server that runs the sessions (stop ends every session)
 `
 
 func hooksCmd(args []string) error {
@@ -114,6 +121,57 @@ func accountSettings(cfg *config.Config, hub string) []string {
 		}
 	}
 	return out
+}
+
+// deckTmux is the deck's own tmux server, hosted by Claude Deck Tmux.app so its panes keep that app's Documents access.
+func deckTmux(bin, home string) tmux.Tmux {
+	return tmux.Tmux{Bin: bin, Socket: tmux.DeckSocket, HostApp: filepath.Join(home, "Applications", "Claude Deck Tmux.app")}
+}
+
+func tmuxHostCmd(args []string) error {
+	if len(args) != 1 || (args[0] != "status" && args[0] != "stop") {
+		return errors.New("usage: claude-deck tmux-host status|stop")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	bin, _ := exec.LookPath("tmux")
+	tm := deckTmux(bin, home)
+	ctx := context.Background()
+	pid := tm.ServerPID(ctx)
+	if args[0] == "stop" {
+		if pid == 0 {
+			fmt.Println("tmux host: not running")
+			return nil
+		}
+		names, err := tm.List(ctx)
+		if err != nil {
+			return err
+		}
+		if err := tm.Command(ctx, "kill-server").Run(); err != nil {
+			return err
+		}
+		fmt.Printf("tmux host stopped; ended %d deck session(s) %v; resume them from the deck\n", len(names), names)
+		return nil
+	}
+	if _, err := os.Stat(tm.HostApp); err != nil {
+		fmt.Printf("tmux host: %s is not installed (run make install-tmux-host)\n", tm.HostApp)
+	}
+	if pid == 0 {
+		fmt.Println("tmux host: not running (the deck opens it on the next launch)")
+		return nil
+	}
+	names, err := tm.List(ctx)
+	if err != nil {
+		return err
+	}
+	docs := "ok"
+	if err := tm.Probe(ctx, filepath.Join(home, "Documents")); err != nil {
+		docs = "denied: allow Claude Deck Tmux in System Settings › Privacy & Security › Files and Folders"
+	}
+	fmt.Printf("tmux host: running (pid %d, socket %s), %d deck session(s)\nDocuments: %s\n", pid, tm.Socket, len(names), docs)
+	return nil
 }
 
 func launchdCmd(cmd string, args []string) error {
@@ -182,9 +240,13 @@ func serve(log *slog.Logger) error {
 		log.Info("tmux", "path", tmuxBin)
 	}
 
+	tm := deckTmux(tmuxBin, cfg.Home)
+	if err := tm.EnsureServer(ctx); err != nil {
+		log.Error("tmux host", "err", err)
+	}
 	s := &server.Server{
 		Config:   cfg,
-		Tmux:     tmux.Tmux{Bin: tmuxBin},
+		Tmux:     tm,
 		Store:    st,
 		Bus:      events.NewBus(),
 		Jira:     server.KeychainJira(cfg),

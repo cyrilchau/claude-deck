@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -141,5 +142,49 @@ func TestWriteScript(t *testing.T) {
 	}
 	if string(out) != "DEMO-1|/x/y z|"+nasty {
 		t.Fatalf("script output = %q", out)
+	}
+}
+
+func TestProbe(t *testing.T) {
+	tm := newTest(t)
+	ctx := context.Background()
+	if err := tm.Probe(ctx, "/no/such/dir"); err != nil {
+		t.Fatalf("probe without a server = %v", err)
+	}
+	if tm.ServerPID(ctx) != 0 {
+		t.Fatal("server pid before start")
+	}
+	if err := tm.Start(ctx, "deck-DEMO-1", t.TempDir(), script(t, "sleep 30")); err != nil {
+		t.Fatal(err)
+	}
+	if tm.ServerPID(ctx) == 0 {
+		t.Fatal("no server pid after start")
+	}
+	dir := filepath.Join(t.TempDir(), "it's #1")
+	os.Mkdir(dir, 0o700)
+	if err := tm.Probe(ctx, dir); err != nil {
+		t.Fatalf("probe readable dir = %v", err)
+	}
+	err := tm.Probe(ctx, filepath.Join(dir, "missing"))
+	if err == nil || errors.Is(err, ErrNoAccess) {
+		t.Fatalf("probe missing dir = %v", err)
+	}
+}
+
+func TestEnsureServer(t *testing.T) {
+	tm := newTest(t)
+	ctx := context.Background()
+	if err := tm.EnsureServer(ctx); err != nil {
+		t.Fatalf("no host app = %v", err)
+	}
+	tm.HostApp = filepath.Join(t.TempDir(), "Missing Host.app")
+	if err := tm.EnsureServer(ctx); err == nil || !strings.Contains(err.Error(), "make install-tmux-host") {
+		t.Fatalf("missing host app = %v", err)
+	}
+	if err := tm.Start(ctx, "deck-DEMO-1", t.TempDir(), script(t, "sleep 30")); err != nil {
+		t.Fatal(err)
+	}
+	if err := tm.EnsureServer(ctx); err != nil {
+		t.Fatalf("running server = %v", err)
 	}
 }

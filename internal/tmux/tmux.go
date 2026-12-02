@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,11 +26,22 @@ const (
 	Dead    State = "dead"
 )
 
+// DeckSocket is the deck's own server, hosted by HostApp, apart from the user's default tmux server.
+const DeckSocket = "claude-deck"
+
+// ErrNoAccess means the server's processes may not read a directory (macOS privacy rules apply to the server, not the deck).
+var ErrNoAccess = errors.New("tmux server cannot read the directory")
+
+// hostWait bounds how long EnsureServer waits for the host app's server.
+var hostWait = 5 * time.Second
+
 // Tmux talks to one tmux server; an empty Socket means the default server.
 type Tmux struct {
 	Socket string
 	// Bin is the absolute tmux path resolved at startup; empty falls back to a PATH lookup.
 	Bin string
+	// HostApp runs the server so its panes get that app's Documents access; empty lets new-session start one.
+	HostApp string
 }
 
 // Path returns the tmux binary used for every invocation.
@@ -70,6 +82,63 @@ func (t Tmux) Start(ctx context.Context, name, cwd, script string) error {
 		";", "set-option", "-t", paneTarget(name), "window-size", "latest",
 		";", "set-option", "-t", paneTarget(name), "status", "off")
 	return err
+}
+
+// ServerPID returns the running server's pid, or 0 when none answers.
+func (t Tmux) ServerPID(ctx context.Context) int {
+	out, err := t.Command(ctx, "display", "-p", "#{pid}").Output()
+	if err != nil {
+		return 0
+	}
+	pid, _ := strconv.Atoi(strings.TrimSpace(string(out)))
+	return pid
+}
+
+// EnsureServer opens HostApp when no server answers and waits for its server.
+func (t Tmux) EnsureServer(ctx context.Context) error {
+	if t.HostApp == "" || t.ServerPID(ctx) != 0 {
+		return nil
+	}
+	name := strings.TrimSuffix(filepath.Base(t.HostApp), ".app")
+	if _, err := os.Stat(t.HostApp); err != nil {
+		return fmt.Errorf("%s is not installed; run make install-tmux-host", name)
+	}
+	if out, err := exec.CommandContext(ctx, "open", "-g", "-j", t.HostApp).CombinedOutput(); err != nil {
+		return fmt.Errorf("open %s: %w: %s", name, err, strings.TrimSpace(string(out)))
+	}
+	deadline := time.Now().Add(hostWait)
+	for t.ServerPID(ctx) == 0 {
+		if time.Now().After(deadline) {
+			return fmt.Errorf("%s did not start a tmux server within %s", name, hostWait)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+// Probe lists dir from inside the running server; ErrNoAccess when macOS denies it, nil when no server runs yet.
+func (t Tmux) Probe(ctx context.Context, dir string) error {
+	if t.ServerPID(ctx) == 0 {
+		return nil
+	}
+	// run-shell expands formats, so a literal # is doubled.
+	cmd := "ls " + composer.ShellQuote(dir) + " 2>&1 >/dev/null && echo ok"
+	out, err := t.run(ctx, "run-shell", strings.ReplaceAll(cmd, "#", "##"))
+	if err != nil {
+		return err
+	}
+	switch out = strings.TrimSpace(out); {
+	case out == "ok":
+		return nil
+	case strings.Contains(out, "not permitted"):
+		return fmt.Errorf("%w: %s", ErrNoAccess, dir)
+	default:
+		return fmt.Errorf("tmux server cannot list %s: %s", dir, out)
+	}
 }
 
 // State reports whether the session exists and whether any of its panes still runs.

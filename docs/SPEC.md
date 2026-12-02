@@ -87,7 +87,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `jira` | Client: `GET /rest/api/3/myself`, `GET /rest/api/3/search/jql` (enhanced search, `nextPageToken` paging), `GET /rest/api/3/issue/{key}`, create-meta, `POST /rest/api/3/issue`, transitions. ADF → Markdown-ish text |
 | `workspace` | Discover repos from symlinks (recurse into plain group dirs like `platforms/`), slug + branch template, memory path-key |
 | `composer` | Build the prompt text and the launch argv from card settings |
-| `tmux` | Session naming `deck-<KEY>`, write launch script, `new-session`, `has-session`, `kill-session`, list for reconcile |
+| `tmux` | Session naming `deck-<KEY>`, write launch script, `new-session`, `has-session`, `kill-session`, list for reconcile; the deck's own server on socket `claude-deck` (`EnsureServer` opens the host app, `Probe` checks the server can read a dir) |
 | `term` | Per websocket: spawn `tmux attach -t deck-<KEY>` under a PTY, pipe bytes both ways, handle resize |
 | `hooks` | `POST /hook` handler, status state machine, macOS notifier |
 | `events` | In-process pub/sub → SSE stream `/api/events` |
@@ -99,7 +99,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 
 | Method + path | Phase | Purpose |
 |---------------|-------|---------|
-| `GET /api/health` | B1 | `{ok, version}` |
+| `GET /api/health` | B1 | `{ok, version, tmuxHost: {running, documents}}` (`documents`: the tmux server can list `~/Documents`) |
 | `GET /api/auth` | B1 | Keychain + `/myself` check → `{ok, email, displayName, accountId}` or `{ok:false, reason}` |
 | `GET /api/board` | B1 | Issues from the JQL, grouped into status columns, each with its card's session badge |
 | `GET /api/cards/{key}` | B1 | Issue details (description as text), card settings, sessions, knowledge |
@@ -193,7 +193,7 @@ Drawer: account picker (default `defaultAccount`), workspace picker, repos (mult
    exec claude --session-id '<uuid>' -n 'DEMO-1234 · <summary>' --settings '{"autoMemoryDirectory":"<mem>"}' '/savvy-flow:savvy-flow <prompt>'
    ```
    (`-il` gives the login PATH under launchd, where `~/.local/bin` is otherwise missing. `CLAUDE_CODE_SCROLL_SPEED=3`: xterm.js sends one wheel report per notch, and fullscreen Claude Code otherwise scrolls one line per report.) `<mem>` is the workspace's real memory dir, `~/.claude/projects/<path with / as ->/memory`; every launch, resume and chat passes it, because account config dirs reach that dir through a symlink and Claude Code asks for permission to write through it.
-3. `tmux new-session -d -s deck-<KEY> -x 200 -y 50 '<script>'`, then `set-option -t deck-<KEY> remain-on-exit on` and `window-size latest`.
+3. Make sure the deck's tmux server runs (§7.6) and that it can list the cwd (`run-shell 'ls <cwd>'`); a macOS privacy denial answers 409 "the tmux host cannot read <cwd>: allow Claude Deck Tmux in System Settings › Privacy & Security › Files and Folders" before a restart kills anything. Then `tmux -L claude-deck new-session -d -s deck-<KEY> -x 200 -y 50 '<script>'`, then `set-option -t deck-<KEY> remain-on-exit on` and `window-size latest`.
 4. Insert `sessions` (status `starting`) and `prompts`.
 5. UI opens the terminal panel → `WS /ws/term/<KEY>` → `tmux attach -t deck-<KEY>` under a PTY. Binary frames carry bytes; a JSON text frame `{"type":"resize","cols":N,"rows":M}` resizes the PTY.
 
@@ -250,6 +250,8 @@ Cleanup (`POST /cleanup`, also run by a background job every 10 min for cards wh
 
 ### 7.6 Autostart (B6)
 Default is on demand: `claude-deck open` starts `serve` detached (new session, log appended to `~/Library/Logs/claude-deck.log`) when health does not answer, then opens the UI in the default browser (`open <url>`); `claude-deck stop` and the sidebar "Stop deck" call `POST /api/shutdown` (202, then graceful shutdown; tmux sessions keep running). `make app` wraps `open` in `Claude Deck.app`. Login autostart is optional: `claude-deck install` writes the LaunchAgent plist (`RunAtLoad`, `KeepAlive`, `AbandonProcessGroup` so tmux survives restarts, stdout/stderr → log), copies the binary to `~/.local/bin/claude-deck` and `launchctl bootstrap`s it. `claude-deck uninstall` reverses it. "Open in iTerm" runs AppleScript creating an iTerm window with `tmux -CC attach -t deck-<KEY>`.
+
+**Tmux host.** Every session runs on the deck's own tmux server (`-L claude-deck`), never the user's default server. macOS grants ~/Documents access to the app responsible for a process, so a server started from another app (Claude desktop, a terminal) loses that access when that app restarts and every new pane fails with EPERM. The server is therefore hosted by `~/Applications/Claude Deck Tmux.app`: an `osacompile` applet (bundle id `local.claude-deck.tmux`, `LSUIElement`, ad-hoc signed) whose script sets `LANG`, `COLORTERM` and `SSH_AUTH_SOCK` (from `launchctl getenv`) and runs `tmux -L claude-deck -D`, so the app lives exactly as long as the server. The deck opens it with `open -g -j` at startup and before each launch when `display -p '#{pid}'` gets no answer, then waits up to 5s. `make install-tmux-host` (`tools/tmuxhost/install.sh`) builds it only when missing or when its script changed (a `ClaudeDeckScript` stamp in `Info.plist`), because a rebuild changes the signature and can drop the Documents permission; `make install-app` never touches it. `claude-deck tmux-host status` reports the server, its sessions and Documents access; `claude-deck tmux-host stop` kills the server (ending every deck session) and the applet exits. After `brew upgrade tmux`, stop the host and resume sessions, since an older server does not talk to a newer client.
 
 ### 7.7 Chats
 A chat is a ticket-free session in a workspace, stored as a local card: key `CHAT-<n>` (n from `counters`), `project = 'LOCAL'`, summary = the chat name (default `<workspace id> chat <n>`), the first message in `extra_info`, no repos, isolation off. `POST /api/chats` (optional `permissionMode`, validated and saved on the chat card as in §7.2) launches `claude --session-id <uuid> -n <name> [--permission-mode <mode>] --settings <memory dir> [<message>]` in the workspace dir (no `/savvy-flow` prefix, no Jira URL); an empty message starts claude at its prompt. tmux name, terminal bridge, hooks, stop and resume work as for tickets; resume adds `-n <name>` so a rename shows on the next resume. Local cards never reach Jira: `GET /api/cards/{key}` answers from the DB (`status`/`type` `Chat`, empty URL), the board and auto-cleanup skip `CHAT-` keys, transitions return 400. `GET /api/sessions` rows carry `kind: chat | ticket`. Delete stops the chat's tmux session if it runs, then removes the card and its sessions, aliases, prompts and knowledge rows; Claude's transcripts stay on disk. UI: "New chat" in the Sessions list header and the sidebar opens the dialog (workspace, account, mode, optional name and first message) and selects the new chat at `#/sessions/<KEY>`; chat rows show Chat + workspace tags with Rename and Delete (a running chat is stopped first); "Needs you" lists waiting chats and opens them in the Sessions view.

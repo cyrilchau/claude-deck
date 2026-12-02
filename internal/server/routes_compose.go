@@ -355,6 +355,15 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 
 // launch (re)starts the card's tmux session running argv; restart kills a live one first. The caller holds launchMu.
 func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.Account, cwd string, argv []string, restart bool) (string, int, error) {
+	// Checked before a restart kills anything, so a denied launch leaves the running session alone.
+	if err := s.Tmux.EnsureServer(ctx); err != nil {
+		return "", http.StatusServiceUnavailable, err
+	}
+	if err := s.Tmux.Probe(ctx, cwd); errors.Is(err, tmux.ErrNoAccess) {
+		return "", http.StatusConflict, fmt.Errorf("the tmux host cannot read %s: allow Claude Deck Tmux in System Settings › Privacy & Security › Files and Folders", cwd)
+	} else if err != nil {
+		return "", http.StatusInternalServerError, err
+	}
 	name := tmux.SessionName(key)
 	st, err := s.Tmux.State(ctx, name)
 	if err != nil {

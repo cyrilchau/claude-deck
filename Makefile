@@ -4,7 +4,7 @@ export GOTOOLCHAIN := local
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
 
-.PHONY: dev build web run test lint check app install-app
+.PHONY: dev build web run test lint check app install-app install-tmux-host
 
 web/node_modules: web/package.json web/package-lock.json
 	cd web && npm ci
@@ -62,3 +62,7 @@ install-app: app
 	rm -rf "$(HOME)/Applications/Claude Deck.app"
 	cp -R "$(APP)" "$(HOME)/Applications/Claude Deck.app"
 	@echo "installed $(HOME)/Applications/Claude Deck.app"
+
+# Separate from install-app: rebuilding the tmux host can drop its Documents permission, so it only rebuilds when its script changed.
+install-tmux-host:
+	sh tools/tmuxhost/install.sh
