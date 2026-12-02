@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react'
-import { api } from '../../api/client'
+import { api, ApiError } from '../../api/client'
 import { useSessionTail } from '../../api/queries'
 import type { Session, SessionRow } from '../../api/types'
 import { useApplySession } from '../../api/useApplySession'
@@ -38,7 +38,7 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
   // Claude sits at an empty prompt only after a Stop hook; any dialog would swallow the typed /exit.
   const idle = session?.status === 'waiting' && session.detail === 'Your turn'
 
-  const run = async (action: 'stop' | 'resume' | 'end') => {
+  const run = async (action: 'stop' | 'resume') => {
     if (!session) return
     setBusy(true)
     setError(null)
@@ -49,6 +49,24 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
       if (action === 'resume') setGen((g) => g + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Stop ends an idle Claude cleanly with /exit; a busy one, or one that got busy meanwhile, is killed after a confirm.
+  const stop = async () => {
+    setError(null)
+    if (!session || !idle) {
+      setConfirmStop(true)
+      return
+    }
+    setBusy(true)
+    try {
+      apply(await api<SessionRow>(`/api/sessions/${encodeURIComponent(session.id)}/end`, { method: 'POST' }))
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setConfirmStop(true)
+      else setError(e instanceof Error ? e.message : String(e))
     } finally {
       setBusy(false)
     }
@@ -104,18 +122,12 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
         {session && !done && (
           <button
             className="term-btn"
-            onClick={() => run('end')}
-            disabled={busy || !idle}
-            title={idle ? 'Type /exit so Claude closes cleanly; you can resume later' : 'Claude is busy or asking something; use Stop to kill it'}
+            onClick={() => void stop()}
+            disabled={busy}
+            title={idle ? 'Claude exits cleanly with /exit; you can resume later' : 'Claude is busy or asking something: kills it after a confirm; you can resume later'}
           >
-            <Icon name="done" size={14} />
-            {busy && idle ? 'Ending…' : 'End session'}
-          </button>
-        )}
-        {session && !done && (
-          <button className="term-btn" onClick={() => { setError(null); setConfirmStop(true) }}>
             <Icon name="stop" size={14} />
-            Stop
+            {busy ? 'Stopping…' : 'Stop'}
           </button>
         )}
         {session && done && !neverStarted && (

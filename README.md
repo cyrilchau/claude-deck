@@ -69,7 +69,7 @@ Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's acco
 - Execute reads **Restart** while the card has a session: it stops the old one and starts a new one after a confirm.
 - Accounts (see above) and workspaces with repo discovery.
 - tmux-backed sessions with live terminals in the browser: Shift+Enter inserts a newline, the wheel scrolls three lines per notch, and selecting text copies it.
-- Sessions view with tabs and grid layouts. **End session** types `/exit` when Claude waits at an empty prompt; **Stop** kills it at once; **Resume** reopens an ended session (refused with a clear message when the session never started a conversation); an ended session shows its last messages so you can tell where it stopped; **Start again** starts an ended session over from the card's saved settings, a chat from its first message; **Delete** removes a card's sessions from the deck (Claude's transcripts stay).
+- Sessions view with tabs and grid layouts. **Stop** types `/exit` when Claude waits at an empty prompt, otherwise kills it after a confirm; **Resume** reopens an ended session (refused with a clear message when the session never started a conversation); an ended session shows its last messages so you can tell where it stopped; **Start again** starts an ended session over from the card's saved settings, a chat from its first message; **Delete** removes a card's sessions from the deck (Claude's transcripts stay).
 - Plan review (`#/plan/<KEY>`): when Claude submits a plan, comment on its lines and send the feedback back.
 - Running / Waiting / Ended state via Claude Code hooks, plus macOS notifications when a session waits.
 - Adhoc ticket creation and "Move to…" status transitions, each behind a confirm.
