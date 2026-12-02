@@ -3,6 +3,7 @@ import { Terminal as XTerm } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import type { SessionStatus } from '../../api/types'
+import { openLink, registerLinks } from './links'
 
 export type TermState = 'connecting' | 'live' | 'nosession' | 'lost'
 
@@ -54,6 +55,7 @@ export function Terminal({ cardKey, status, onState }: {
     })
     const fit = new FitAddon()
     term.loadAddon(fit)
+    const linkSub = registerLinks(term, (t) => openLink(cardKey, t))
 
     const sendSize = () => {
       if (ws?.readyState === WebSocket.OPEN) {
@@ -151,6 +153,7 @@ export function Terminal({ cardKey, status, onState }: {
       term.textarea?.removeEventListener('focus', sendFocus)
       dataSub.dispose()
       binSub.dispose()
+      linkSub.dispose()
       if (ws) {
         ws.onclose = null
         ws.close()

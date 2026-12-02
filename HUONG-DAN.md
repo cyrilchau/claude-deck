@@ -117,6 +117,7 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 
 - Gõ trực tiếp như terminal thường. **Shift+Enter** xuống dòng; **Enter** gửi.
 - Lăn chuột để cuộn lịch sử (3 dòng mỗi nấc). Kéo chọn chữ thì Claude tự copy vào clipboard.
+- **Cmd+click** lên link hoặc đường dẫn (rê chuột tới sẽ thấy gạch chân): link `http/https` mở tab mới; đường dẫn file (như `internal/x.go:42`) mở VS Code đúng dòng, không có VS Code thì hiện file trong Finder. Click thường vẫn đi vào Claude như cũ. Sau khi cập nhật deck, reload tab terminal đang mở để có tính năng này.
 - **Stop**: Claude đang chờ ở ô nhập trống (*Your turn*) thì deck gõ `/exit` để Claude thoát gọn, không hỏi. Claude đang làm dở hoặc đang hỏi thì deck hỏi xác nhận rồi dừng ngay.
 - **Resume**: mở lại phiên đã kết thúc, giữ nguyên hội thoại. Khung terminal của phiên đã kết thúc hiện vài tin nhắn cuối (của bạn và của Claude) để bạn biết phiên dừng ở đâu trước khi resume.
 - **Start again** (màn Sessions): chạy lại phiên đã kết thúc từ cài đặt đã lưu của thẻ; chat chạy lại tin nhắn đầu. Có hỏi xác nhận, hội thoại cũ vẫn còn trong lịch sử của Claude.

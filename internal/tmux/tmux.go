@@ -204,7 +204,8 @@ func (t Tmux) FollowLatest(ctx context.Context, name string) error {
 
 // AttachCommand attaches a UTF-8 client to the session; killing it never kills the session.
 func (t Tmux) AttachCommand(ctx context.Context, name string) *exec.Cmd {
-	return t.Command(ctx, "-u", "attach-session", "-t", sessionTarget(name))
+	// -T hyperlinks: without it tmux drops the OSC 8 links Claude Code prints before they reach xterm.js.
+	return t.Command(ctx, "-u", "-T", "hyperlinks", "attach-session", "-t", sessionTarget(name))
 }
 
 // Shebang gives scripts the login PATH under launchd; tests swap it for a plain shell.

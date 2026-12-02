@@ -50,6 +50,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/sessions/SessionsView.tsx` — Sessions view (list grouped by workspace, tabs/grid terminals, Resume, Start again, Delete)
 - `internal/server/transcript.go` — finds a session's transcript (`<account dir>/projects/*/<id or alias>.jsonl`); Resume refuses when there is none; `readTail` (last text messages for `GET /api/sessions/{id}/tail`)
 - `web/src/features/terminal/SessionTail.tsx` — an ended session's last messages in the terminal area
+- `web/src/features/terminal/links.ts` — cmd+click links in xterm: OSC 8 handler, text link provider (URLs, paths), opener
 - `web/src/features/sessions/StartAgainDialog.tsx` — confirm + `POST /api/cards/{key}/execute {restart: true}` (Sessions rows, terminal toolbar)
 - `web/src/features/sessions/DeleteSessionsDialog.tsx` — confirm + `DELETE /api/cards/{key}/sessions` (Sessions rows, drawer Session property)
 - `internal/server/end_test.go` — End session (`/exit`, kill fallback), Restart, Delete sessions
@@ -87,7 +88,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/workspaces/` — AddWorkspaceDialog, WorkspaceRow menu (edit template, remove)
 - `internal/review/` — per-repo review data: commits, numstat, streamed per-file patch split with caps, untracked files as added (read-only git)
 - `internal/server/routes_review.go` — `GET /api/cards/{key}/review`, `POST /api/cards/{key}/review/send` (tmux bracketed paste), card dir / repo dir resolution
-- `internal/server/routes_open.go` — `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` (VS Code / iTerm / Terminal via `open -a`)
+- `internal/server/routes_open.go` — `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` (VS Code / iTerm / Terminal via `open -a`), `POST /api/cards/{key}/open-path` (terminal cmd+click: VS Code at a line or Finder reveal)
 - `internal/server/review_test.go` — review route, send to a `cat` pane, open endpoints argv
 - `internal/server/routes_plan.go` — `GET /api/cards/{key}/plan`, `POST /api/cards/{key}/plan/feedback` (Escape, then bracketed paste); `plan_test.go`
 - `web/src/features/plan/` — PlanView (`#/plan/<KEY>`: plan lines with line comments, Feedback panel), plan.ts (line kinds, plan hash, message builder)

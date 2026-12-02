@@ -68,7 +68,7 @@ Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's acco
 - Permission mode per card and per new chat (Auto (default), Ask before edits, Edit automatically, Plan mode, Bypass permissions), passed as `claude --permission-mode`; Bypass warns and asks before Execute, and the terminal toolbar shows the session's current mode as Claude reports it.
 - Execute reads **Restart** while the card has a session: it stops the old one and starts a new one after a confirm.
 - Accounts (see above) and workspaces with repo discovery.
-- tmux-backed sessions with live terminals in the browser: Shift+Enter inserts a newline, the wheel scrolls three lines per notch, and selecting text copies it.
+- tmux-backed sessions with live terminals in the browser: Shift+Enter inserts a newline, the wheel scrolls three lines per notch, selecting text copies it, and cmd+click opens a URL in a new tab or a file path in VS Code at its line (Finder when VS Code is missing).
 - Sessions view grouped by workspace, with tabs and grid layouts. **Stop** types `/exit` when Claude waits at an empty prompt, otherwise kills it after a confirm; **Resume** reopens an ended session (refused with a clear message when the session never started a conversation); an ended session shows its last messages so you can tell where it stopped; **Start again** starts an ended session over from the card's saved settings, a chat from its first message; **Delete** removes a card's sessions from the deck (Claude's transcripts stay).
 - Plan review (`#/plan/<KEY>`): when Claude submits a plan, comment on its lines and send the feedback back.
 - Running / Waiting / Ended state via Claude Code hooks, plus macOS notifications when a session waits.

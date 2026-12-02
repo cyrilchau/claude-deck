@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"claude-deck/internal/store"
 	"claude-deck/internal/workspace"
 )
 
@@ -181,5 +182,88 @@ func TestOpenEndpoints(t *testing.T) {
 	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "vscode", "repo": "api"}); c != 200 ||
 		last() != "open|-a|"+code+"|"+filepath.Join(cardDir, "api") {
 		t.Fatalf("worktree %d %q", c, last())
+	}
+}
+
+func TestOpenPath(t *testing.T) {
+	f := newFixture(t, false)
+	ctx := context.Background()
+	var calls [][]string
+	oldRun, oldRoots := openRunner, appRoots
+	openRunner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		calls = append(calls, append([]string{name}, args...))
+		return nil, nil
+	}
+	apps := t.TempDir()
+	appRoots = func() []string { return []string{apps} }
+	t.Cleanup(func() { openRunner, appRoots = oldRun, oldRoots })
+	last := func() string {
+		if len(calls) == 0 {
+			return ""
+		}
+		return strings.Join(calls[len(calls)-1], "|")
+	}
+	open := func(body map[string]any) int {
+		t.Helper()
+		code, _ := f.json(t, "POST", "/api/cards/DEMO-1/open-path", body)
+		return code
+	}
+
+	if code := open(map[string]any{"path": "readme.md"}); code != 400 {
+		t.Fatalf("relative path without workspace = %d", code)
+	}
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w"})
+	os.WriteFile(filepath.Join(f.ws, "readme.md"), []byte("x"), 0o600)
+	if code := open(map[string]any{"path": "readme.md"}); code != 204 || last() != "open|-R|"+filepath.Join(f.ws, "readme.md") {
+		t.Fatalf("workspace-relative without VS Code %d %q", code, last())
+	}
+
+	cwd := t.TempDir()
+	os.MkdirAll(filepath.Join(cwd, "internal", "dir with space"), 0o755)
+	os.WriteFile(filepath.Join(cwd, "internal", "a.go"), []byte("x"), 0o600)
+	os.WriteFile(filepath.Join(cwd, "internal", "dir with space", "b c.go"), []byte("x"), 0o600)
+	f.s.Store.InsertSession(ctx, store.Session{ID: "s1", CardKey: "DEMO-1", AccountID: "acct", WorkspaceID: "w", Cwd: cwd, Status: "done"})
+	home := t.TempDir()
+	f.s.Config.Home = home
+	os.WriteFile(filepath.Join(home, "notes.md"), []byte("x"), 0o600)
+
+	code := filepath.Join(apps, "Visual Studio Code.app")
+	os.MkdirAll(code, 0o755)
+	for _, tc := range []struct {
+		body map[string]any
+		want string
+	}{
+		{map[string]any{"path": "internal/a.go", "line": 12, "col": 3}, "open|vscode://file" + filepath.Join(cwd, "internal", "a.go") + ":12:3"},
+		{map[string]any{"path": "./internal/a.go", "line": 7}, "open|vscode://file" + filepath.Join(cwd, "internal", "a.go") + ":7"},
+		{map[string]any{"path": "internal/dir with space/b c.go"}, "open|vscode://file" + strings.ReplaceAll(filepath.Join(cwd, "internal", "dir with space", "b c.go"), " ", "%20")},
+		{map[string]any{"path": "~/notes.md"}, "open|vscode://file" + filepath.Join(home, "notes.md")},
+		{map[string]any{"path": filepath.Join(cwd, "internal")}, "open|-R|" + filepath.Join(cwd, "internal")},
+	} {
+		if c := open(tc.body); c != 204 || last() != tc.want {
+			t.Fatalf("%v = %d %q, want %q", tc.body, c, last(), tc.want)
+		}
+	}
+
+	n := len(calls)
+	for _, tc := range []struct {
+		path string
+		body any
+		want int
+	}{
+		{"/api/cards/bad/open-path", map[string]any{"path": "internal/a.go"}, 400},
+		{"/api/cards/DEMO-9/open-path", map[string]any{"path": "internal/a.go"}, 404},
+		{"/api/cards/DEMO-1/open-path", map[string]any{"path": ""}, 400},
+		{"/api/cards/DEMO-1/open-path", map[string]any{"path": "a\x00b"}, 400},
+		{"/api/cards/DEMO-1/open-path", map[string]any{"path": "internal/a.go", "line": -1}, 400},
+		{"/api/cards/DEMO-1/open-path", map[string]any{"path": strings.Repeat("a/", 2049)}, 400},
+		{"/api/cards/DEMO-1/open-path", map[string]any{"path": "internal/missing.go"}, 404},
+		{"/api/cards/DEMO-1/open-path", "not an object", 400},
+	} {
+		if c, _ := f.json(t, "POST", tc.path, tc.body); c != tc.want {
+			t.Fatalf("%s %v = %d, want %d", tc.path, tc.body, c, tc.want)
+		}
+	}
+	if len(calls) != n {
+		t.Fatalf("open ran on a rejected request: %v", calls[n:])
 	}
 }

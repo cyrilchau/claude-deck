@@ -1,11 +1,13 @@
 package tmux
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +15,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/creack/pty"
 )
 
 // newTest returns a Tmux on a private socket, killed when the test ends.
@@ -186,5 +190,55 @@ func TestEnsureServer(t *testing.T) {
 	}
 	if err := tm.EnsureServer(ctx); err != nil {
 		t.Fatalf("running server = %v", err)
+	}
+}
+
+// attachOutput attaches cmd in a PTY as the bridge does and returns what it prints within wait.
+func attachOutput(t *testing.T, cmd *exec.Cmd, wait time.Duration) string {
+	t.Helper()
+	env := []string{"TERM=xterm-256color"}
+	for _, kv := range os.Environ() {
+		if !strings.HasPrefix(kv, "TERM=") && !strings.HasPrefix(kv, "TMUX=") && !strings.HasPrefix(kv, "TMUX_PANE=") {
+			env = append(env, kv)
+		}
+	}
+	cmd.Env = env
+	f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: 80, Rows: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var out bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		io.Copy(&out, f)
+		close(done)
+	}()
+	time.Sleep(wait)
+	cmd.Process.Kill()
+	cmd.Wait()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("attach output never closed")
+	}
+	return out.String()
+}
+
+func TestAttachPassesHyperlinks(t *testing.T) {
+	tm := newTest(t)
+	ctx := context.Background()
+	body := `printf '\033]8;;https://example.com/x\033\\link\033]8;;\033\\\n'; sleep 30`
+	if err := tm.Start(ctx, "deck-DEMO-1", t.TempDir(), script(t, body)); err != nil {
+		t.Fatal(err)
+	}
+	waitState(t, tm, "deck-DEMO-1", Alive)
+	time.Sleep(200 * time.Millisecond)
+	if out := attachOutput(t, tm.AttachCommand(ctx, "deck-DEMO-1"), time.Second); !strings.Contains(out, "\x1b]8;") || !strings.Contains(out, "https://example.com/x") {
+		t.Fatalf("attach output has no OSC 8 link: %q", out)
+	}
+	plain := tm.Command(ctx, "-u", "attach-session", "-t", sessionTarget("deck-DEMO-1"))
+	if out := attachOutput(t, plain, time.Second); strings.Contains(out, "https://example.com/x") {
+		t.Fatalf("a client without hyperlinks got the link, so the test proves nothing: %q", out)
 	}
 }
