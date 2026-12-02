@@ -64,6 +64,13 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "unknown workspace "+sess.WorkspaceID)
 		return
 	}
+	// Only a transcript we can see is missing blocks the resume; an unreadable dir lets claude decide.
+	if path, err := s.sessionTranscript(ctx, sess, acct); err != nil {
+		s.Log.Warn("find transcript", "id", sess.ID, "err", err)
+	} else if path == "" {
+		writeError(w, http.StatusConflict, errNoConversation)
+		return
+	}
 	cwd := sess.Cwd
 	if cwd == "" {
 		cwd = ws.Path

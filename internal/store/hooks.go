@@ -46,6 +46,24 @@ ON CONFLICT(alias_id) DO UPDATE SET session_id = excluded.session_id`, alias, se
 	return err
 }
 
+// SessionAliases lists the alias ids recorded for a session.
+func (s *Store) SessionAliases(ctx context.Context, session string) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT alias_id FROM session_aliases WHERE session_id = ?`, session)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
+}
+
 // SessionByAlias returns the session an alias id points to, or ErrNotFound.
 func (s *Store) SessionByAlias(ctx context.Context, alias string) (*Session, error) {
 	var id string

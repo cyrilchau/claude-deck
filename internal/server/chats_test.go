@@ -131,6 +131,7 @@ func TestChatLifecycle(t *testing.T) {
 		t.Fatalf("stop = %d", code)
 	}
 	os.Remove(f.argsLog)
+	writeTranscript(t, f.cfgDir, id)
 	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil); code != 200 {
 		t.Fatalf("resume = %d", code)
 	}

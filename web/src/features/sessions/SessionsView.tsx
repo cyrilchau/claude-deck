@@ -12,6 +12,7 @@ import { relAge } from '../../lib/time'
 import { NewChatDialog } from '../chat/NewChatDialog'
 import { TerminalPane } from '../terminal/TerminalPane'
 import { DeleteSessionsDialog } from './DeleteSessionsDialog'
+import { StartAgainDialog } from './StartAgainDialog'
 
 type Mode = 'tabs' | 'grid'
 
@@ -89,6 +90,7 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [startAgain, setStartAgain] = useState(false)
   const chat = s.kind === 'chat'
   const line = stateLine(s)
   const resume = async (e: MouseEvent) => {
@@ -153,6 +155,17 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
           <>
             {' · '}
             <button className="link" onClick={resume} disabled={busy}>{busy ? 'Resuming…' : 'Resume'}</button>
+            {' · '}
+            <button
+              className="link"
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect()
+                setStartAgain(true)
+              }}
+            >
+              Start again
+            </button>
           </>
         )}
         {chat && !renaming && (
@@ -186,6 +199,11 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
         )}
       </div>
       {error && <div className="err">{error}</div>}
+      {startAgain && (
+        <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          <StartAgainDialog cardKey={s.cardKey} chat={chat} onClose={() => setStartAgain(false)} />
+        </span>
+      )}
       {confirmDelete && (
         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {chat ? (

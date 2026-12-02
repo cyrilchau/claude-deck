@@ -7,6 +7,7 @@ import { Icon } from '../../components/Icon'
 import { StatePill } from '../../components/StatePill'
 import { permissionModeLabel } from '../../lib/permissionMode'
 import { planHref, reviewHref } from '../../lib/route'
+import { StartAgainDialog } from '../sessions/StartAgainDialog'
 import type { TermState } from './Terminal'
 
 const Terminal = lazy(() => import('./Terminal').then((m) => ({ default: m.Terminal })))
@@ -24,6 +25,7 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
   const [confirmStop, setConfirmStop] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [startAgain, setStartAgain] = useState(false)
 
   const done = session?.status === 'done'
   const tmuxName = `deck-${cardKey}`
@@ -118,6 +120,12 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
             {busy ? 'Resuming…' : 'Resume'}
           </button>
         )}
+        {session && done && !inDrawer && (
+          <button className="term-btn" onClick={() => setStartAgain(true)} disabled={busy}>
+            <Icon name="refresh" size={14} />
+            Start again
+          </button>
+        )}
       </div>
       <div className="term-box">
         <Suspense fallback={null}>
@@ -153,6 +161,14 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
           </div>
         )}
       </div>
+      {startAgain && (
+        <StartAgainDialog
+          cardKey={cardKey}
+          chat={cardKey.startsWith('CHAT-')}
+          onClose={() => setStartAgain(false)}
+          onStarted={() => setGen((g) => g + 1)}
+        />
+      )}
       {confirmStop && session && (
         <ConfirmDialog
           title={`Stop ${cardKey}?`}

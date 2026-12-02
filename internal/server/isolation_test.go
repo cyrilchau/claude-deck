@@ -187,6 +187,7 @@ func executeThenClean(t *testing.T, f *fixture, cardDir string) string {
 		t.Fatalf("execute %d %v", code, sess)
 	}
 	id := sess["id"].(string)
+	writeTranscript(t, f.cfgDir, id)
 	readArgs(t, f, "--session-id")
 	gitT(t, filepath.Join(cardDir, "api"), "push", "-q", "-u", "origin", "HEAD")
 	f.json(t, "POST", "/api/sessions/"+id+"/stop", nil)
@@ -240,6 +241,7 @@ func TestResumeRefusesUnrebuildableCwd(t *testing.T) {
 	// A missing cwd outside the cards dir is refused as well.
 	gone := filepath.Join(t.TempDir(), "gone")
 	f.s.Store.InsertSession(ctx, store.Session{ID: "s-gone", CardKey: "DEMO-1", AccountID: "acct", WorkspaceID: "w", Cwd: gone, Status: "done"})
+	writeTranscript(t, f.cfgDir, "s-gone")
 	if code, out := f.json(t, "POST", "/api/sessions/s-gone/resume", nil); code != http.StatusConflict ||
 		!strings.Contains(out["error"].(string), "no longer exists") {
 		t.Fatalf("resume outside cards dir %d %v", code, out)

@@ -120,6 +120,7 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 - **End session**: gõ `/exit` để Claude thoát gọn. Nút chỉ bật khi Claude đang chờ ở ô nhập trống (*Your turn*).
 - **Stop**: dừng ngay, kể cả khi Claude đang làm dở.
 - **Resume**: mở lại phiên đã kết thúc, giữ nguyên hội thoại.
+- **Start again** (màn Sessions): chạy lại phiên đã kết thúc từ cài đặt đã lưu của thẻ; chat chạy lại tin nhắn đầu. Có hỏi xác nhận, hội thoại cũ vẫn còn trong lịch sử của Claude.
 - **Delete** (cạnh dòng Session trong drawer, hoặc trong màn Sessions): xoá các phiên của thẻ khỏi deck. Transcript của Claude vẫn còn, `claude --resume` vẫn tìm thấy.
 - Màn **Sessions** gom mọi phiên, hiện dạng tab hoặc lưới. Ở đây có thêm **Review** và **Open in iTerm**.
 
@@ -183,4 +184,5 @@ Sửa `config.json` bằng tay xong thì khởi động lại deck để áp d�
 - **Cổng 7777 đã bị dùng**: đổi `port` trong `config.json`, chạy lại `claude-deck hooks install` (hook gọi về theo cổng), rồi khởi động lại deck.
 - **Phiên thoát ngay ("exited immediately")**: `claude` hoặc `tmux` không có trong `PATH` của login shell. Deck chạy phiên bằng `zsh -il`, nên hãy kiểm tra bằng `zsh -ilc 'which claude tmux'`.
 - **Thẻ báo "the tmux host cannot read …"**: tmux server của deck chưa có quyền đọc thư mục đó. Mở System Settings › Privacy & Security › Files and Folders, bật Documents cho **Claude Deck Tmux**, rồi chạy lại. `claude-deck tmux-host status` cho biết quyền hiện tại.
+- **Resume báo "never started a conversation"** (trước đây là pane chết với "No conversation found with session ID"): phiên chết trước khi Claude ghi transcript, nên không có gì để resume. Bấm **Start again** trong màn Sessions, hoặc Execute trong thẻ.
 - **Xem log**: `tail -f ~/Library/Logs/claude-deck.log`.
