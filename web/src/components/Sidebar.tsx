@@ -4,7 +4,7 @@ import { NewChatDialog } from '../features/chat/NewChatDialog'
 import { AddWorkspaceDialog } from '../features/workspaces/AddWorkspaceDialog'
 import { WorkspaceRow } from '../features/workspaces/WorkspaceRow'
 import type { Auth } from '../api/types'
-import { sessionsHref, type View } from '../lib/route'
+import { sessionsHref, useWorkspaceRoute, type View } from '../lib/route'
 import { noHooksHint, workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
 import { StopDeck } from './StopDeck'
@@ -32,6 +32,7 @@ export function Sidebar({ auth, ticketCount, view }: {
   const waiting = live.filter((s) => s.status === 'waiting').length
   const byWorkspace = liveCounts(live.map((s) => s.workspaceId))
   const byAccount = liveCounts(live.map((s) => s.accountId))
+  const wsView = useWorkspaceRoute()?.id ?? null
   const [newChat, setNewChat] = useState(false)
   const [addWs, setAddWs] = useState(false)
   return (
@@ -45,7 +46,7 @@ export function Sidebar({ auth, ticketCount, view }: {
           My tickets
           {ticketCount !== null && <span className="count">{ticketCount}</span>}
         </a>
-        <a href={sessionsHref} className={view === 'sessions' ? 'on' : undefined}>
+        <a href={sessionsHref} className={view === 'sessions' && !wsView ? 'on' : undefined}>
           <Icon name="term" />
           Sessions
           {waiting > 0 ? <span className="count warn">{waiting} need you</span> : <span className="count">{live.length}</span>}
@@ -65,7 +66,7 @@ export function Sidebar({ auth, ticketCount, view }: {
             </button>
           </h4>
           {cfg.workspaces.map((w) => (
-            <WorkspaceRow key={w.id} ws={w} color={workspaceColor(cfg, w.id)} live={byWorkspace.get(w.id) ?? 0} />
+            <WorkspaceRow key={w.id} ws={w} color={workspaceColor(cfg, w.id)} live={byWorkspace.get(w.id) ?? 0} on={wsView === w.id} />
           ))}
           {addWs && <AddWorkspaceDialog onClose={() => setAddWs(false)} />}
         </>

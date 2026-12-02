@@ -35,7 +35,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, SprintFilter, filter.ts (search + sprint filter), moveCard.ts (move a card between cached columns ahead of Jira), ReadyForTest (one-click Developing → Ready for Test)
 - `web/src/features/card/CardPanel.tsx` — `#/card/<KEY>` side panel
 - `web/src/features/auth/SetupScreen.tsx` — missing or rejected token setup
-- `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route), `toast.ts` (one shared toast; rendered by `components/Toaster.tsx`)
+- `web/src/lib/` — `time.ts` (relative age), `route.ts` (hash route, incl. `#/workspaces/<id>[/<KEY>]`), `toast.ts` (one shared toast; rendered by `components/Toaster.tsx`)
 - `internal/server/routes_{config,compose,sessions,term}.go` — config, card settings/knowledge/preview/execute, sessions + startup `Reconcile`, `/ws/term/{key}`
 - `internal/store/sessions.go` — card settings, knowledge, sessions, prompts queries
 - `web/src/features/card/` — CardPanel (narrow/wide), ComposeTab, useCardDraft (debounced settings save)
@@ -47,7 +47,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/hooks/` — `hooks.go` (`/hook` handler, state machine, osascript notifier), `install.go` + `diff.go` (`hooks install|uninstall`: merge, backup, dry-run diff, sync)
 - `internal/server/routes_hook.go` — `POST /hook`
 - `internal/store/hooks.go` — capped `hook_events`, latest open session lookup
-- `web/src/features/sessions/SessionsView.tsx` — Sessions view (list grouped by workspace, tabs/grid terminals, Resume, Start again, Delete)
+- `web/src/features/sessions/SessionsView.tsx` — Sessions view (Needs you / Running / Ended list, tabs/grid terminals, Resume, Start again, Delete), also the workspace view (`#/workspaces/<id>`)
 - `internal/server/transcript.go` — finds a session's transcript (`<account dir>/projects/*/<id or alias>.jsonl`); Resume refuses when there is none; `readTail` (last text messages for `GET /api/sessions/{id}/tail`)
 - `web/src/features/terminal/SessionTail.tsx` — an ended session's last messages in the terminal area
 - `web/src/features/terminal/links.ts` — cmd+click links in xterm: OSC 8 handler, text link provider (URLs, paths), opener

@@ -124,6 +124,8 @@ a.btn{color:inherit;text-decoration:none}
 .ws i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
 .ws .name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ws .count.warn{color:var(--waiting)}
+.ws-link{display:flex;align-items:center;gap:8px;flex:1;min-width:0;margin:-5px 0 -5px -8px;padding:5px 0 5px 8px;color:inherit;text-decoration:none}
+.ws.on{background:var(--selected);color:var(--text);font-weight:500}
 .acct-warn{display:block;margin-top:4px;color:var(--waiting);font-size:12px;line-height:1.45}
 .side h4.ws-h{display:flex;align-items:center;margin-right:4px}
 .ws-h .icon-btn{margin-left:auto;width:20px;height:20px;color:var(--text-3)}
@@ -209,11 +211,9 @@ a.btn{color:inherit;text-decoration:none}
 .sess{display:grid;grid-template-columns:300px 1fr;height:100%;min-height:0}
 .sess-list{border-right:1px solid var(--line);background:var(--surface);overflow:auto}
 .sess-group{padding:12px 12px 4px;font-size:12px;color:var(--text-3);font-weight:500;display:flex;gap:6px}
-.sess-ws{align-items:center;gap:8px}
-.sess-ws i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
-.sess-ws .name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
-.sess-ws .count{margin-left:auto;font-weight:400;font-variant-numeric:tabular-nums}
-.sess-ws .count.warn{color:var(--waiting);font-weight:500}
+.sess-list .ws-title{display:flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+.sess-list .ws-title i{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
+.sess-group .sess-all{color:var(--text-2)}
 .sess-item{display:block;padding:9px 12px;border-radius:var(--radius-sm);margin:0 6px 2px;cursor:pointer}
 .sess-item:hover{background:var(--hover)} .sess-item.on{background:var(--selected)}
 .sess-item .t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0}

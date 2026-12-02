@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 const keyRE = /^[A-Z][A-Z0-9_]+-[0-9]+$/
+const workspaceRE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 function subscribe(cb: () => void) {
   window.addEventListener('hashchange', cb)
@@ -13,7 +14,7 @@ export type View = 'board' | 'sessions' | 'review' | 'plan'
 
 export function useView(): View {
   const hash = useHash()
-  if (/^#\/sessions(\/|$)/.test(hash)) return 'sessions'
+  if (/^#\/(sessions|workspaces)(\/|$)/.test(hash)) return 'sessions'
   if (/^#\/plan\//.test(hash)) return 'plan'
   return /^#\/review\//.test(hash) ? 'review' : 'board'
 }
@@ -29,8 +30,20 @@ export function useSessionRoute(): string | null {
   return keyRE.test(key) ? key : null
 }
 
-export function selectSession(key: string) {
-  window.location.hash = sessionHref(key).slice(1)
+/** Selects a session, staying in the workspace view when one is given. */
+export function selectSession(key: string, workspace?: string | null) {
+  window.location.hash = (workspace ? workspaceHref(workspace, key) : sessionHref(key)).slice(1)
+}
+
+export const workspaceHref = (id: string, key?: string) => `#/workspaces/${id}${key ? `/${key}` : ''}`
+
+/** Returns the workspace id and selected card key from `#/workspaces/<id>[/<KEY>]`, or null. */
+export function useWorkspaceRoute(): { id: string; key: string | null } | null {
+  const m = /^#\/workspaces\/([^/]+)(?:\/([^/]+))?$/.exec(useHash())
+  const id = m?.[1] ? decodeURIComponent(m[1]) : ''
+  if (!workspaceRE.test(id)) return null
+  const key = m?.[2] ? decodeURIComponent(m[2]) : ''
+  return { id, key: keyRE.test(key) ? key : null }
 }
 
 /** Returns the Jira key from `#/card/<KEY>`, or null on the board. */

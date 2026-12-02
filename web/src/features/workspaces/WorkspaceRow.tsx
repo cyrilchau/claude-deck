@@ -4,8 +4,9 @@ import { api } from '../../api/client'
 import type { Workspace } from '../../api/types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
+import { workspaceHref } from '../../lib/route'
 
-export function WorkspaceRow({ ws, color, live }: { ws: Workspace; color: string; live: number }) {
+export function WorkspaceRow({ ws, color, live, on }: { ws: Workspace; color: string; live: number; on: boolean }) {
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [dialog, setDialog] = useState<'template' | 'remove' | null>(null)
@@ -45,7 +46,7 @@ export function WorkspaceRow({ ws, color, live }: { ws: Workspace; color: string
   return (
     <>
       <div
-        className="ws"
+        className={on ? 'ws on' : 'ws'}
         onBlur={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false)
         }}
@@ -56,9 +57,11 @@ export function WorkspaceRow({ ws, color, live }: { ws: Workspace; color: string
           }
         }}
       >
-        <i style={{ background: color }} />
-        <span className="name" title={ws.path}>{ws.id}</span>
-        <span className="count" title="Live sessions">{live}</span>
+        <a className="ws-link" href={workspaceHref(ws.id)} title={`${ws.path}: show its sessions`}>
+          <i style={{ background: color }} />
+          <span className="name">{ws.id}</span>
+          <span className="count" title="Live sessions">{live}</span>
+        </a>
         <button
           className="icon-btn more"
           aria-label={`Workspace ${ws.id} actions`}

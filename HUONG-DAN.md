@@ -80,7 +80,7 @@ Deck chạy `claude` theo account bạn chọn cho từng thẻ.
 
 ## 4. Workspace
 
-Workspace là thư mục chứa các repo bạn làm việc. Trong sidebar, bấm **+** cạnh *Workspaces*, chọn thư mục, đặt ID và mẫu tên nhánh (mặc định `feature/<KEY>-<slug>`). Deck tự tìm các repo git bên trong. Menu **…** trên từng workspace để sửa mẫu nhánh, mở trong VS Code hoặc Terminal, hay gỡ workspace.
+Workspace là thư mục chứa các repo bạn làm việc. Trong sidebar, bấm **+** cạnh *Workspaces*, chọn thư mục, đặt ID và mẫu tên nhánh (mặc định `feature/<KEY>-<slug>`). Deck tự tìm các repo git bên trong. Bấm tên workspace để xem các phiên của nó; menu **…** trên từng workspace để sửa mẫu nhánh, mở trong VS Code hoặc Terminal, hay gỡ workspace.
 
 Nhánh gốc (ô **Root branch** trong Compose) mặc định là `master`. Repo dùng `main` thì sửa ô này cho thẻ; mẫu tên nhánh ticket thì đổi trong menu **…** của workspace.
 
@@ -122,7 +122,8 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 - **Resume**: mở lại phiên đã kết thúc, giữ nguyên hội thoại. Khung terminal của phiên đã kết thúc hiện vài tin nhắn cuối (của bạn và của Claude) để bạn biết phiên dừng ở đâu trước khi resume.
 - **Start again** (màn Sessions): chạy lại phiên đã kết thúc từ cài đặt đã lưu của thẻ; chat chạy lại tin nhắn đầu. Có hỏi xác nhận, hội thoại cũ vẫn còn trong lịch sử của Claude.
 - **Delete** (cạnh dòng Session trong drawer, hoặc trong màn Sessions): xoá các phiên của thẻ khỏi deck. Transcript của Claude vẫn còn, `claude --resume` vẫn tìm thấy.
-- Màn **Sessions** gom mọi phiên theo workspace (workspace có phiên đang chờ bạn lên đầu; trong mỗi workspace: đang chờ, đang chạy, đã kết thúc), hiện dạng tab hoặc lưới. Ở đây có thêm **Review** và **Open in iTerm**.
+- Màn **Sessions** gom mọi phiên (đang chờ bạn, đang chạy, đã kết thúc), hiện dạng tab hoặc lưới. Ở đây có thêm **Review** và **Open in iTerm**.
+- Bấm một workspace ở sidebar để xem riêng các phiên của workspace đó, cả danh sách, tab lẫn lưới. **All sessions** để quay lại toàn bộ.
 
 ### Duyệt plan và review code
 
