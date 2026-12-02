@@ -166,7 +166,7 @@ func TestProbe(t *testing.T) {
 		t.Fatalf("probe readable dir = %v", err)
 	}
 	err := tm.Probe(ctx, filepath.Join(dir, "missing"))
-	if err == nil || errors.Is(err, ErrNoAccess) {
+	if err == nil || errors.Is(err, ErrNoAccess) || !strings.Contains(err.Error(), "No such file") {
 		t.Fatalf("probe missing dir = %v", err)
 	}
 }

@@ -127,11 +127,13 @@ func (t Tmux) Probe(ctx context.Context, dir string) error {
 	}
 	// run-shell expands formats, so a literal # is doubled.
 	cmd := "ls " + composer.ShellQuote(dir) + " 2>&1 >/dev/null && echo ok"
-	out, err := t.run(ctx, "run-shell", strings.ReplaceAll(cmd, "#", "##"))
-	if err != nil {
+	// run-shell exits 1 when ls fails; the output says why.
+	b, err := t.Command(ctx, "run-shell", strings.ReplaceAll(cmd, "#", "##")).CombinedOutput()
+	var exitErr *exec.ExitError
+	if err != nil && !errors.As(err, &exitErr) {
 		return err
 	}
-	switch out = strings.TrimSpace(out); {
+	switch out := strings.TrimSpace(string(b)); {
 	case out == "ok":
 		return nil
 	case strings.Contains(out, "not permitted"):
