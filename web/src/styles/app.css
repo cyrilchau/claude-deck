@@ -186,6 +186,15 @@ a.btn{color:inherit;text-decoration:none}
 .term-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--term-dim);text-align:center;padding:24px;background:var(--term-bg)}
 .term-empty b{color:var(--term-fg);font-weight:500}
 .term-empty .err{color:#F28B82}
+.term-ended{justify-content:flex-end;align-items:stretch;text-align:left;padding:0;gap:0}
+.term-tail{flex:1;min-height:0;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+.term-tail>:first-child{margin-top:auto}
+.term-tail>b,.term-tail>.note,.term-tail>.err{align-self:center;text-align:center}
+.term-tail .msg{width:100%;max-width:760px;margin-left:auto;margin-right:auto}
+.term-tail .msg.user{border-left:2px solid var(--term-line);padding-left:10px}
+.term-tail .who{font-size:11px;color:var(--term-dim);margin-bottom:3px}
+.term-tail .txt{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--term-fg);font-size:13px;line-height:1.55}
+.term-ended-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:10px 12px;border-top:1px solid var(--term-line)}
 .term-bar .err{color:#F28B82;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .term-bar .term-chip{height:18px;display:inline-flex;align-items:center;padding:0 6px;border:1px solid var(--term-line);border-radius:5px;font-size:11px;color:var(--term-dim)}
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { api } from '../../api/client'
+import { useSessionTail } from '../../api/queries'
 import type { Session, SessionRow } from '../../api/types'
 import { useApplySession } from '../../api/useApplySession'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
@@ -8,6 +9,7 @@ import { StatePill } from '../../components/StatePill'
 import { permissionModeLabel } from '../../lib/permissionMode'
 import { planHref, reviewHref } from '../../lib/route'
 import { StartAgainDialog } from '../sessions/StartAgainDialog'
+import { SessionTail } from './SessionTail'
 import type { TermState } from './Terminal'
 
 const Terminal = lazy(() => import('./Terminal').then((m) => ({ default: m.Terminal })))
@@ -28,6 +30,8 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
   const [startAgain, setStartAgain] = useState(false)
 
   const done = session?.status === 'done'
+  const tail = useSessionTail(session?.id ?? '', !!session && done)
+  const neverStarted = tail.data?.started === false
   const tmuxName = `deck-${cardKey}`
   const modeLabel = permissionModeLabel(session?.permissionMode ?? '')
 
@@ -114,7 +118,7 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
             Stop
           </button>
         )}
-        {session && done && (
+        {session && done && !neverStarted && (
           <button className="term-btn" onClick={() => run('resume')} disabled={busy}>
             <Icon name="play" size={14} />
             {busy ? 'Resuming…' : 'Resume'}
@@ -136,7 +140,32 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
             onState={setTermState}
           />
         </Suspense>
-        {empty && (
+        {termState === 'nosession' && session && done ? (
+          <div className="term-empty term-ended">
+            <SessionTail tail={tail.data} loading={tail.isPending} error={tail.error ? tail.error.message : null} />
+            <div className="term-ended-actions">
+              {error && !confirmStop && <span className="err">{error}</span>}
+              {!neverStarted && (
+                <button className="term-btn" onClick={() => run('resume')} disabled={busy}>
+                  <Icon name="play" size={14} />
+                  {busy ? 'Resuming…' : 'Resume'}
+                </button>
+              )}
+              {!inDrawer && (
+                <button className="term-btn" onClick={() => setStartAgain(true)} disabled={busy}>
+                  <Icon name="refresh" size={14} />
+                  Start again
+                </button>
+              )}
+              {inDrawer && neverStarted && onExecute && (
+                <button className="term-btn" onClick={onExecute}>
+                  <Icon name="play" size={14} />
+                  Execute
+                </button>
+              )}
+            </div>
+          </div>
+        ) : empty && (
           <div className="term-empty">
             <b>{termState === 'lost' ? 'Connection lost' : 'No live session'}</b>
             <span>

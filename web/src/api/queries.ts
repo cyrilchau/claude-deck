@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, IssueType, PlanDoc, Preview, Project, Review, Session, SessionRow, Transition, Worktrees } from './types'
+import type { Auth, Board, CardDetail, DeckConfig, IssueType, PlanDoc, Preview, Project, Review, Session, SessionRow, SessionTail, Transition, Worktrees } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -27,6 +27,14 @@ export function useSessions() {
     queryKey: ['sessions'],
     queryFn: () => api<{ sessions: SessionRow[] }>('/api/sessions'),
     select: (d) => d.sessions,
+  })
+}
+
+export function useSessionTail(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['tail', id],
+    queryFn: () => api<SessionTail>(`/api/sessions/${encodeURIComponent(id)}/tail`),
+    enabled,
   })
 }
 

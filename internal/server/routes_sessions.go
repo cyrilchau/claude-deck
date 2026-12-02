@@ -19,6 +19,7 @@ import (
 func init() {
 	register(func(s *Server, mux *http.ServeMux) {
 		mux.HandleFunc("GET /api/sessions", s.handleSessions)
+		mux.HandleFunc("GET /api/sessions/{id}/tail", s.handleTail)
 		mux.HandleFunc("POST /api/sessions/{id}/resume", s.handleResume)
 		mux.HandleFunc("POST /api/sessions/{id}/stop", s.handleStop)
 		mux.HandleFunc("POST /api/sessions/{id}/end", s.handleEnd)
@@ -46,6 +47,36 @@ func (s *Server) sessionByPath(w http.ResponseWriter, r *http.Request) (*store.S
 		return nil, false
 	}
 	return sess, true
+}
+
+// handleTail returns the last messages of the session's conversation; started is false when it never had one.
+func (s *Server) handleTail(w http.ResponseWriter, r *http.Request) {
+	sess, ok := s.sessionByPath(w, r)
+	if !ok {
+		return
+	}
+	acct, ok := s.account(sess.AccountID)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "unknown account "+sess.AccountID)
+		return
+	}
+	path, err := s.sessionTranscript(r.Context(), sess, acct)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response := struct {
+		Started  bool          `json:"started"`
+		Messages []tailMessage `json:"messages"`
+	}{Messages: []tailMessage{}}
+	if path != "" {
+		if response.Messages, err = readTail(path, tailMessages); err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		response.Started = true
+	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {

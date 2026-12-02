@@ -43,6 +43,13 @@ export interface SessionRow extends Session {
   resumedFrom: string
 }
 
+/** `GET /api/sessions/{id}/tail`: last text messages of the session's transcript. */
+export interface SessionTail {
+  /** False when Claude never wrote a transcript, so there is nothing to resume. */
+  started: boolean
+  messages: { role: 'user' | 'assistant'; text: string }[]
+}
+
 export interface BoardIssue {
   key: string
   summary: string

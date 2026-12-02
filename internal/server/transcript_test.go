@@ -116,3 +116,72 @@ func TestResumeNeedsTranscript(t *testing.T) {
 		t.Fatalf("resume args = %q", args)
 	}
 }
+
+func TestReadTail(t *testing.T) {
+	dir := t.TempDir()
+	long := strings.Repeat("x", tailChars) + "END"
+	p := writeTranscript(t, dir, "s",
+		`{"type":"user","message":{"role":"user","content":"dropped by the cap"}}`,
+		`{"type":"user","message":{"role":"user","content":"first ask"}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hmm"}]}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","name":"Bash"}]}}`,
+		`{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}`,
+		`{"type":"user","isMeta":true,"message":{"role":"user","content":"Caveat"}}`,
+		`{"type":"assistant","isSidechain":true,"message":{"role":"assistant","content":[{"type":"text","text":"subagent"}]}}`,
+		`{"type":"user","isCompactSummary":true,"message":{"role":"user","content":"summary"}}`,
+		`{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"}}`,
+		`{"type":"system","content":"x"}`,
+		`not json`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"part a"},{"type":"tool_use"},{"type":"text","text":"part b"}]}}`,
+		`{"type":"user","message":{"role":"user","content":[{"type":"text","text":"  second ask  "}]}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"`+long+`"}]}}`,
+		`{"type":"user","message":{"role":"user","content":"third ask"}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"done"}]}}`,
+	)
+	got, err := readTail(p, tailMessages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []tailMessage{
+		{"user", "first ask"}, {"assistant", "part a\n\npart b"}, {"user", "second ask"},
+		{"assistant", "…" + long[len(long)-tailChars:]}, {"user", "third ask"}, {"assistant", "done"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d messages: %v", len(got), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("message %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+
+	// Only the last tailBytes are read; the cut first line is skipped.
+	big := writeTranscript(t, dir, "big",
+		`{"type":"user","message":{"role":"user","content":"`+strings.Repeat("y", tailBytes)+`"}}`,
+		`{"type":"user","message":{"role":"user","content":"latest ask"}}`,
+		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"latest answer"}]}}`,
+	)
+	got, err = readTail(big, tailMessages)
+	if err != nil || len(got) != 2 || got[0].Text != "latest ask" || got[1].Text != "latest answer" {
+		t.Fatalf("big tail = %v %v", got, err)
+	}
+}
+
+func TestTailRoute(t *testing.T) {
+	f := newFixture(t, false)
+	ctx := context.Background()
+	f.s.Store.InsertSession(ctx, store.Session{ID: "s1", CardKey: "DEMO-1", AccountID: "acct", WorkspaceID: "w", Cwd: f.ws, Status: "done"})
+	code, out := f.json(t, "GET", "/api/sessions/s1/tail", nil)
+	if code != 200 || out["started"] != false || len(out["messages"].([]any)) != 0 {
+		t.Fatalf("no transcript %d %v", code, out)
+	}
+	writeTranscript(t, f.cfgDir, "s1", `{"type":"user","message":{"role":"user","content":"hello"}}`)
+	code, out = f.json(t, "GET", "/api/sessions/s1/tail", nil)
+	msgs := out["messages"].([]any)
+	if code != 200 || out["started"] != true || len(msgs) != 1 || msgs[0].(map[string]any)["role"] != "user" || msgs[0].(map[string]any)["text"] != "hello" {
+		t.Fatalf("tail %d %v", code, out)
+	}
+	if code, _ := f.json(t, "GET", "/api/sessions/nope/tail", nil); code != 404 {
+		t.Fatalf("missing session = %d", code)
+	}
+}
