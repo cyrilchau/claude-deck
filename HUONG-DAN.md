@@ -121,7 +121,7 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 - **Resume**: mở lại phiên đã kết thúc, giữ nguyên hội thoại. Khung terminal của phiên đã kết thúc hiện vài tin nhắn cuối (của bạn và của Claude) để bạn biết phiên dừng ở đâu trước khi resume.
 - **Start again** (màn Sessions): chạy lại phiên đã kết thúc từ cài đặt đã lưu của thẻ; chat chạy lại tin nhắn đầu. Có hỏi xác nhận, hội thoại cũ vẫn còn trong lịch sử của Claude.
 - **Delete** (cạnh dòng Session trong drawer, hoặc trong màn Sessions): xoá các phiên của thẻ khỏi deck. Transcript của Claude vẫn còn, `claude --resume` vẫn tìm thấy.
-- Màn **Sessions** gom mọi phiên, hiện dạng tab hoặc lưới. Ở đây có thêm **Review** và **Open in iTerm**.
+- Màn **Sessions** gom mọi phiên theo workspace (workspace có phiên đang chờ bạn lên đầu; trong mỗi workspace: đang chờ, đang chạy, đã kết thúc), hiện dạng tab hoặc lưới. Ở đây có thêm **Review** và **Open in iTerm**.
 
 ### Duyệt plan và review code
 

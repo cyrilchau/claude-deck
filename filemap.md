@@ -47,7 +47,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/hooks/` — `hooks.go` (`/hook` handler, state machine, osascript notifier), `install.go` + `diff.go` (`hooks install|uninstall`: merge, backup, dry-run diff, sync)
 - `internal/server/routes_hook.go` — `POST /hook`
 - `internal/store/hooks.go` — capped `hook_events`, latest open session lookup
-- `web/src/features/sessions/SessionsView.tsx` — Sessions view (grouped list, tabs/grid terminals, Resume, Delete)
+- `web/src/features/sessions/SessionsView.tsx` — Sessions view (list grouped by workspace, tabs/grid terminals, Resume, Start again, Delete)
 - `internal/server/transcript.go` — finds a session's transcript (`<account dir>/projects/*/<id or alias>.jsonl`); Resume refuses when there is none; `readTail` (last text messages for `GET /api/sessions/{id}/tail`)
 - `web/src/features/terminal/SessionTail.tsx` — an ended session's last messages in the terminal area
 - `web/src/features/sessions/StartAgainDialog.tsx` — confirm + `POST /api/cards/{key}/execute {restart: true}` (Sessions rows, terminal toolbar)

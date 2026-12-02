@@ -1,14 +1,15 @@
-import { useState, type MouseEvent } from 'react'
+import { Fragment, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import { useSessions } from '../../api/queries'
-import type { SessionRow } from '../../api/types'
+import { useConfig, useSessions } from '../../api/queries'
+import type { DeckConfig, SessionRow } from '../../api/types'
 import { useApplySession } from '../../api/useApplySession'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { Tag } from '../../components/Tag'
 import { selectSession, useSessionRoute } from '../../lib/route'
 import { relAge } from '../../lib/time'
+import { workspaceColor } from '../../lib/workspace'
 import { NewChatDialog } from '../chat/NewChatDialog'
 import { TerminalPane } from '../terminal/TerminalPane'
 import { DeleteSessionsDialog } from './DeleteSessionsDialog'
@@ -26,6 +27,29 @@ function latestPerCard(list: SessionRow[]): SessionRow[] {
     if (!cur || activity(s) > activity(cur)) byCard.set(s.cardKey, s)
   }
   return [...byCard.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+}
+
+const statusRank = (s: SessionRow) => (s.status === 'waiting' ? 0 : s.status === 'done' ? 2 : 1)
+
+interface WorkspaceGroup {
+  id: string
+  rows: SessionRow[]
+  waiting: number
+  last: number
+}
+
+/** One group per workspace, waiting then running then ended inside; workspaces with a waiting session first, then the most active. */
+function byWorkspace(rows: SessionRow[]): WorkspaceGroup[] {
+  const groups = new Map<string, SessionRow[]>()
+  for (const s of rows) groups.set(s.workspaceId, [...(groups.get(s.workspaceId) ?? []), s])
+  return [...groups.entries()]
+    .map(([id, list]) => ({
+      id,
+      rows: [...list].sort((a, b) => statusRank(a) - statusRank(b)),
+      waiting: list.filter((s) => s.status === 'waiting').length,
+      last: Math.max(...list.map(activity)),
+    }))
+    .sort((a, b) => Number(b.waiting > 0) - Number(a.waiting > 0) || b.last - a.last)
 }
 
 const label = (s: SessionRow) => (s.kind === 'chat' ? s.summary || s.cardKey : s.cardKey)
@@ -106,6 +130,49 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
       setBusy(false)
     }
   }
+  const acts: ReactNode[] = []
+  if (s.status === 'done') {
+    acts.push(
+      <button className="link" onClick={resume} disabled={busy}>{busy ? 'Resuming…' : 'Resume'}</button>,
+      <button
+        className="link"
+        onClick={(e) => {
+          e.stopPropagation()
+          onSelect()
+          setStartAgain(true)
+        }}
+      >
+        Start again
+      </button>,
+    )
+  }
+  if (chat && !renaming) {
+    acts.push(
+      <button
+        className="link"
+        onClick={(e) => {
+          e.stopPropagation()
+          setRenaming(true)
+        }}
+      >
+        Rename
+      </button>,
+    )
+  }
+  if (!renaming) {
+    acts.push(
+      <button
+        className="link"
+        onClick={(e) => {
+          e.stopPropagation()
+          setDeleteError(null)
+          setConfirmDelete(true)
+        }}
+      >
+        Delete
+      </button>,
+    )
+  }
   const remove = async () => {
     setDeleting(true)
     setDeleteError(null)
@@ -138,7 +205,6 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
             <Icon name="chat" size={12} />
             Chat
           </Tag>
-          {s.workspaceId && <Tag>{s.workspaceId}</Tag>}
         </span>
       ) : (
         <span className="key">{s.cardKey}</span>
@@ -151,53 +217,17 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
       <div className={`s ${line.cls}`} title={s.detail || undefined}>
         <i />
         <span className="txt">{line.text}</span>
-        {s.status === 'done' && (
-          <>
-            {' · '}
-            <button className="link" onClick={resume} disabled={busy}>{busy ? 'Resuming…' : 'Resume'}</button>
-            {' · '}
-            <button
-              className="link"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelect()
-                setStartAgain(true)
-              }}
-            >
-              Start again
-            </button>
-          </>
-        )}
-        {chat && !renaming && (
-          <>
-            {' · '}
-            <button
-              className="link"
-              onClick={(e) => {
-                e.stopPropagation()
-                setRenaming(true)
-              }}
-            >
-              Rename
-            </button>
-          </>
-        )}
-        {!renaming && (
-          <>
-            {' · '}
-            <button
-              className="link"
-              onClick={(e) => {
-                e.stopPropagation()
-                setDeleteError(null)
-                setConfirmDelete(true)
-              }}
-            >
-              Delete
-            </button>
-          </>
-        )}
       </div>
+      {acts.length > 0 && (
+        <div className="s acts">
+          {acts.map((a, i) => (
+            <Fragment key={i}>
+              {i > 0 && ' · '}
+              {a}
+            </Fragment>
+          ))}
+        </div>
+      )}
       {error && <div className="err">{error}</div>}
       {startAgain && (
         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
@@ -227,16 +257,20 @@ function Row({ s, on, onSelect }: { s: SessionRow; on: boolean; onSelect: () => 
   )
 }
 
-function Group({ title, rows, current, onSelect }: {
-  title: string
-  rows: SessionRow[]
+function Group({ group, cfg, current, onSelect }: {
+  group: WorkspaceGroup
+  cfg: DeckConfig | undefined
   current: SessionRow | null
   onSelect: (key: string) => void
 }) {
-  if (rows.length === 0) return null
+  const { id, rows, waiting } = group
   return (
     <>
-      <div className="sess-group">{title}</div>
+      <div className="sess-group sess-ws">
+        <i style={{ background: workspaceColor(cfg, id) }} />
+        <span className="name">{id || 'No workspace'}</span>
+        {waiting > 0 ? <span className="count warn">{waiting} need you</span> : <span className="count">{rows.length}</span>}
+      </div>
       {rows.map((s) => (
         <Row key={s.cardKey} s={s} on={current?.cardKey === s.cardKey} onSelect={() => onSelect(s.cardKey)} />
       ))}
@@ -246,6 +280,7 @@ function Group({ title, rows, current, onSelect }: {
 
 export function SessionsView() {
   const sessions = useSessions()
+  const cfg = useConfig().data
   const selected = useSessionRoute()
   const setSelected = selectSession
   const [mode, setMode] = useState<Mode>('tabs')
@@ -271,9 +306,9 @@ export function SessionsView() {
           {newChat && <NewChatDialog onClose={() => setNewChat(false)} />}
         </div>
         {sessions.error && <div className="sess-group err">{sessions.error.message}</div>}
-        <Group title="Needs you" rows={waiting} current={current} onSelect={setSelected} />
-        <Group title="Running" rows={running} current={current} onSelect={setSelected} />
-        <Group title="Ended" rows={ended} current={current} onSelect={setSelected} />
+        {byWorkspace(rows).map((g) => (
+          <Group key={g.id} group={g} cfg={cfg} current={current} onSelect={setSelected} />
+        ))}
         {sessions.data && rows.length === 0 && <div className="sess-group">No sessions yet.</div>}
       </div>
       <div className="sess-main">
