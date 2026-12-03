@@ -162,7 +162,7 @@ func (s *Server) Run(ctx context.Context) error {
 var (
 	reconcileEvery = 30 * time.Second
 	cleanupFirst   = time.Minute
-	cleanupEvery   = 10 * time.Minute
+	cleanupEvery   = 6 * time.Hour
 )
 
 // RunBackground reconciles sessions with tmux and auto-cleans Done cards until ctx is cancelled.
