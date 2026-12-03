@@ -257,6 +257,7 @@ func serve(log *slog.Logger) error {
 		Shutdown: cancel,
 	}
 	log.Info("starting", "version", version, "data", dataDir)
+	s.ResumeInterrupted(ctx)
 	if err := s.Reconcile(ctx); err != nil {
 		log.Error("reconcile sessions", "err", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -84,23 +85,28 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ctx := r.Context()
+	if status, err := s.resumeSession(r.Context(), sess); err != nil {
+		writeError(w, status, err.Error())
+		return
+	}
+	s.respondSession(w, r, sess.ID)
+}
+
+// resumeSession relaunches sess with claude --resume; on failure it returns the HTTP status to answer with.
+func (s *Server) resumeSession(ctx context.Context, sess *store.Session) (int, error) {
 	acct, ok := s.account(sess.AccountID)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "unknown account "+sess.AccountID)
-		return
+		return http.StatusBadRequest, errors.New("unknown account " + sess.AccountID)
 	}
 	ws, ok := s.workspace(sess.WorkspaceID)
 	if !ok {
-		writeError(w, http.StatusBadRequest, "unknown workspace "+sess.WorkspaceID)
-		return
+		return http.StatusBadRequest, errors.New("unknown workspace " + sess.WorkspaceID)
 	}
 	// Only a transcript we can see is missing blocks the resume; an unreadable dir lets claude decide.
 	if path, err := s.sessionTranscript(ctx, sess, acct); err != nil {
 		s.Log.Warn("find transcript", "id", sess.ID, "err", err)
 	} else if path == "" {
-		writeError(w, http.StatusConflict, errNoConversation)
-		return
+		return http.StatusConflict, errors.New(errNoConversation)
 	}
 	cwd := sess.Cwd
 	if cwd == "" {
@@ -111,8 +117,7 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	if card, err := s.Store.GetCard(ctx, sess.CardKey); err == nil {
 		mode = card.PermissionMode
 	} else if !errors.Is(err, store.ErrNotFound) {
-		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
-		return
+		return http.StatusInternalServerError, errors.New("store: " + err.Error())
 	}
 	argv := composer.ResumeArgs(sess.ID, ws.Path, mode)
 	if store.IsChatKey(sess.CardKey) && sess.Summary != "" && !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
@@ -121,23 +126,69 @@ func (s *Server) handleResume(w http.ResponseWriter, r *http.Request) {
 	launchMu.Lock()
 	defer launchMu.Unlock()
 	if status, err := s.ensureCwd(ctx, sess, cwd); err != nil {
-		writeError(w, status, err.Error())
-		return
+		return status, err
 	}
 	name, status, err := s.launch(ctx, sess.CardKey, sess.ID+"-resume", acct, cwd, argv, false)
 	if err != nil {
-		writeError(w, status, err.Error())
-		return
+		return status, err
 	}
 	if err := s.Store.MarkResumed(ctx, sess.ID, name, mode); err != nil {
-		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
-		return
+		return http.StatusInternalServerError, errors.New("store: " + err.Error())
 	}
 	if err := s.Store.InsertPrompt(ctx, sess.CardKey, sess.ID, "", composer.DisplayCommand(acct.ConfigDir, argv)); err != nil {
 		s.Log.Error("insert prompt", "key", sess.CardKey, "err", err)
 	}
 	s.watchStart(sess.ID, name)
-	s.respondSession(w, r, sess.ID)
+	return 0, nil
+}
+
+// detailInterrupted marks sessions that ended because the whole tmux server went away (restart, logout, tmux-host stop).
+const detailInterrupted = "Interrupted"
+
+// ResumeInterrupted resumes each card's latest session that the tmux server took down: still open without tmux, or marked Interrupted.
+func (s *Server) ResumeInterrupted(ctx context.Context) {
+	if s.Tmux.ServerPID(ctx) == 0 {
+		return
+	}
+	latest, err := s.Store.LatestSessions(ctx)
+	if err != nil {
+		s.Log.Error("resume interrupted: sessions", "err", err)
+		return
+	}
+	keys := make([]string, 0, len(latest))
+	for k := range latest {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		sess := latest[key]
+		if sess.Status == "done" {
+			if sess.Detail != detailInterrupted {
+				continue
+			}
+		} else if sess.TmuxName != "" {
+			st, err := s.Tmux.State(ctx, sess.TmuxName)
+			if err != nil || st == tmux.Alive {
+				continue
+			}
+		}
+		if _, err := s.resumeSession(ctx, sess); err != nil {
+			// Recorded on the session so the next start does not try again.
+			detail := detailInterrupted + " · resume failed: " + err.Error()
+			if err.Error() == errNoConversation {
+				detail = ""
+			}
+			if err := s.Store.SetSessionStatus(ctx, sess.ID, "done", detail); err != nil {
+				s.Log.Error("resume interrupted: status", "id", sess.ID, "err", err)
+			}
+			s.Log.Warn("resume interrupted", "card", key, "id", sess.ID, "err", err)
+		} else {
+			s.Log.Info("resumed interrupted session", "card", key, "id", sess.ID)
+		}
+		if updated, err := s.Store.GetSession(ctx, sess.ID); err == nil {
+			s.publish("session", updated)
+		}
+	}
 }
 
 // ensureCwd rebuilds a cleaned-up card dir from the card's saved settings before a resume; the caller holds launchMu.
@@ -330,7 +381,7 @@ func (s *Server) handleDeleteSessions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// Reconcile marks open sessions done when their tmux session is gone or its pane has exited.
+// Reconcile marks open sessions done when their tmux session is gone or its pane has exited; Interrupted when the whole server is gone.
 func (s *Server) Reconcile(ctx context.Context) error {
 	launchMu.Lock()
 	defer launchMu.Unlock()
@@ -338,6 +389,7 @@ func (s *Server) Reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	serverUp := len(open) == 0 || s.Tmux.ServerPID(ctx) != 0
 	for _, sess := range open {
 		st := tmux.Missing
 		if sess.TmuxName != "" {
@@ -348,7 +400,11 @@ func (s *Server) Reconcile(ctx context.Context) error {
 		if st == tmux.Alive {
 			continue
 		}
-		if err := s.Store.SetSessionStatus(ctx, sess.ID, "done", sess.Detail); err != nil {
+		detail := sess.Detail
+		if !serverUp {
+			detail = detailInterrupted
+		}
+		if err := s.Store.SetSessionStatus(ctx, sess.ID, "done", detail); err != nil {
 			return err
 		}
 		if updated, err := s.Store.GetSession(ctx, sess.ID); err == nil {

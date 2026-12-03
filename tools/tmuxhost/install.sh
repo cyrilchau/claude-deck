@@ -13,7 +13,7 @@ if [ -d "$app" ] && [ "$(plutil -extract ClaudeDeckScript raw "$app/Contents/Inf
 	echo "$app is up to date"
 	exit 0
 fi
-osacompile -o "$tmp/host.app" "$tmp/main.applescript"
+osacompile -s -o "$tmp/host.app" "$tmp/main.applescript"
 plist="$tmp/host.app/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string local.claude-deck.tmux "$plist"
 plutil -replace CFBundleName -string "Claude Deck Tmux" "$plist"

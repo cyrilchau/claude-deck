@@ -1,6 +1,25 @@
 -- Hosts the claude-deck tmux server, so its panes read ~/Documents under this app's own permission.
+-- Stay-open with the server in the background, so the applet still answers quit (restart, log out).
+property tmuxBin : "@TMUX@"
+
 on run
-	try
-		do shell script "export LANG=en_US.UTF-8 COLORTERM=truecolor; s=$(/bin/launchctl getenv SSH_AUTH_SOCK); if [ -n \"$s\" ]; then export SSH_AUTH_SOCK=\"$s\"; fi; '@TMUX@' -L claude-deck -D >/dev/null 2>&1; exit 0"
-	end try
+	do shell script "export LANG=en_US.UTF-8 COLORTERM=truecolor; s=$(/bin/launchctl getenv SSH_AUTH_SOCK); if [ -n \"$s\" ]; then export SSH_AUTH_SOCK=\"$s\"; fi; '" & tmuxBin & "' -L claude-deck -D >/dev/null 2>&1 </dev/null &"
+	do shell script "for i in $(seq 1 50); do '" & tmuxBin & "' -L claude-deck display -p ok >/dev/null 2>&1 && exit 0; sleep 0.1; done; exit 0"
 end run
+
+-- The applet lives as long as the server.
+on idle
+	try
+		do shell script "'" & tmuxBin & "' -L claude-deck display -p ok"
+	on error
+		quit
+	end try
+	return 15
+end idle
+
+on quit
+	try
+		do shell script "'" & tmuxBin & "' -L claude-deck kill-server"
+	end try
+	continue quit
+end quit

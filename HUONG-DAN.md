@@ -161,7 +161,8 @@ Sửa `config.json` bằng tay xong thì khởi động lại deck để áp d�
 ## 8. Bật, tắt, tự chạy, gỡ cài đặt
 
 - **Tắt**: nút *Stop deck* cuối sidebar, hoặc `claude-deck stop`. Các phiên Claude vẫn chạy trong tmux; mở lại deck là thấy.
-- **tmux server của deck**: `claude-deck tmux-host status` cho biết server có chạy không, có bao nhiêu phiên và có đọc được Documents không. `claude-deck tmux-host stop` tắt server, **kết thúc mọi phiên** của deck (resume lại từ deck sau). Deck tự bật lại server ở lần chạy phiên kế tiếp.
+- **tmux server của deck**: `claude-deck tmux-host status` cho biết server có chạy không, có bao nhiêu phiên và có đọc được Documents không. `claude-deck tmux-host stop` tắt server, **kết thúc mọi phiên** của deck; lần deck khởi động sau sẽ tự resume chúng. Deck tự bật lại server ở lần chạy phiên kế tiếp.
+- **Restart / log out máy**: Claude Deck Tmux tự thoát và tắt các phiên, không chặn restart. Lần mở deck tiếp theo, deck tự resume các phiên bị ngắt (phiên bạn đã Stop thì không). Muốn resume ngay khi đăng nhập thì chạy `claude-deck install` một lần.
 - **Sau khi `brew upgrade tmux`**: chạy `claude-deck tmux-host stop` rồi resume các phiên, vì server bản cũ không nói chuyện được với tmux bản mới.
 - **Tự chạy khi đăng nhập máy** (tuỳ chọn): `claude-deck install`. Gỡ bằng `claude-deck uninstall`. `claude-deck status` cho biết deck đang chạy theo kiểu nào.
 - **Cập nhật** lên bản mới:

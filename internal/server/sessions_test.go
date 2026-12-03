@@ -408,3 +408,65 @@ func TestBackgroundReconcilePublishes(t *testing.T) {
 	stop()
 	<-done
 }
+
+func TestResumeInterrupted(t *testing.T) {
+	f := newFixture(t, true)
+	ctx := context.Background()
+	chat := func(msg string) string {
+		t.Helper()
+		code, out := f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w", "message": msg})
+		if code != 200 {
+			t.Fatalf("create %d %v", code, out)
+		}
+		id := out["session"].(map[string]any)["id"].(string)
+		readArgs(t, f, "--session-id")
+		os.Remove(f.argsLog)
+		return id
+	}
+	running := chat("one")  // CHAT-1: has a conversation, taken down with the server
+	stopped := chat("two")  // CHAT-2: stopped by the user
+	unstarted := chat("go") // CHAT-3: no transcript
+	writeTranscript(t, f.cfgDir, running)
+	writeTranscript(t, f.cfgDir, stopped)
+	if code, _ := f.json(t, "POST", "/api/sessions/"+stopped+"/stop", nil); code != 200 {
+		t.Fatalf("stop = %d", code)
+	}
+
+	f.s.Tmux.Command(ctx, "kill-server").Run()
+	if err := f.s.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{running, unstarted} {
+		if sess, _ := f.s.Store.GetSession(ctx, id); sess.Status != "done" || sess.Detail != detailInterrupted {
+			t.Fatalf("%s after the server went away = %s %q", id, sess.Status, sess.Detail)
+		}
+	}
+	if sess, _ := f.s.Store.GetSession(ctx, stopped); sess.Detail == detailInterrupted {
+		t.Fatal("a stopped session was marked interrupted")
+	}
+
+	// Nothing happens while no server runs; the deck starts one first.
+	f.s.ResumeInterrupted(ctx)
+	if _, err := os.Stat(f.argsLog); err == nil {
+		t.Fatal("resumed without a tmux server")
+	}
+	if err := f.s.Tmux.Command(ctx, "new-session", "-d", "-s", "keep").Run(); err != nil {
+		t.Fatal(err)
+	}
+	f.s.ResumeInterrupted(ctx)
+	if args := readArgs(t, f, "--resume"); args[1] != running {
+		t.Fatalf("resume args = %q", args)
+	}
+	if st, _ := f.s.Tmux.State(ctx, "deck-CHAT-1"); st != tmux.Alive {
+		t.Fatalf("CHAT-1 tmux = %s", st)
+	}
+	for key, want := range map[string]tmux.State{"deck-CHAT-2": tmux.Missing, "deck-CHAT-3": tmux.Missing} {
+		if st, _ := f.s.Tmux.State(ctx, key); st != want {
+			t.Fatalf("%s tmux = %s", key, st)
+		}
+	}
+	// A session with nothing to resume loses the mark, so the next start leaves it alone.
+	if sess, _ := f.s.Store.GetSession(ctx, unstarted); sess.Status != "done" || sess.Detail != "" {
+		t.Fatalf("unstarted after resume = %s %q", sess.Status, sess.Detail)
+	}
+}
