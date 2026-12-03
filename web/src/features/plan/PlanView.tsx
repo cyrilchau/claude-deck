@@ -1,4 +1,6 @@
-import { Fragment, useState } from 'react'
+import { createContext, createElement, useContext, useEffect, useMemo, useRef, useState, type AnchorHTMLAttributes, type HTMLAttributes } from 'react'
+import Markdown, { type Components, type ExtraProps } from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { ApiError, api, errorLines } from '../../api/client'
 import { usePlan } from '../../api/queries'
 import type { PlanDoc } from '../../api/types'
@@ -7,7 +9,7 @@ import { cardHref, sessionHref } from '../../lib/route'
 import { relAge } from '../../lib/time'
 import { ErrorBanner } from '../board/ErrorBanner'
 import { useStored } from '../review/store'
-import { buildPlanMessage, newComment, planHash, planLines, type PlanComment, type PlanLine } from './plan'
+import { buildPlanMessage, newComment, planHash, quoteOf, type PlanComment } from './plan'
 
 export function PlanView({ cardKey }: { cardKey: string }) {
   const plan = usePlan(cardKey)
@@ -61,102 +63,219 @@ export function PlanView({ cardKey }: { cardKey: string }) {
   )
 }
 
+interface Target {
+  at: string
+  line: number
+  quote: string
+}
+
+interface PlanCtxValue {
+  comments: PlanComment[]
+  open: Target | null
+  start: (t: Target) => void
+  cancel: () => void
+  add: (text: string) => void
+  remove: (id: string) => void
+}
+
+const PlanCtx = createContext<PlanCtxValue | null>(null)
+
+type HastNode = NonNullable<ExtraProps['node']>
+type HastChild = HastNode['children'][number]
+
+const textOf = (n: HastNode | HastChild): string =>
+  n.type === 'text' ? n.value : 'children' in n ? n.children.map(textOf).join('') : ''
+
+function targetOf(node: HastNode | undefined): Target | null {
+  const p = node?.position?.start
+  return node && p ? { at: `${p.line}:${p.column}`, line: p.line, quote: textOf(node) } : null
+}
+
+type BlockTag = 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'li' | 'pre' | 'table'
+const blockTags: BlockTag[] = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'pre', 'table']
+
+/** A markdown block that carries its source position, a + button, and the comments anchored to it. */
+function blockOf(tag: BlockTag) {
+  const Block = ({ node, children, className, ...rest }: HTMLAttributes<HTMLElement> & ExtraProps) => {
+    const ctx = useContext(PlanCtx)
+    const t = targetOf(node)
+    if (!ctx || !t) return createElement(tag, { className, ...rest }, children)
+    const mine = ctx.comments.filter((c) => c.at === t.at)
+    const editing = ctx.open && ctx.open.at === t.at ? ctx.open : null
+    const cls = ['pl-block', mine.length > 0 && 'has-cm', className].filter(Boolean).join(' ')
+    const plus = (
+      <button type="button" className="pl-add" aria-label="Comment on this block" title="Comment on this block" onClick={() => ctx.start(t)}>
+        <Icon name="plus" size={12} />
+      </button>
+    )
+    const after = (mine.length > 0 || editing) && (
+      <div className="pl-cms">
+        {mine.map((c) => (
+          <div className="cm" key={c.id}>
+            <span className="cm-text">{c.text}</span>
+            <button type="button" className="icon-btn" aria-label="Delete comment" title="Delete comment" onClick={() => ctx.remove(c.id)}>
+              <Icon name="x" size={14} />
+            </button>
+          </div>
+        ))}
+        {editing && <CommentForm key={editing.quote} target={editing} onAdd={ctx.add} onCancel={ctx.cancel} />}
+      </div>
+    )
+    const anchor = { 'data-at': t.at, 'data-line': t.line }
+    if (tag === 'table') {
+      return (
+        <div className={cls} {...anchor}>
+          {plus}
+          <table className={className} {...rest}>{children}</table>
+          {after}
+        </div>
+      )
+    }
+    if (tag === 'li') {
+      return (
+        <li className={cls} {...anchor} {...rest}>
+          {plus}
+          {children}
+          {after}
+        </li>
+      )
+    }
+    return (
+      <>
+        {createElement(tag, { className: cls, ...anchor, ...rest }, plus, children)}
+        {after}
+      </>
+    )
+  }
+  return Block
+}
+
+const components = {
+  ...Object.fromEntries(blockTags.map((t) => [t, blockOf(t)])),
+  a: ({ href, children }: AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ),
+} as Components
+
+const remarkPlugins = [remarkGfm]
+
+function CommentForm({ target, onAdd, onCancel }: { target: Target; onAdd: (text: string) => void; onCancel: () => void }) {
+  const [draft, setDraft] = useState('')
+  const save = () => {
+    if (draft.trim()) onAdd(draft.trim())
+  }
+  return (
+    <form
+      className="cm-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <div className="cm-quote">{quoteOf(target.quote)}</div>
+      <textarea
+        className="textarea"
+        aria-label="Comment"
+        placeholder="Comment"
+        value={draft}
+        autoFocus
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault()
+            save()
+          }
+          if (e.key === 'Escape') onCancel()
+        }}
+      />
+      <div className="cm-actions">
+        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn primary" disabled={!draft.trim()}>Add comment</button>
+      </div>
+    </form>
+  )
+}
+
 function PlanBody({ cardKey, doc, back }: { cardKey: string; doc: PlanDoc; back: string }) {
   const hash = planHash(doc.plan)
   const [comments, setComments] = useStored<PlanComment[]>(`deck.plan.${cardKey}.${hash}.comments`, [])
   const [general, setGeneral] = useStored<string>(`deck.plan.${cardKey}.${hash}.general`, '')
-  const [open, setOpen] = useState<number | null>(null)
-  const [draft, setDraft] = useState('')
-  const lines = planLines(doc.plan)
+  const [open, setOpen] = useState<Target | null>(null)
+  const [pick, setPick] = useState<(Target & { top: number; left: number }) | null>(null)
+  const docRef = useRef<HTMLDivElement>(null)
+  // Parsed once per plan; blocks read comments through the context.
+  const rendered = useMemo(() => <Markdown remarkPlugins={remarkPlugins} components={components}>{doc.plan}</Markdown>, [doc.plan])
 
-  const start = (n: number) => {
-    setOpen(n)
-    setDraft('')
-  }
-  const save = (line: PlanLine) => {
-    if (!draft.trim()) return
-    setComments([...comments, newComment(line, draft.trim())])
-    setOpen(null)
-  }
   const remove = (id: string) => setComments(comments.filter((c) => c.id !== id))
+  const ctx: PlanCtxValue = {
+    comments,
+    open,
+    start: (t) => {
+      setOpen(t)
+      setPick(null)
+    },
+    cancel: () => setOpen(null),
+    add: (text) => {
+      if (!open) return
+      setComments([...comments, newComment(open.line, open.at, open.quote, text)])
+      setOpen(null)
+    },
+    remove,
+  }
+
+  useEffect(() => {
+    const onChange = () => {
+      if (document.getSelection()?.isCollapsed !== false) setPick(null)
+    }
+    document.addEventListener('selectionchange', onChange)
+    return () => document.removeEventListener('selectionchange', onChange)
+  }, [])
+
+  // A text selection in the plan offers a Comment button anchored to the block where it starts.
+  const onSelect = () => {
+    const sel = document.getSelection()
+    const docEl = docRef.current
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !docEl) return
+    const quote = sel.toString().trim()
+    const range = sel.getRangeAt(0)
+    const from = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
+    const blockEl = from?.closest<HTMLElement>('.pl-md [data-at]')
+    if (!quote || !blockEl || !docEl.contains(blockEl) || from?.closest('.pl-cms')) return
+    const r = range.getBoundingClientRect()
+    const d = docEl.getBoundingClientRect()
+    setPick({
+      at: blockEl.dataset.at ?? '',
+      line: Number(blockEl.dataset.line),
+      quote,
+      top: Math.max(0, r.top - d.top + docEl.scrollTop - 34),
+      left: Math.max(0, r.left - d.left + docEl.scrollLeft),
+    })
+  }
 
   return (
     <div className="rv-body">
-      <div className="pl-doc">
-        <p className="muted pl-meta">Submitted {relAge(doc.at)} ago · click a line number to comment on it</p>
-        <table className="pl-lines">
-          <colgroup>
-            <col className="c-ln" />
-            <col />
-          </colgroup>
-          <tbody>
-            {lines.map((l) => {
-              const here = comments.filter((c) => c.line === l.n)
-              const title = `Comment on line ${l.n}`
-              return (
-                <Fragment key={l.n}>
-                  <tr className={`pl-${l.kind}`}>
-                    <td className="ln">
-                      {l.kind !== 'blank' && (
-                        <button type="button" title={title} onClick={() => start(l.n)}>
-                          {l.n}
-                        </button>
-                      )}
-                    </td>
-                    <td className="pl-text">{l.text || ' '}</td>
-                  </tr>
-                  {here.map((c) => (
-                    <tr key={c.id} className="cm-row">
-                      <td />
-                      <td>
-                        <div className="cm">
-                          <span className="cm-text">{c.text}</span>
-                          <button type="button" className="icon-btn" aria-label="Delete comment" title="Delete comment" onClick={() => remove(c.id)}>
-                            <Icon name="x" size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {open === l.n && (
-                    <tr className="cm-row">
-                      <td />
-                      <td>
-                        <form
-                          className="cm-form"
-                          onSubmit={(e) => {
-                            e.preventDefault()
-                            save(l)
-                          }}
-                        >
-                          <textarea
-                            className="textarea"
-                            aria-label={title}
-                            placeholder={title}
-                            value={draft}
-                            autoFocus
-                            onChange={(e) => setDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-                                e.preventDefault()
-                                save(l)
-                              }
-                              if (e.key === 'Escape') setOpen(null)
-                            }}
-                          />
-                          <div className="cm-actions">
-                            <button type="button" className="btn" onClick={() => setOpen(null)}>Cancel</button>
-                            <button type="submit" className="btn primary" disabled={!draft.trim()}>Add comment</button>
-                          </div>
-                        </form>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
+      <div className="pl-doc" ref={docRef} onMouseUp={onSelect} onKeyUp={onSelect}>
+        <p className="muted pl-meta">Submitted {relAge(doc.at)} ago · select text, or use + beside a block, to comment</p>
+        <PlanCtx.Provider value={ctx}>
+          <div className="pl-md">{rendered}</div>
+        </PlanCtx.Provider>
+        {pick && (
+          <button
+            type="button"
+            className="btn pl-pick"
+            style={{ top: pick.top, left: pick.left }}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              ctx.start(pick)
+              document.getSelection()?.removeAllRanges()
+            }}
+          >
+            <Icon name="chat" size={14} />
+            Comment
+          </button>
+        )}
       </div>
       <PlanPanel
         cardKey={cardKey}
@@ -215,12 +334,19 @@ function PlanPanel({ cardKey, doc, back, comments, general, onGeneral, onDelete,
         <span className="muted">{comments.length}</span>
       </div>
       {sorted.length === 0 ? (
-        <p className="muted rv-hint">Click a line number to comment on that line.</p>
+        <p className="muted rv-hint">Select text in the plan, or use + beside a block, to comment on it.</p>
       ) : (
         <ul className="rv-clist">
           {sorted.map((c) => (
             <li key={c.id}>
-              <span className="rv-cloc mono">line {c.line}</span>
+              <button
+                type="button"
+                className="rv-cloc"
+                title="Show in the plan"
+                onClick={() => document.querySelector(`.pl-md [data-at="${c.at ?? ''}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+              >
+                {quoteOf(c.quote)}
+              </button>
               <span className="rv-ctext">{c.text}</span>
               <button type="button" className="icon-btn" aria-label="Delete comment" title="Delete comment" onClick={() => onDelete(c.id)}>
                 <Icon name="x" size={14} />

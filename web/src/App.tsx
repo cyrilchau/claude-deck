@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api/client'
 import { useAuth, useBoard, useDeckEvents } from './api/queries'
@@ -12,11 +12,13 @@ import { BoardSkeleton } from './features/board/BoardSkeleton'
 import { ErrorBanner } from './features/board/ErrorBanner'
 import { effectiveFilter, filterBoard, loadSprintFilter, saveSprintFilter } from './features/board/filter'
 import { CardPanel } from './features/card/CardPanel'
-import { PlanView } from './features/plan/PlanView'
 import { ReviewView } from './features/review/ReviewView'
 import { useStored } from './features/review/store'
 import { SessionsView } from './features/sessions/SessionsView'
 import { useCardRoute, usePlanRoute, useReviewRoute, useView } from './lib/route'
+
+// The plan view carries the markdown renderer; load it only when a plan is opened.
+const PlanView = lazy(() => import('./features/plan/PlanView').then((m) => ({ default: m.PlanView })))
 
 const setupReasons = new Set(['no jira url', 'no token', 'token rejected'])
 
@@ -96,7 +98,9 @@ export default function App() {
           <SessionsView />
         ) : view === 'plan' ? (
           planKey ? (
-            <PlanView key={planKey} cardKey={planKey} />
+            <Suspense fallback={null}>
+              <PlanView key={planKey} cardKey={planKey} />
+            </Suspense>
           ) : (
             <p className="stopped">
               Invalid card key in the plan link. <a href="#/">Back to the board</a>
