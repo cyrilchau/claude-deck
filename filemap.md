@@ -44,6 +44,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/components/ConfirmDialog.tsx` — confirm modal
 - `web/src/lib/workspace.ts` — workspace colours, account labels, account picker text and the no-hooks hint
 - `web/src/components/NoHooksNote.tsx` — warning under an account picker when the account lacks the deck's hooks
+- `web/src/components/ResizeHandle.tsx` — vertical drag handle (card panel edge, card/terminal split); double-click resets
 - `internal/hooks/` — `hooks.go` (`/hook` handler, state machine, osascript notifier), `install.go` + `diff.go` (`hooks install|uninstall`: merge, backup, dry-run diff, sync)
 - `internal/server/routes_hook.go` — `POST /hook`
 - `internal/store/hooks.go` — capped `hook_events`, latest open session lookup

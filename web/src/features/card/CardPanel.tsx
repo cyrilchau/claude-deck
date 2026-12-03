@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError, api } from '../../api/client'
 import { useCard, useConfig, usePreview } from '../../api/queries'
 import type { BoardIssue, SessionRow, Subtask } from '../../api/types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
+import { ResizeHandle } from '../../components/ResizeHandle'
 import { StatusIcon, TypeIcon } from '../../components/JiraIcons'
 import { bypassMode, bypassWarning } from '../../lib/permissionMode'
 import { closeCard, reviewHref } from '../../lib/route'
@@ -17,12 +18,21 @@ import { MoveTo } from './MoveTo'
 import { boardColumnOf, moveOnBoard } from '../board/moveCard'
 import { ReadyForTest } from '../board/ReadyForTest'
 import { DeleteSessionsDialog } from '../sessions/DeleteSessionsDialog'
+import { useStored } from '../review/store'
 import { showToast } from '../../lib/toast'
 import { NoHooksNote } from '../../components/NoHooksNote'
 import { SessionState } from './SessionState'
 import { useCardDraft } from './useCardDraft'
 
 type Tab = 'overview' | 'compose'
+
+// Panel bounds in px; the panel always leaves boardGap of the board visible.
+const minNarrow = 420
+const minCard = 300
+const minTerm = 360
+const boardGap = 80
+
+const clamp = (v: number, min: number, max: number) => Math.round(Math.max(Math.min(v, max), Math.min(min, max)))
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -50,6 +60,13 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
   const [confirmBypass, setConfirmBypass] = useState(false)
   const [confirmRestart, setConfirmRestart] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // 0 keeps the CSS default; widths are shared by every card.
+  const [narrowWidth, setNarrowWidth] = useStored('deck.drawer.width', 0)
+  const [wideWidth, setWideWidth] = useStored('deck.drawer.wideWidth', 0)
+  const [cardWidth, setCardWidth] = useStored('deck.drawer.cardWidth', 0)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const leftRef = useRef<HTMLDivElement>(null)
+  const dragFrom = useRef(0)
 
   const openIn = async (app: 'vscode' | 'terminal') => {
     setOpenError(null)
@@ -76,6 +93,46 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
   const url = issue?.url ?? boardIssue?.url
   const summary = issue?.summary ?? boardIssue?.summary
   const missingWorkspace = draft !== null && !draft.workspaceId
+  const panelWidth = wide ? wideWidth : narrowWidth
+  const setPanelWidth = wide ? setWideWidth : setNarrowWidth
+  const sizes = {
+    ...(panelWidth ? { '--drawer-w': `${panelWidth}px` } : {}),
+    ...(cardWidth ? { '--card-w': `${cardWidth}px` } : {}),
+  } as CSSProperties
+
+  // A drag writes the CSS variable straight to the panel and saves the width on release, so the panel does not re-render per frame.
+  const dragPanel = (dx: number, done: boolean) => {
+    const el = drawerRef.current
+    if (!el) return
+    if (!dragFrom.current) dragFrom.current = el.offsetWidth
+    const room = (el.parentElement?.clientWidth ?? window.innerWidth) - boardGap
+    const w = clamp(dragFrom.current - dx, wide ? minCard + minTerm : minNarrow, room)
+    el.style.setProperty('--drawer-w', `${w}px`)
+    if (done) {
+      dragFrom.current = 0
+      setPanelWidth(w)
+    }
+  }
+  const dragSplit = (dx: number, done: boolean) => {
+    const el = drawerRef.current
+    const left = leftRef.current
+    if (!el || !left) return
+    if (!dragFrom.current) dragFrom.current = left.offsetWidth
+    const w = clamp(dragFrom.current + dx, minCard, el.offsetWidth - minTerm)
+    el.style.setProperty('--card-w', `${w}px`)
+    if (done) {
+      dragFrom.current = 0
+      setCardWidth(w)
+    }
+  }
+  const resetPanel = () => {
+    drawerRef.current?.style.removeProperty('--drawer-w')
+    setPanelWidth(0)
+  }
+  const resetSplit = () => {
+    drawerRef.current?.style.removeProperty('--card-w')
+    setCardWidth(0)
+  }
   const missingAccount = draft !== null && cfg !== undefined && !cfg.accounts.some((a) => a.id === draft.accountId)
 
   const live = session !== null && session.status !== 'done'
@@ -134,7 +191,8 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
   }
 
   return (
-    <div className={wide ? 'drawer wide' : 'drawer'} role="dialog" aria-label={issueKey}>
+    <div className={wide ? 'drawer wide' : 'drawer'} role="dialog" aria-label={issueKey} ref={drawerRef} style={sizes}>
+      <ResizeHandle className="rz-edge" label="Resize panel" onDrag={dragPanel} onReset={resetPanel} />
       <div className="d-bar">
         <div className="crumb">
           {type && <TypeIcon type={type} size={16} />}
@@ -174,7 +232,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
         </button>
       </div>
       <div className="d-body">
-        <div className="d-left">
+        <div className="d-left" ref={leftRef}>
           {summary ? (
             <h2 className="d-title">{summary}</h2>
           ) : (
@@ -324,6 +382,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
             )
           )}
         </div>
+        {wide && <ResizeHandle className="rz-split" label="Resize card and terminal" onDrag={dragSplit} onReset={resetSplit} />}
         {wide && <TerminalPane cardKey={issueKey} session={session} onExecute={requestExecute} inDrawer />}
       </div>
       {confirmRestart && (

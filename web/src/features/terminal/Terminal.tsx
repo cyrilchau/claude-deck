@@ -66,14 +66,18 @@ export function Terminal({ cardKey, status, onState }: {
     const sendFocus = () => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'focus' }))
     }
-    const refit = () => {
+    // xterm follows every frame of a drag; tmux gets the size once it settles, so Claude redraws once.
+    let sizeTimer = 0
+    const refit = (now = false) => {
       if (disposed || el.clientWidth === 0 || el.clientHeight === 0) return
       try {
         fit.fit()
       } catch {
         return
       }
-      sendSize()
+      window.clearTimeout(sizeTimer)
+      if (now) sendSize()
+      else sizeTimer = window.setTimeout(sendSize, 100)
     }
 
     const dataSub = term.onData((d) => {
@@ -102,7 +106,7 @@ export function Terminal({ cardKey, status, onState }: {
       sock.onopen = () => {
         retry = 0
         onStateRef.current('live')
-        refit()
+        refit(true)
         sendFocus()
       }
       sock.onmessage = (ev: MessageEvent<ArrayBuffer | string>) => {
@@ -149,6 +153,7 @@ export function Terminal({ cardKey, status, onState }: {
     return () => {
       disposed = true
       window.clearTimeout(timer)
+      window.clearTimeout(sizeTimer)
       ro.disconnect()
       term.textarea?.removeEventListener('focus', sendFocus)
       dataSub.dispose()
