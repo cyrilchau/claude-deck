@@ -14,6 +14,7 @@ import { effectiveFilter, filterBoard, loadSprintFilter, saveSprintFilter } from
 import { CardPanel } from './features/card/CardPanel'
 import { PlanView } from './features/plan/PlanView'
 import { ReviewView } from './features/review/ReviewView'
+import { useStored } from './features/review/store'
 import { SessionsView } from './features/sessions/SessionsView'
 import { useCardRoute, usePlanRoute, useReviewRoute, useView } from './lib/route'
 
@@ -28,6 +29,7 @@ export default function App() {
   const view = useView()
   const reviewKey = useReviewRoute()
   const planKey = usePlanRoute()
+  const [sideHidden, setSideHidden] = useStored('deck.sidebar.hidden', false)
   const [query, setQuery] = useState('')
   const [savedSprint, setSavedSprint] = useState(loadSprintFilter)
   const sprint = board.data ? effectiveFilter(board.data, savedSprint) : 'all'
@@ -86,9 +88,9 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className={sideHidden ? 'app side-hidden' : 'app'}>
       <IconSprite />
-      <Sidebar auth={auth.data} ticketCount={total} view={view} />
+      <Sidebar auth={auth.data} ticketCount={total} view={view} hidden={sideHidden} onToggle={() => setSideHidden(!sideHidden)} />
       <main className="main">
         {view === 'sessions' ? (
           <SessionsView />

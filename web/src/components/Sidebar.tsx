@@ -22,10 +22,13 @@ function liveCounts(ids: string[]) {
   return m
 }
 
-export function Sidebar({ auth, ticketCount, view }: {
+export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
   auth: Auth | undefined
   ticketCount: number | null
   view: View
+  /** Hidden shrinks the sidebar to a rail of nav icons. */
+  hidden: boolean
+  onToggle: () => void
 }) {
   const cfg = useConfig().data
   const live = (useSessions().data ?? []).filter((s) => s.status !== 'done')
@@ -35,10 +38,39 @@ export function Sidebar({ auth, ticketCount, view }: {
   const wsView = useWorkspaceRoute()?.id ?? null
   const [newChat, setNewChat] = useState(false)
   const [addWs, setAddWs] = useState(false)
+  const chatDialog = newChat && <NewChatDialog workspace={wsView} onClose={() => setNewChat(false)} />
+
+  if (hidden) {
+    const sessionsTitle = waiting > 0 ? `Sessions: ${waiting} need you` : 'Sessions'
+    return (
+      <aside className="side rail">
+        <button className="icon-btn" aria-label="Show sidebar" title="Show sidebar" onClick={onToggle}>
+          <Icon name="sidebar" />
+        </button>
+        <nav className="rail-nav">
+          <a href="#/" className={view === 'board' ? 'icon-btn on' : 'icon-btn'} aria-label="My tickets" title="My tickets">
+            <Icon name="board" />
+          </a>
+          <a href={sessionsHref} className={view === 'sessions' ? 'icon-btn on' : 'icon-btn'} aria-label={sessionsTitle} title={sessionsTitle}>
+            <Icon name="term" />
+            {waiting > 0 && <i className="dot" />}
+          </a>
+          <button className="icon-btn" aria-label="New chat" title="New chat" onClick={() => setNewChat(true)}>
+            <Icon name="plus" />
+          </button>
+        </nav>
+        {chatDialog}
+      </aside>
+    )
+  }
+
   return (
     <aside className="side">
       <div className="brand">
         <span className="brand-mark">cd</span>claude-deck
+        <button className="icon-btn" aria-label="Hide sidebar" title="Hide sidebar" onClick={onToggle}>
+          <Icon name="sidebar" />
+        </button>
       </div>
       <nav className="nav">
         <a href="#/" className={view === 'board' ? 'on' : undefined}>
@@ -55,7 +87,7 @@ export function Sidebar({ auth, ticketCount, view }: {
           <Icon name="plus" size={14} />
           New chat
         </button>
-        {newChat && <NewChatDialog workspace={wsView} onClose={() => setNewChat(false)} />}
+        {chatDialog}
       </nav>
       {cfg && (
         <>

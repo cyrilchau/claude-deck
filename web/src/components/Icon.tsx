@@ -4,7 +4,7 @@ export type IconName =
   | 'board' | 'term' | 'search' | 'plus' | 'refresh' | 'x' | 'ext' | 'todo' | 'prog' | 'done'
   | 'bug' | 'task' | 'story' | 'epic' | 'up' | 'eq' | 'down' | 'copy'
   | 'expand' | 'chev' | 'branch' | 'file' | 'link' | 'play' | 'stop' | 'iterm' | 'chat' | 'more'
-  | 'back' | 'code' | 'diff'
+  | 'back' | 'code' | 'diff' | 'sidebar'
 
 export function Icon({ name, size, color, className }: {
   name: IconName
@@ -56,6 +56,7 @@ export function IconSprite() {
       <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" /></symbol>
       <symbol id="i-diff" viewBox="0 0 24 24"><path d="M12 4v7M8.5 7.5h7M8.5 17h7" /><rect x="4" y="2.5" width="16" height="19" rx="2" /></symbol>
       <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></symbol>
+      <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></symbol>
     </svg>
   )
 }
