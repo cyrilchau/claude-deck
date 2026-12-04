@@ -152,7 +152,8 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
             onState={setTermState}
           />
         </Suspense>
-        {termState === 'nosession' && session && done ? (
+        {/* remain-on-exit keeps a dead pane after claude exits, so the socket can still attach to an ended session. */}
+        {session && done && termState !== 'connecting' ? (
           <div className="term-empty term-ended">
             <SessionTail tail={tail.data} loading={tail.isPending} error={tail.error ? tail.error.message : null} />
             <div className="term-ended-actions">
