@@ -17,11 +17,13 @@ type CardSettings struct {
 	Isolate     bool     `json:"isolate"`
 	// PermissionMode is claude's --permission-mode; empty leaves the account default.
 	PermissionMode string `json:"permissionMode"`
+	// Model is claude's --model alias; empty leaves the account default. Only a chat sets it, at creation.
+	Model string `json:"model"`
 }
 
 // Settings decodes the card's local settings.
 func (c *Card) Settings() CardSettings {
-	cs := CardSettings{AccountID: c.AccountID, WorkspaceID: c.WorkspaceID, BaseBranch: c.BaseBranch, Branch: c.Branch, ExtraInfo: c.ExtraInfo, Isolate: c.Isolate, PermissionMode: c.PermissionMode}
+	cs := CardSettings{AccountID: c.AccountID, WorkspaceID: c.WorkspaceID, BaseBranch: c.BaseBranch, Branch: c.Branch, ExtraInfo: c.ExtraInfo, Isolate: c.Isolate, PermissionMode: c.PermissionMode, Model: c.Model}
 	if c.Repos != "" {
 		json.Unmarshal([]byte(c.Repos), &cs.Repos)
 	}

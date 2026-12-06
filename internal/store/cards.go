@@ -40,6 +40,7 @@ type Card struct {
 	CardDir        string    `json:"cardDir"`
 	Isolate        bool      `json:"isolate"`
 	PermissionMode string    `json:"permissionMode"`
+	Model          string    `json:"model"`
 	Subtasks       []Subtask `json:"subtasks"`
 	CreatedAt      string    `json:"createdAt"`
 	ModifiedAt     string    `json:"modifiedAt"`
@@ -78,10 +79,10 @@ func (s *Store) GetCard(ctx context.Context, key string) (*Card, error) {
 	var subs string
 	err := s.DB.QueryRowContext(ctx, `
 SELECT key, summary, status, status_category, issue_type, project, url, updated_at,
-       account_id, workspace_id, base_branch, branch, repos, extra_info, card_dir, created_at, modified_at, isolate, subtasks, permission_mode
+       account_id, workspace_id, base_branch, branch, repos, extra_info, card_dir, created_at, modified_at, isolate, subtasks, permission_mode, model
 FROM cards WHERE key = ?`, key).Scan(
 		&ns[0], &ns[1], &ns[2], &ns[3], &ns[4], &ns[5], &ns[6], &ns[7],
-		&ns[8], &ns[9], &ns[10], &ns[11], &ns[12], &ns[13], &ns[14], &ns[15], &ns[16], &c.Isolate, &subs, &c.PermissionMode)
+		&ns[8], &ns[9], &ns[10], &ns[11], &ns[12], &ns[13], &ns[14], &ns[15], &ns[16], &c.Isolate, &subs, &c.PermissionMode, &c.Model)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

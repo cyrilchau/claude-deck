@@ -85,6 +85,21 @@ func ValidPermissionMode(m string) bool {
 	return m == "" || slices.Contains(PermissionModes, m)
 }
 
+// Models are the `claude --model` aliases the deck offers; each follows the latest model of its line.
+var Models = []string{"fable", "opus", "sonnet", "haiku"}
+
+// ValidModel accepts "" (account default) or one of Models.
+func ValidModel(m string) bool {
+	return m == "" || slices.Contains(Models, m)
+}
+
+func modelArgs(model string) []string {
+	if model == "" {
+		return nil
+	}
+	return []string{"--model", model}
+}
+
 func permissionArgs(mode string) []string {
 	if mode == "" {
 		return nil
@@ -118,12 +133,13 @@ func LaunchArgs(l Launch) []string {
 
 // ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.
 // An empty name leaves out -n, so Claude Code titles the conversation itself.
-func ChatArgs(sessionID, name, message, permissionMode, workspacePath string) []string {
+func ChatArgs(sessionID, name, message, permissionMode, model, workspacePath string) []string {
 	args := []string{"claude", "--session-id", sessionID}
 	if name != "" {
 		args = append(args, "-n", name)
 	}
 	args = append(args, permissionArgs(permissionMode)...)
+	args = append(args, modelArgs(model)...)
 	args = append(args, memorySettings(workspacePath)...)
 	if message != "" {
 		args = append(args, message)
@@ -132,8 +148,9 @@ func ChatArgs(sessionID, name, message, permissionMode, workspacePath string) []
 }
 
 // ResumeArgs is the argv resuming session id in the same cwd.
-func ResumeArgs(id, workspacePath, permissionMode string) []string {
+func ResumeArgs(id, workspacePath, permissionMode, model string) []string {
 	args := append([]string{"claude", "--resume", id}, permissionArgs(permissionMode)...)
+	args = append(args, modelArgs(model)...)
 	return append(args, memorySettings(workspacePath)...)
 }
 

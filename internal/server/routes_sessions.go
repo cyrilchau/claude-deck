@@ -113,13 +113,13 @@ func (s *Server) resumeSession(ctx context.Context, sess *store.Session) (int, e
 		cwd = ws.Path
 	}
 	// The card's current mode wins, so switching mode and resuming takes effect.
-	mode := ""
+	mode, model := "", ""
 	if card, err := s.Store.GetCard(ctx, sess.CardKey); err == nil {
-		mode = card.PermissionMode
+		mode, model = card.PermissionMode, card.Model
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return http.StatusInternalServerError, errors.New("store: " + err.Error())
 	}
-	argv := composer.ResumeArgs(sess.ID, ws.Path, mode)
+	argv := composer.ResumeArgs(sess.ID, ws.Path, mode, model)
 	if store.IsChatKey(sess.CardKey) && sess.Summary != "" && !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
 		argv = append(argv, "-n", sess.Summary)
 	}

@@ -47,6 +47,7 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		Name           string `json:"name"`
 		Message        string `json:"message"`
 		PermissionMode string `json:"permissionMode"`
+		Model          string `json:"model"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid json: "+err.Error())
@@ -68,6 +69,10 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid permission mode "+body.PermissionMode)
 		return
 	}
+	if !composer.ValidModel(body.Model) {
+		writeError(w, http.StatusBadRequest, "invalid model "+body.Model)
+		return
+	}
 	name := strings.TrimSpace(body.Name)
 	if name != "" && !validChatName(name) {
 		writeError(w, http.StatusBadRequest, "name must be one line, at most 255 characters")
@@ -80,7 +85,7 @@ func (s *Server) handleCreateChat(w http.ResponseWriter, r *http.Request) {
 		}
 		return defaultChatName(ws.ID, n)
 	}, store.CardSettings{AccountID: body.AccountID, WorkspaceID: ws.ID, ExtraInfo: strings.TrimSpace(body.Message),
-		PermissionMode: body.PermissionMode})
+		PermissionMode: body.PermissionMode, Model: body.Model})
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "store: "+err.Error())
 		return
