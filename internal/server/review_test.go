@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -265,5 +266,71 @@ func TestOpenPath(t *testing.T) {
 	}
 	if len(calls) != n {
 		t.Fatalf("open ran on a rejected request: %v", calls[n:])
+	}
+}
+
+func TestReviewChat(t *testing.T) {
+	f, _ := isoFixture(t)
+	ctx := context.Background()
+	card, err := f.s.Store.CreateChatCard(ctx, func(int) string { return "mine" }, store.CardSettings{WorkspaceID: "w", AccountID: "acct"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/cards/" + card.Key + "/review"
+	if code, body := f.json(t, "GET", path, nil); code != 200 || body["note"] != "This chat has not edited files in a git repo" || len(body["repos"].([]any)) != 0 {
+		t.Fatalf("no edits %d %v", code, body)
+	}
+
+	repo, _ := filepath.EvalSymlinks(filepath.Join(f.ws, "api"))
+	gitT(t, repo, "checkout", "-q", "-b", "feature/x")
+	os.WriteFile(filepath.Join(repo, "a.go"), []byte("package a\n"), 0o644)
+	gitT(t, repo, "add", ".")
+	gitT(t, repo, "commit", "-q", "-m", "add a")
+	os.WriteFile(filepath.Join(repo, "b.go"), []byte("package a\n"), 0o644)
+	outside := filepath.Join(t.TempDir(), "notes.md")
+	os.WriteFile(outside, []byte("x\n"), 0o644)
+	f.s.Store.InsertSession(ctx, store.Session{ID: "c1", CardKey: card.Key, AccountID: "acct", WorkspaceID: "w", Cwd: f.ws, Status: "done"})
+	writeTranscript(t, f.cfgDir, "c1",
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"`+filepath.Join(repo, "a.go")+`"}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"`+filepath.Join(repo, "b.go")+`"}},{"type":"tool_use","name":"Write","input":{"file_path":"`+outside+`"}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"/etc/hosts"}}]}}`,
+	)
+	sub := filepath.Join(f.cfgDir, "projects", "-tmp-ws", "c1", "subagents")
+	os.MkdirAll(sub, 0o755)
+	os.WriteFile(filepath.Join(sub, "agent-1.jsonl"), []byte(`{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"tool_use","name":"MultiEdit","input":{"edits":[],"file_path":"`+filepath.Join(repo, "c.go")+`"}}]}}`+"\n"), 0o600)
+	os.WriteFile(filepath.Join(repo, "c.go"), []byte("package a\n"), 0o644)
+
+	code, body := f.json(t, "GET", path, nil)
+	repos, _ := body["repos"].([]any)
+	if code != 200 || len(repos) != 1 {
+		t.Fatalf("review %d %v", code, body)
+	}
+	r := repos[0].(map[string]any)
+	if r["rel"] != "api" || r["path"] != repo || r["branch"] != "feature/x" || r["base"] != "origin/master" ||
+		r["ahead"] != float64(1) || r["uncommitted"] != true || len(r["files"].([]any)) != 3 {
+		t.Fatalf("repo %v", r)
+	}
+
+	var calls [][]string
+	oldRun := openRunner
+	openRunner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		calls = append(calls, append([]string{name}, args...))
+		return nil, nil
+	}
+	t.Cleanup(func() { openRunner = oldRun })
+	if c, _ := f.json(t, "POST", "/api/cards/"+card.Key+"/open", map[string]any{"app": "terminal", "repo": "api"}); c != 200 ||
+		len(calls) != 1 || calls[0][len(calls[0])-1] != repo {
+		t.Fatalf("open chat repo %d %v", c, calls)
+	}
+	if c, _ := f.json(t, "POST", "/api/cards/"+card.Key+"/open", map[string]any{"app": "terminal", "repo": "other"}); c != 404 {
+		t.Fatalf("open unknown repo %d", c)
+	}
+}
+
+func TestLabelRepos(t *testing.T) {
+	got := labelRepos([]string{"/x/BO-1/api", "/x/web", "/y/master/api"})
+	want := []chatRepo{{"BO-1/api", "/x/BO-1/api"}, {"web", "/x/web"}, {"master/api", "/y/master/api"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v", got)
 	}
 }

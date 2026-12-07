@@ -90,6 +90,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/workspaces/` — AddWorkspaceDialog, WorkspaceRow menu (edit template, remove)
 - `internal/review/` — per-repo review data: commits, numstat, streamed per-file patch split with caps, untracked files as added (read-only git)
 - `internal/server/routes_review.go` — `GET /api/cards/{key}/review`, `POST /api/cards/{key}/review/send` (tmux bracketed paste), card dir / repo dir resolution
+- `internal/server/review_chat.go` — a chat's review repos: files edited in its transcripts (subagents included) → git work trees, diffed on their branch vs master
 - `internal/server/routes_open.go` — `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` (VS Code / iTerm / Terminal via `open -a`), `POST /api/cards/{key}/open-path` (terminal cmd+click: VS Code at a line or Finder reveal)
 - `internal/server/review_test.go` — review route, send to a `cat` pane, open endpoints argv
 - `internal/server/routes_plan.go` — `GET /api/cards/{key}/plan`, `POST /api/cards/{key}/plan/feedback` (Escape, then bracketed paste); `plan_test.go`

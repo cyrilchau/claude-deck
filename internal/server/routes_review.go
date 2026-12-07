@@ -96,6 +96,19 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	if st, err := s.Tmux.State(ctx, tmux.SessionName(card.Key)); err == nil {
 		resp["alive"] = st == tmux.Alive
 	}
+	if store.IsChatKey(card.Key) {
+		repos, err := s.chatReview(ctx, card)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if len(repos) == 0 {
+			resp["note"] = "This chat has not edited files in a git repo"
+		}
+		resp["repos"] = repos
+		writeJSON(w, http.StatusOK, resp)
+		return
+	}
 	if len(cs.Repos) == 0 {
 		resp["note"] = "Pick repos in Compose to review changes"
 		writeJSON(w, http.StatusOK, resp)

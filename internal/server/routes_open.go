@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -83,6 +84,20 @@ func (s *Server) handleOpenCard(w http.ResponseWriter, r *http.Request) {
 	}
 	b, ok := decodeOpen(w, r)
 	if !ok {
+		return
+	}
+	if b.Repo != "" && store.IsChatKey(card.Key) {
+		repos, err := s.chatRepos(r.Context(), card.Key)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		i := slices.IndexFunc(repos, func(c chatRepo) bool { return c.Rel == b.Repo })
+		if i < 0 {
+			writeError(w, http.StatusNotFound, "repo "+b.Repo+" was not edited by this chat")
+			return
+		}
+		s.openIn(r.Context(), w, b.App, repos[i].Dir)
 		return
 	}
 	cardDir := s.cardDirOf(card)
