@@ -50,6 +50,8 @@ type Repo struct {
 	Branch      string   `json:"branch"`
 	Base        string   `json:"base"`
 	MergeBase   string   `json:"mergeBase"`
+	Since       string   `json:"since,omitempty"` // RFC 3339; set when the diff starts where the branch stood at that time
+	Start       string   `json:"start"`
 	Ahead       int      `json:"ahead"`
 	Behind      int      `json:"behind"`
 	Uncommitted bool     `json:"uncommitted"`
@@ -59,7 +61,8 @@ type Repo struct {
 }
 
 // Inspect diffs the ticket branch in dir against baseBranch (origin/<base> when that ref exists).
-func Inspect(ctx context.Context, rel, dir, branch, baseBranch string) Repo {
+// A non-zero since starts the diff at the branch's head as of that time, never before the merge base.
+func Inspect(ctx context.Context, rel, dir, branch, baseBranch string, since time.Time) Repo {
 	r := Repo{Rel: rel, Path: dir, Branch: branch, Commits: []Commit{}, Files: []File{}, Notes: []string{}}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -93,14 +96,32 @@ func Inspect(ctx context.Context, rel, dir, branch, baseBranch string) Repo {
 			r.Ahead, _ = strconv.Atoi(f[1])
 		}
 	}
-	r.Commits = commits(ctx, dir, r.Base+".."+branch)
-	if r.Ahead > len(r.Commits) {
-		r.note("Showing the latest %d of %d commits", len(r.Commits), r.Ahead)
+	start, total := mb, r.Ahead
+	if !since.IsZero() {
+		r.Since = since.UTC().Format(time.RFC3339)
+		if s, err := git(ctx, dir, "rev-list", "-1", "--first-parent", "--before="+r.Since, branch); err == nil && s != "" && s != mb {
+			if _, err := git(ctx, dir, "merge-base", "--is-ancestor", mb, s); err == nil {
+				start = s
+				total = 0
+				if n, err := git(ctx, dir, "rev-list", "--count", start+".."+branch); err == nil {
+					total, _ = strconv.Atoi(n)
+				}
+			}
+		}
+	}
+	r.Start = start
+	from := r.Base
+	if start != mb {
+		from = start
+	}
+	r.Commits = commits(ctx, dir, from+".."+branch)
+	if total > len(r.Commits) {
+		r.note("Showing the latest %d of %d commits", len(r.Commits), total)
 	}
 
 	cur, _ := git(ctx, dir, "symbolic-ref", "--short", "-q", "HEAD")
 	onTicket := cur == branch
-	diffArgs := []string{mb}
+	diffArgs := []string{start}
 	if onTicket {
 		st, err := git(ctx, dir, "status", "--porcelain", "--untracked-files=all")
 		r.Uncommitted = err == nil && st != ""

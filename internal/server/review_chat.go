@@ -13,7 +13,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
+	"claude-deck/internal/jira"
 	"claude-deck/internal/review"
 	"claude-deck/internal/store"
 )
@@ -157,8 +159,32 @@ func gitToplevel(ctx context.Context, dir string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// chatReview diffs the branch checked out in each repo the chat edited against master.
-func (s *Server) chatReview(ctx context.Context, card *store.Card) ([]review.Repo, error) {
+// rootBranchOf is the base branch of the card whose card dir holds dir, else master.
+func (s *Server) rootBranchOf(ctx context.Context, dir string) string {
+	if s.Config.CardsDir == "" {
+		return "master"
+	}
+	cards, err := filepath.EvalSymlinks(s.Config.CardsDir)
+	if err != nil {
+		return "master"
+	}
+	rel, err := filepath.Rel(cards, dir)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return "master"
+	}
+	key, _, _ := strings.Cut(rel, string(filepath.Separator))
+	if !jira.ValidKey(key) || store.IsChatKey(key) {
+		return "master"
+	}
+	card, err := s.Store.GetCard(ctx, key)
+	if err != nil || card.BaseBranch == "" {
+		return "master"
+	}
+	return card.BaseBranch
+}
+
+// chatReview diffs the branch checked out in each repo the chat edited against the root branch of the card owning it.
+func (s *Server) chatReview(ctx context.Context, card *store.Card, since time.Time) ([]review.Repo, error) {
 	repos, err := s.chatRepos(ctx, card.Key)
 	if err != nil {
 		return nil, err
@@ -176,7 +202,7 @@ func (s *Server) chatReview(ctx context.Context, card *store.Card) ([]review.Rep
 					Notes: []string{"Detached HEAD in " + r.Dir + "; check out a branch to review it"}}
 				return
 			}
-			out[i] = review.Inspect(ctx, r.Rel, r.Dir, b, "master")
+			out[i] = review.Inspect(ctx, r.Rel, r.Dir, b, s.rootBranchOf(ctx, r.Dir), since)
 		}()
 	}
 	wg.Wait()

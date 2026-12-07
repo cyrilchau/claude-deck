@@ -290,6 +290,10 @@ button.select:hover{background:var(--hover)}
 .rv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 300px}
 .rv-left{display:flex;flex-direction:column;min-height:0;min-width:0}
 .rv-head{flex:none;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface)}
+.rv-seg{display:inline-flex;height:28px;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;flex:none}
+.rv-seg button{border:0;background:var(--surface);color:var(--text-2);padding:0 10px;font-size:12px}
+.rv-seg button+button{border-left:1px solid var(--line)}
+.rv-seg button.on{background:var(--hover);color:var(--text);font-weight:600}
 .rv-sum{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 .rv-branch{display:flex;align-items:center;gap:6px;min-width:0}
 .rv-meta{display:flex;align-items:center;gap:8px;color:var(--text-2);font-variant-numeric:tabular-nums}

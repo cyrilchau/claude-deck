@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { ApiError, api } from '../../api/client'
 import { useReview, useSessions } from '../../api/queries'
-import type { ReviewRepo } from '../../api/types'
+import type { ReviewRepo, ReviewScope } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { cardHref } from '../../lib/route'
 import { ErrorBanner } from '../board/ErrorBanner'
@@ -14,7 +14,8 @@ const byLocation = (a: LineComment, b: LineComment) =>
   a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path) || a.line - b.line
 
 export function ReviewView({ cardKey }: { cardKey: string }) {
-  const review = useReview(cardKey)
+  const [scope, setScope] = useStored<ReviewScope>('deck.review.scope', 'session')
+  const review = useReview(cardKey, scope)
   const sessions = useSessions()
   const [tab, setTab] = useState(0)
   const [comments, setComments] = useStored<LineComment[]>(storeKey(cardKey, 'comments'), [])
@@ -72,6 +73,14 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
             Open in VS Code
           </button>
         )}
+        <div className="rv-seg" role="group" aria-label="Changes to show">
+          <button className={scope === 'session' ? 'on' : undefined} onClick={() => setScope('session')} title="Commits since the latest session started, plus uncommitted changes">
+            This session
+          </button>
+          <button className={scope === 'branch' ? 'on' : undefined} onClick={() => setScope('branch')} title="The whole branch against its root branch">
+            Whole branch
+          </button>
+        </div>
         <button className="btn" onClick={() => review.refetch()} disabled={review.isFetching}>
           <Icon name="refresh" size={14} />
           {review.isFetching ? 'Refreshing…' : 'Refresh'}
@@ -151,7 +160,9 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
                   <div className="rv-empty">
                     <b>No changes</b>
                     <span>
-                      {repo.branch} has nothing different from {repo.base || 'its base'}.
+                      {repo.since
+                        ? `Nothing changed on ${repo.branch} since the session started.`
+                        : `${repo.branch} has nothing different from ${repo.base || 'its base'}.`}
                     </span>
                   </div>
                 ) : (
@@ -198,6 +209,9 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
   )
 }
 
+const sessionTime = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+
 function RepoSummary({ repo }: { repo: ReviewRepo }) {
   return (
     <div className="rv-sum">
@@ -215,6 +229,7 @@ function RepoSummary({ repo }: { repo: ReviewRepo }) {
         <span title="Commits ahead / behind the base">
           {repo.ahead} ahead · {repo.behind} behind
         </span>
+        {repo.since && <span title={repo.start}>since the session started {sessionTime(repo.since)}</span>}
         {repo.uncommitted && <span className="rv-badge">uncommitted changes</span>}
       </div>
       {repo.notes.map((n) => (

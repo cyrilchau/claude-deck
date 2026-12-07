@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"claude-deck/internal/config"
 	"claude-deck/internal/isolation"
@@ -96,8 +97,33 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	if st, err := s.Tmux.State(ctx, tmux.SessionName(card.Key)); err == nil {
 		resp["alive"] = st == tmux.Alive
 	}
+	scope := r.URL.Query().Get("scope")
+	if scope == "" {
+		scope = "branch"
+	}
+	if scope != "branch" && scope != "session" {
+		writeError(w, http.StatusBadRequest, "scope must be branch or session")
+		return
+	}
+	resp["scope"] = scope
+	var since time.Time
+	if scope == "session" {
+		sess, err := s.Store.LatestSession(ctx, card.Key)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusInternalServerError, "store: "+err.Error())
+			return
+		}
+		if sess != nil {
+			since, _ = time.Parse(time.RFC3339, sess.StartedAt)
+		}
+		if since.IsZero() {
+			resp["note"] = "No session yet"
+			writeJSON(w, http.StatusOK, resp)
+			return
+		}
+	}
 	if store.IsChatKey(card.Key) {
-		repos, err := s.chatReview(ctx, card)
+		repos, err := s.chatReview(ctx, card, since)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -142,7 +168,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				repos[i] = review.Inspect(ctx, rel, dir, branch, base)
+				repos[i] = review.Inspect(ctx, rel, dir, branch, base, since)
 			}()
 		}
 	}
