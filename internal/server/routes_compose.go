@@ -285,7 +285,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 		if unnamedChat(key, cs.WorkspaceID, name) {
 			name = ""
 		}
-		c.argv = composer.ChatArgs(sessionID, name, c.prompt, cs.PermissionMode, cs.Model, c.ws.Path)
+		c.argv = composer.ChatArgs(sessionID, name, c.prompt, cs.PermissionMode, cs.Model, cs.Effort, c.ws.Path)
 		c.command = composer.DisplayCommand(c.account.ConfigDir, c.argv)
 		return c, nil
 	}

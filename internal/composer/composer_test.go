@@ -60,13 +60,13 @@ func TestLaunchArgs(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("no workspace got %q", got)
 	}
-	if got := ResumeArgs("u-1", "/ws", "", ""); !reflect.DeepEqual(got, []string{"claude", "--resume", "u-1", "--settings", settings}) {
+	if got := ResumeArgs("u-1", "/ws", "", "", ""); !reflect.DeepEqual(got, []string{"claude", "--resume", "u-1", "--settings", settings}) {
 		t.Fatalf("resume got %q", got)
 	}
-	if got := ChatArgs("id", "n", "hi", "", "", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--session-id", "id", "-n", "n", "--settings", settings, "hi"}) {
+	if got := ChatArgs("id", "n", "hi", "", "", "", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--session-id", "id", "-n", "n", "--settings", settings, "hi"}) {
 		t.Fatalf("chat got %q", got)
 	}
-	if got := ChatArgs("id", "", "", "plan", "", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--session-id", "id", "--permission-mode", "plan", "--settings", settings}) {
+	if got := ChatArgs("id", "", "", "plan", "", "", "/ws"); !reflect.DeepEqual(got, []string{"claude", "--session-id", "id", "--permission-mode", "plan", "--settings", settings}) {
 		t.Fatalf("unnamed chat got %q", got)
 	}
 }
@@ -77,14 +77,14 @@ func TestPermissionModeArgs(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("launch got %q", got)
 	}
-	got = ResumeArgs("u-1", "/ws", "acceptEdits", "")
+	got = ResumeArgs("u-1", "/ws", "acceptEdits", "", "")
 	if len(got) != 7 || got[3] != "--permission-mode" || got[4] != "acceptEdits" || got[5] != "--settings" {
 		t.Fatalf("resume got %q", got)
 	}
-	if got := ChatArgs("id", "n", "hi", "dontAsk", "", ""); strings.Join(got, "|") != "claude|--session-id|id|-n|n|--permission-mode|dontAsk|hi" {
+	if got := ChatArgs("id", "n", "hi", "dontAsk", "", "", ""); strings.Join(got, "|") != "claude|--session-id|id|-n|n|--permission-mode|dontAsk|hi" {
 		t.Fatalf("chat got %q", got)
 	}
-	if got := DisplayCommand("", ChatArgs("id", "n", "", "plan", "", "")); !strings.Contains(got, "'--permission-mode' 'plan'") {
+	if got := DisplayCommand("", ChatArgs("id", "n", "", "plan", "", "", "")); !strings.Contains(got, "'--permission-mode' 'plan'") {
 		t.Fatalf("display got %s", got)
 	}
 	for _, m := range append([]string{""}, PermissionModes...) {
@@ -143,10 +143,10 @@ func TestShellQuoteRoundTrip(t *testing.T) {
 }
 
 func TestModelArgs(t *testing.T) {
-	if got := ChatArgs("id", "", "hi", "", "opus", ""); strings.Join(got, "|") != "claude|--session-id|id|--model|opus|hi" {
+	if got := ChatArgs("id", "", "hi", "", "opus", "", ""); strings.Join(got, "|") != "claude|--session-id|id|--model|opus|hi" {
 		t.Fatalf("chat model args = %q", got)
 	}
-	if got := ResumeArgs("id", "", "plan", "haiku"); strings.Join(got, "|") != "claude|--resume|id|--permission-mode|plan|--model|haiku" {
+	if got := ResumeArgs("id", "", "plan", "haiku", ""); strings.Join(got, "|") != "claude|--resume|id|--permission-mode|plan|--model|haiku" {
 		t.Fatalf("resume model args = %q", got)
 	}
 	if !ValidModel("") || !ValidModel("fable") || ValidModel("gpt-5") {
@@ -154,11 +154,23 @@ func TestModelArgs(t *testing.T) {
 	}
 }
 
+func TestEffortArgs(t *testing.T) {
+	if got := ChatArgs("id", "", "hi", "", "opus", "high", ""); strings.Join(got, "|") != "claude|--session-id|id|--model|opus|--effort|high|hi" {
+		t.Fatalf("chat effort args = %q", got)
+	}
+	if got := ResumeArgs("id", "", "", "", "low"); strings.Join(got, "|") != "claude|--resume|id|--effort|low" {
+		t.Fatalf("resume effort args = %q", got)
+	}
+	if !ValidEffort("") || !ValidEffort("xhigh") || ValidEffort("ultra") {
+		t.Fatal("ValidEffort")
+	}
+}
+
 func TestChatArgs(t *testing.T) {
-	if got := ChatArgs("id", "w chat 1", "", "", "", ""); strings.Join(got, "|") != "claude|--session-id|id|-n|w chat 1" {
+	if got := ChatArgs("id", "w chat 1", "", "", "", "", ""); strings.Join(got, "|") != "claude|--session-id|id|-n|w chat 1" {
 		t.Fatalf("idle = %q", got)
 	}
-	if got := ChatArgs("id", "n", "hi there", "", "", ""); len(got) != 6 || got[5] != "hi there" {
+	if got := ChatArgs("id", "n", "hi there", "", "", "", ""); len(got) != 6 || got[5] != "hi there" {
 		t.Fatalf("message = %q", got)
 	}
 }

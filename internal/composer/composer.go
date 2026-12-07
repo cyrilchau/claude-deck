@@ -93,6 +93,21 @@ func ValidModel(m string) bool {
 	return m == "" || slices.Contains(Models, m)
 }
 
+// Efforts are the `claude --effort` levels.
+var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
+
+// ValidEffort accepts "" (account default) or one of Efforts.
+func ValidEffort(e string) bool {
+	return e == "" || slices.Contains(Efforts, e)
+}
+
+func effortArgs(effort string) []string {
+	if effort == "" {
+		return nil
+	}
+	return []string{"--effort", effort}
+}
+
 func modelArgs(model string) []string {
 	if model == "" {
 		return nil
@@ -133,13 +148,14 @@ func LaunchArgs(l Launch) []string {
 
 // ChatArgs is the argv for a ticket-free chat in the workspace; an empty message starts claude at its prompt.
 // An empty name leaves out -n, so Claude Code titles the conversation itself.
-func ChatArgs(sessionID, name, message, permissionMode, model, workspacePath string) []string {
+func ChatArgs(sessionID, name, message, permissionMode, model, effort, workspacePath string) []string {
 	args := []string{"claude", "--session-id", sessionID}
 	if name != "" {
 		args = append(args, "-n", name)
 	}
 	args = append(args, permissionArgs(permissionMode)...)
 	args = append(args, modelArgs(model)...)
+	args = append(args, effortArgs(effort)...)
 	args = append(args, memorySettings(workspacePath)...)
 	if message != "" {
 		args = append(args, message)
@@ -148,9 +164,10 @@ func ChatArgs(sessionID, name, message, permissionMode, model, workspacePath str
 }
 
 // ResumeArgs is the argv resuming session id in the same cwd.
-func ResumeArgs(id, workspacePath, permissionMode, model string) []string {
+func ResumeArgs(id, workspacePath, permissionMode, model, effort string) []string {
 	args := append([]string{"claude", "--resume", id}, permissionArgs(permissionMode)...)
 	args = append(args, modelArgs(model)...)
+	args = append(args, effortArgs(effort)...)
 	return append(args, memorySettings(workspacePath)...)
 }
 

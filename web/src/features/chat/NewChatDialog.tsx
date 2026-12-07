@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useConfig } from '../../api/queries'
 import type { ChatCreated } from '../../api/types'
+import { efforts } from '../../lib/effort'
 import { models } from '../../lib/model'
 import { bypassMode, bypassWarning, permissionModes } from '../../lib/permissionMode'
 import { selectSession } from '../../lib/route'
@@ -21,6 +22,7 @@ export function NewChatDialog({ workspace: viewed, onClose }: { workspace?: stri
   const [message, setMessage] = useState('')
   const [mode, setMode] = useState('')
   const [model, setModel] = useState('')
+  const [effort, setEffort] = useState('')
   const [showRequired, setShowRequired] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,7 +38,7 @@ export function NewChatDialog({ workspace: viewed, onClose }: { workspace?: stri
     try {
       const res = await api<ChatCreated>('/api/chats', {
         method: 'POST',
-        body: JSON.stringify({ workspaceId: workspace, accountId: account, name: name.trim(), message, permissionMode: mode, model }),
+        body: JSON.stringify({ workspaceId: workspace, accountId: account, name: name.trim(), message, permissionMode: mode, model, effort }),
       })
       qc.invalidateQueries({ queryKey: ['sessions'] })
       selectSession(res.card.key, preset && workspace === preset ? preset : null)
@@ -111,7 +113,7 @@ export function NewChatDialog({ workspace: viewed, onClose }: { workspace?: stri
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <div className="two">
+        <div className="three">
           <div className="field">
             <label htmlFor="nc-mode">Mode</label>
             <select id="nc-mode" className="input" value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -125,6 +127,14 @@ export function NewChatDialog({ workspace: viewed, onClose }: { workspace?: stri
             <label htmlFor="nc-model">Model</label>
             <select id="nc-model" className="input" value={model} onChange={(e) => setModel(e.target.value)}>
               {models.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="nc-effort">Effort</label>
+            <select id="nc-effort" className="input" value={effort} onChange={(e) => setEffort(e.target.value)}>
+              {efforts.map((m) => (
                 <option key={m.value} value={m.value}>{m.label}</option>
               ))}
             </select>

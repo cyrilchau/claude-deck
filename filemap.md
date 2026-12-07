@@ -82,8 +82,10 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/store/migrations/0006_permission_mode.sql` — `cards.permission_mode`, `sessions.permission_mode`
 - `internal/store/migrations/0007_session_plan.sql` — `sessions.plan`, `plan_at`, `plan_pending` (plan submitted for approval)
 - `internal/store/migrations/0008_card_model.sql` — `cards.model` (a chat's `--model` alias)
+- `internal/store/migrations/0009_card_effort.sql` — `cards.effort` (a chat's `--effort` level)
 - `web/src/lib/permissionMode.ts` — permission mode options, labels and the Bypass warning
 - `web/src/lib/model.ts` — model options for New chat
+- `web/src/lib/effort.ts` — effort options for New chat
 - `internal/server/chats_test.go` — chat create/rename/delete, no Jira calls, board skips chat keys
 - `web/src/features/chat/NewChatDialog.tsx` — New chat form (Sessions header and sidebar)
 - `internal/server/routes_workspaces.go` — workspace add/edit/remove, preview, suggestions

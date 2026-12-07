@@ -51,6 +51,9 @@ func TestChatLifecycle(t *testing.T) {
 	if code, _ := f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w", "model": "gpt"}); code != 400 {
 		t.Fatalf("invalid model = %d", code)
 	}
+	if code, _ := f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w", "effort": "ultra"}); code != 400 {
+		t.Fatalf("invalid effort = %d", code)
+	}
 
 	code, out := f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w", "message": "explain it's $(x)"})
 	if code != 200 {
@@ -107,14 +110,14 @@ func TestChatLifecycle(t *testing.T) {
 
 	// Second chat, no message: claude starts idle, named as given, in the picked mode and model.
 	os.Remove(f.argsLog)
-	code, out = f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w", "accountId": "acct", "name": " Ideas ", "permissionMode": "plan", "model": "sonnet"})
+	code, out = f.json(t, "POST", "/api/chats", map[string]any{"workspaceId": "w", "accountId": "acct", "name": " Ideas ", "permissionMode": "plan", "model": "sonnet", "effort": "high"})
 	if code != 200 || out["card"].(map[string]any)["key"] != "CHAT-2" || out["card"].(map[string]any)["permissionMode"] != "plan" ||
-		out["card"].(map[string]any)["model"] != "sonnet" ||
+		out["card"].(map[string]any)["model"] != "sonnet" || out["card"].(map[string]any)["effort"] != "high" ||
 		out["session"].(map[string]any)["permissionMode"] != "plan" {
 		t.Fatalf("second create %d %v", code, out)
 	}
-	if args := readArgs(t, f, "--session-id"); len(args) != 10 || args[3] != "Ideas" || args[4] != "--permission-mode" || args[5] != "plan" ||
-		args[6] != "--model" || args[7] != "sonnet" || args[8] != "--settings" {
+	if args := readArgs(t, f, "--session-id"); len(args) != 12 || args[3] != "Ideas" || args[4] != "--permission-mode" || args[5] != "plan" ||
+		args[6] != "--model" || args[7] != "sonnet" || args[8] != "--effort" || args[9] != "high" || args[10] != "--settings" {
 		t.Fatalf("idle args = %q", args)
 	}
 

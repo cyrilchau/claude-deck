@@ -171,6 +171,7 @@ body.resizing *{cursor:col-resize !important}
 .input:focus,.textarea:focus{outline:2px solid #BFD3FF;border-color:var(--running)}
 .input::placeholder{color:var(--text-3)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .two>.field{min-width:0}
 .repos{display:flex;flex-wrap:wrap;gap:6px}
 .repo{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text-2);background:var(--surface)}

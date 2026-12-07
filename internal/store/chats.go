@@ -42,9 +42,9 @@ ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value`).Scan(&n); er
 	t := now()
 	if _, err := tx.ExecContext(ctx, `
 INSERT INTO cards (key, summary, status, status_category, issue_type, project, url, updated_at,
-  account_id, workspace_id, base_branch, branch, repos, extra_info, isolate, permission_mode, model, created_at, modified_at)
-VALUES (?, ?, 'Chat', 'indeterminate', 'Chat', ?, '', ?, ?, ?, '', '', '[]', ?, 0, ?, ?, ?, ?)`,
-		key, name(n), LocalProject, t, cs.AccountID, cs.WorkspaceID, cs.ExtraInfo, cs.PermissionMode, cs.Model, t, t); err != nil {
+  account_id, workspace_id, base_branch, branch, repos, extra_info, isolate, permission_mode, model, effort, created_at, modified_at)
+VALUES (?, ?, 'Chat', 'indeterminate', 'Chat', ?, '', ?, ?, ?, '', '', '[]', ?, 0, ?, ?, ?, ?, ?)`,
+		key, name(n), LocalProject, t, cs.AccountID, cs.WorkspaceID, cs.ExtraInfo, cs.PermissionMode, cs.Model, cs.Effort, t, t); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
