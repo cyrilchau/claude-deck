@@ -72,20 +72,6 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
     }
   }
 
-  const [itermBusy, setItermBusy] = useState(false)
-  const [itermError, setItermError] = useState<string | null>(null)
-  const openITerm = async () => {
-    setItermBusy(true)
-    setItermError(null)
-    try {
-      await api(`/api/cards/${encodeURIComponent(cardKey)}/open-iterm`, { method: 'POST' })
-    } catch (e) {
-      setItermError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setItermBusy(false)
-    }
-  }
-
   const empty = termState === 'nosession' || termState === 'lost'
 
   return (
@@ -95,7 +81,6 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
         <span className="mono" style={{ fontSize: 12 }}>{tmuxName}</span>
         {modeLabel && <span className="term-chip" title="Permission mode">{modeLabel}</span>}
         <span className="sp" />
-        {itermError && <span className="err" title={itermError}>{itermError}</span>}
         {error && !confirmStop && !empty && <span className="err" title={error}>{error}</span>}
         {session?.hasPlan && (
           <a
@@ -112,12 +97,6 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
             <Icon name="diff" size={14} />
             Review
           </a>
-        )}
-        {!inDrawer && termState === 'live' && (
-          <button className="term-btn" onClick={openITerm} disabled={itermBusy}>
-            <Icon name="iterm" size={14} />
-            Open in iTerm
-          </button>
         )}
         {session && !done && (
           <button

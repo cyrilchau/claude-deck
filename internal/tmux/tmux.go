@@ -240,12 +240,6 @@ func (t Tmux) ResizeWindow(ctx context.Context, name string, cols, rows int) err
 	return err
 }
 
-// FollowLatest hands sizing back to the most recently active client (undoes ResizeWindow's manual mode).
-func (t Tmux) FollowLatest(ctx context.Context, name string) error {
-	_, err := t.run(ctx, "set-option", "-w", "-t", paneTarget(name), "window-size", "latest")
-	return err
-}
-
 // AttachCommand attaches a UTF-8 client to the session; killing it never kills the session.
 func (t Tmux) AttachCommand(ctx context.Context, name string) *exec.Cmd {
 	// -T hyperlinks: without it tmux drops the OSC 8 links Claude Code prints before they reach xterm.js.

@@ -6,7 +6,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 
 - See every assigned, not-done Jira ticket on one board, grouped by Jira status.
 - From a card: pick account + workspace, add context (extra info, files, links), preview the prompt, and launch `claude` in one click (through `/savvy-flow:savvy-flow` when the account has that plugin).
-- Type into that session from the board (xterm.js), or open it in iTerm (`tmux -CC attach`). Sessions survive a backend restart.
+- Type into that session from the board (xterm.js). Sessions survive a backend restart.
 - Know at a glance which sessions are Running / Waiting for you / Done, with a macOS notification when one starts waiting.
 - Create an adhoc Jira ticket from the board and launch it the same way.
 - Run two cards of the same workspace in parallel without branch clashes (per-card git worktrees).
@@ -19,7 +19,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 - No settings UI: accounts, workspaces, branch templates and JQL live in `config.json` (seeded with defaults, edited by hand, reloaded on restart). Accounts are also discovered: every logged-in `~/.claude-<name>` dir (its `.claude.json` has `oauthAccount`) not named in `config.json` is an account with id and label `<name>`, rescanned on each lookup so a new login shows up without a restart; `config.json` entries come first and keep their labels. When no account is configured or discovered, `~/.claude` is offered as `default` (label Default) and launched without `CLAUDE_CONFIG_DIR`, since setting it would move `.claude.json` and ask for a new login; a `config.json` entry with `"configDir": ""` keeps it next to profiles. An empty `defaultAccount` means the first account.
 - No reimplementation of Claude Code: the deck only launches the real `claude` CLI and reads hook events. No transcript parsing beyond what hooks send.
 - No push, no MR creation — that stays inside the Claude sessions.
-- Not cross-platform: macOS only (Keychain via `security`, launchd, osascript, iTerm).
+- Not cross-platform: macOS only (Keychain via `security`, launchd, osascript).
 
 ## 3. Stack
 
@@ -123,7 +123,6 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `GET/POST /api/cards/{key}/transitions` | B4 | List / apply a transition (UI confirm required) |
 | `POST /api/cards/{key}/status` | — | Move to `Developing` or `Ready for Test` by target name (one click, no confirm) |
 | `POST /api/cards/{key}/cleanup` | B5 | Safe worktree removal |
-| `POST /api/cards/{key}/open-iterm` | B6 | `osascript` → iTerm window running `tmux -CC attach -t deck-<KEY>` |
 | `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` | — | `{app: vscode\|terminal, repo?}` → `open -a` on a server-resolved dir (§11) |
 | `POST /api/cards/{key}/open-path` | — | `{path, line?, col?}` from a cmd+click in the terminal → VS Code at that line, or Finder reveal; 204, 404 when missing (§11) |
 | `GET /api/cards/{key}/review` | — | Per-repo changes of the ticket branch: commits, files, patches, notes (§11) |
@@ -265,7 +264,7 @@ A chat is a ticket-free session in a workspace, stored as a local card: key `CHA
 - B3: when Claude asks for permission or ends its turn, the card badge flips to Waiting within ~1s and a macOS notification appears; Sessions view shows all live terminals (tabs + grid) and resumes ended ones.
 - B4: an adhoc ticket created from the form exists in Jira assigned to the user and can be executed.
 - B5: two cards in the same workspace run in parallel, each on its own branch in its own worktree; cleanup removes only clean, pushed worktrees.
-- B6: after login the deck is up at `localhost:7777` without manual start; "Open in iTerm" opens the session in iTerm tmux integration.
+- B6: after login the deck is up at `localhost:7777` without manual start.
 
 ## 9. UI design
 

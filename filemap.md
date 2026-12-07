@@ -18,7 +18,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/term/` — PTY ↔ WebSocket terminal bridge
 - `internal/hooks/` — `/hook` handler, status machine, notifier, `hooks install`
 - `internal/isolation/` — per-card worktrees and cleanup (B5)
-- `internal/launchd/` — LaunchAgent install/uninstall, iTerm opener (B6)
+- `internal/launchd/` — LaunchAgent install/uninstall (B6)
 - `web/` — React + Vite + TS app (builds to `web/dist`; `web/go.mod` only keeps `node_modules` out of `go ./...`)
 - `web/src/api/` — fetch client (always sends `X-Deck`), query hooks, types
 - `web/src/styles/tokens.css` — design tokens from SPEC §9
@@ -57,8 +57,7 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/end_test.go` — End session (`/exit`, kill fallback), Restart, Delete sessions
 - `internal/jira/write.go` — Jira writes and create-meta: projects, issue types, create issue (text → ADF), transitions; `ValidationError`
 - `internal/server/routes_jira.go` — `/api/jira/projects`, `/api/jira/projects/{key}/issuetypes`, `POST /api/jira/issues`, `/api/cards/{key}/transitions`, `POST /api/cards/{key}/status` (moveCard; `move_test.go`)
-- `internal/server/routes_iterm.go` — `POST /api/cards/{key}/open-iterm`
-- `internal/launchd/` — `launchd.go` (plist, `install|uninstall|status`), `iterm.go` (osascript iTerm opener)
+- `internal/launchd/` — `launchd.go` (plist, `install|uninstall|status`)
 - `web/src/features/adhoc/NewTicketDialog.tsx` — New ticket form, project picker, create confirm
 - `web/src/features/card/MoveTo.tsx` — Status "Move to…" menu with confirm
 - `web/src/features/card/SessionState.tsx` — session state pill in card properties

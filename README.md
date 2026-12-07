@@ -10,7 +10,6 @@ Hướng dẫn tiếng Việt: [`HUONG-DAN.md`](HUONG-DAN.md).
 - Go 1.25 and Node 24 (to build)
 - tmux
 - `claude` (Claude Code CLI), logged in and on the PATH of your login shell
-- iTerm2 (optional, for "Open in iTerm")
 
 ## First-time setup
 
@@ -74,7 +73,6 @@ Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's acco
 - Running / Waiting / Ended state via Claude Code hooks, plus macOS notifications when a session waits.
 - Adhoc ticket creation and "Move to…" status transitions, each behind a confirm.
 - Per-card git worktrees so cards run in parallel, with safe cleanup (only clean, pushed worktrees).
-- Open a session in iTerm (tmux integration).
 - Code review per card (`#/review/<KEY>`, "Review changes" in the card panel or "Review" in the terminal toolbar): each selected repo's ticket branch against its base, committed plus uncommitted and untracked changes when the branch is checked out; file list with "Viewed" marks, unified diffs, line comments kept in the browser, and "Send to Claude" pasting them into the live session.
 - Open a card (its card dir, workspace or a repo's worktree) or a workspace in VS Code or a terminal (iTerm when installed, else Terminal).
 - Chat sessions without a ticket: "New chat" starts Claude in a workspace (preselected while you view one), optionally with a first message; a chat left unnamed takes the title Claude gives the conversation; rename or delete chats from the Sessions view.
