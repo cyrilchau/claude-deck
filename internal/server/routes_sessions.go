@@ -103,10 +103,14 @@ func (s *Server) resumeSession(ctx context.Context, sess *store.Session) (int, e
 		return http.StatusBadRequest, errors.New("unknown workspace " + sess.WorkspaceID)
 	}
 	// Only a transcript we can see is missing blocks the resume; an unreadable dir lets claude decide.
+	// The newest transcript is the conversation claude was on last, which /clear may have moved to an alias id.
+	conversation := sess.ID
 	if path, err := s.sessionTranscript(ctx, sess, acct); err != nil {
 		s.Log.Warn("find transcript", "id", sess.ID, "err", err)
 	} else if path == "" {
 		return http.StatusConflict, errors.New(errNoConversation)
+	} else {
+		conversation = strings.TrimSuffix(filepath.Base(path), ".jsonl")
 	}
 	cwd := sess.Cwd
 	if cwd == "" {
@@ -119,7 +123,7 @@ func (s *Server) resumeSession(ctx context.Context, sess *store.Session) (int, e
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return http.StatusInternalServerError, errors.New("store: " + err.Error())
 	}
-	argv := composer.ResumeArgs(sess.ID, ws.Path, mode, model, effort)
+	argv := composer.ResumeArgs(conversation, ws.Path, mode, model, effort)
 	if store.IsChatKey(sess.CardKey) && sess.Summary != "" && !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
 		argv = append(argv, "-n", sess.Summary)
 	}

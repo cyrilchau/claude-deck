@@ -113,8 +113,25 @@ func TestResumeNeedsTranscript(t *testing.T) {
 	if code, res := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil); code != 200 {
 		t.Fatalf("resume via alias %d %v", code, res)
 	}
-	if args := readArgs(t, f, "--resume"); args[1] != id {
+	if args := readArgs(t, f, "--resume"); args[1] != "alias-1" {
 		t.Fatalf("resume args = %q", args)
+	}
+	if code, _ := f.json(t, "POST", "/api/sessions/"+id+"/stop", nil); code != 200 {
+		t.Fatalf("stop alias = %d", code)
+	}
+
+	// Back on the first id (claude's own /resume), its newer transcript wins.
+	own := writeTranscript(t, f.cfgDir, id)
+	later := time.Now().Add(time.Minute)
+	if err := os.Chtimes(own, later, later); err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(f.argsLog)
+	if code, res := f.json(t, "POST", "/api/sessions/"+id+"/resume", nil); code != 200 {
+		t.Fatalf("resume own %d %v", code, res)
+	}
+	if args := readArgs(t, f, "--resume"); args[1] != id {
+		t.Fatalf("resume own args = %q", args)
 	}
 }
 

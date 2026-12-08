@@ -109,7 +109,7 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `DELETE /api/cards/{key}/knowledge/{id}` | B2 | Remove a knowledge entry (and the copied file) |
 | `GET /api/cards/{key}/preview` | B2 | Composed prompt + launch command (shell-quoted, for display) |
 | `POST /api/cards/{key}/execute` | B2 | Start session; optional `{restart: true}` kills a live tmux session first, otherwise 409 while one is alive |
-| `POST /api/sessions/{id}/resume` | B3 | `claude --resume <id>` in a fresh tmux session for the card; 409 when neither `<id>.jsonl` nor an alias's transcript exists in the account's `projects/*/` (the session never started a conversation) |
+| `POST /api/sessions/{id}/resume` | B3 | `claude --resume <conversation>` in a fresh tmux session for the card, where `<conversation>` is the id (session or alias) of the newest transcript, so a conversation begun with `/clear` resumes; 409 when neither `<id>.jsonl` nor an alias's transcript exists in the account's `projects/*/` (the session never started a conversation) |
 | `GET /api/sessions/{id}/tail` | — | `{started, messages: [{role: user\|assistant, text}]}`: the last 6 text messages in the final 1 MB of the newest transcript of the session or its aliases (no tool calls, results, thinking, meta, subagent or slash-command lines; a message keeps its last 4000 characters); `started: false` when there is no transcript |
 | `POST /api/sessions/{id}/stop` | B3 | `tmux kill-session` |
 | `POST /api/sessions/{id}/end` | B3 | Paste `/exit` + Enter, wait up to 5s for claude to exit, else kill; 409 unless waiting with detail "Your turn" |
