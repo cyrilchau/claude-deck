@@ -14,7 +14,8 @@ const byLocation = (a: LineComment, b: LineComment) =>
   a.repo.localeCompare(b.repo) || a.path.localeCompare(b.path) || a.line - b.line
 
 export function ReviewView({ cardKey }: { cardKey: string }) {
-  const [scope, setScope] = useStored<ReviewScope>('deck.review.scope', 'session')
+  const [storedScope, setScope] = useStored<string>('deck.review.scope', 'unpushed')
+  const scope: ReviewScope = storedScope === 'branch' ? 'branch' : 'unpushed'
   const review = useReview(cardKey, scope)
   const sessions = useSessions()
   const [tab, setTab] = useState(0)
@@ -74,8 +75,8 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
           </button>
         )}
         <div className="rv-seg" role="group" aria-label="Changes to show">
-          <button className={scope === 'session' ? 'on' : undefined} onClick={() => setScope('session')} title="Commits since the latest session started, plus uncommitted changes">
-            This session
+          <button className={scope === 'unpushed' ? 'on' : undefined} onClick={() => setScope('unpushed')} title="Uncommitted changes and commits not yet on origin/<branch>">
+            Unpushed
           </button>
           <button className={scope === 'branch' ? 'on' : undefined} onClick={() => setScope('branch')} title="The whole branch against its root branch">
             Whole branch
@@ -160,8 +161,8 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
                   <div className="rv-empty">
                     <b>No changes</b>
                     <span>
-                      {repo.since
-                        ? `Nothing changed on ${repo.branch} since the session started.`
+                      {repo.upstream
+                        ? `Nothing unpushed on ${repo.branch}.`
                         : `${repo.branch} has nothing different from ${repo.base || 'its base'}.`}
                     </span>
                   </div>
@@ -209,9 +210,6 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
   )
 }
 
-const sessionTime = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
-
 function RepoSummary({ repo }: { repo: ReviewRepo }) {
   return (
     <div className="rv-sum">
@@ -229,7 +227,7 @@ function RepoSummary({ repo }: { repo: ReviewRepo }) {
         <span title="Commits ahead / behind the base">
           {repo.ahead} ahead · {repo.behind} behind
         </span>
-        {repo.since && <span title={repo.start}>since the session started {sessionTime(repo.since)}</span>}
+        {repo.upstream && <span title={repo.start}>unpushed against {repo.upstream}</span>}
         {repo.uncommitted && <span className="rv-badge">uncommitted changes</span>}
       </div>
       {repo.notes.map((n) => (

@@ -255,10 +255,10 @@ export interface ReviewRepo {
   branch: string
   base: string
   mergeBase: string
-  /** Where the diff starts: the merge base, or the branch head when the session began. */
+  /** Where the diff starts: the merge base, or where the branch meets its upstream in the unpushed scope. */
   start: string
-  /** RFC 3339 start of the session, set in the session scope. */
-  since?: string
+  /** Remote branch the unpushed scope compares against, e.g. origin/feature/x. */
+  upstream?: string
   ahead: number
   behind: number
   uncommitted: boolean
@@ -267,7 +267,7 @@ export interface ReviewRepo {
   notes: string[]
 }
 
-export type ReviewScope = 'branch' | 'session'
+export type ReviewScope = 'unpushed' | 'branch'
 
 /** `GET /api/cards/{key}/review`; `note` is set when the card has no repos. */
 export interface Review {

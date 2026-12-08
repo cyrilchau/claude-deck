@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"claude-deck/internal/jira"
 	"claude-deck/internal/review"
@@ -224,7 +223,7 @@ func (s *Server) rootBranchOf(ctx context.Context, dir string) string {
 }
 
 // chatReview diffs the branch checked out in each repo the chat edited against the root branch of the card owning it.
-func (s *Server) chatReview(ctx context.Context, card *store.Card, since time.Time) ([]review.Repo, error) {
+func (s *Server) chatReview(ctx context.Context, card *store.Card, unpushed bool) ([]review.Repo, error) {
 	repos, err := s.chatRepos(ctx, card.Key)
 	if err != nil {
 		return nil, err
@@ -242,7 +241,7 @@ func (s *Server) chatReview(ctx context.Context, card *store.Card, since time.Ti
 					Notes: []string{"Detached HEAD in " + r.Dir + "; check out a branch to review it"}}
 				return
 			}
-			out[i] = review.Inspect(ctx, r.Rel, r.Dir, b, s.rootBranchOf(ctx, r.Dir), since)
+			out[i] = review.Inspect(ctx, r.Rel, r.Dir, b, s.rootBranchOf(ctx, r.Dir), unpushed)
 		}()
 	}
 	wg.Wait()

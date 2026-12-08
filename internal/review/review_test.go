@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func gitT(t *testing.T, dir string, args ...string) {
@@ -69,7 +68,7 @@ func TestInspectWorktree(t *testing.T) {
 	write(t, filepath.Join(wt, "a.txt"), "one\nTWO\nthree\n\tindented\tline\n")
 	write(t, filepath.Join(wt, "notes.md"), "untracked\nfile")
 
-	r := Inspect(context.Background(), "repo", wt, "feature/DEMO-1", "master", time.Time{})
+	r := Inspect(context.Background(), "repo", wt, "feature/DEMO-1", "master", false)
 	if r.Base != "origin/master" || r.Ahead != 1 || r.Behind != 0 || !r.Uncommitted || r.MergeBase == "" {
 		t.Fatalf("summary %+v", r)
 	}
@@ -105,7 +104,7 @@ func TestInspectNotCheckedOut(t *testing.T) {
 	write(t, filepath.Join(clone, "big.txt"), "dirty\n")
 	write(t, filepath.Join(clone, "u.txt"), "untracked\n")
 
-	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-2", "master", time.Time{})
+	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-2", "master", false)
 	if r.Uncommitted || len(r.Files) != 1 || r.Files[0].Path != "a.txt" || r.Files[0].Additions != 1 {
 		t.Fatalf("files %+v", r)
 	}
@@ -116,11 +115,11 @@ func TestInspectNotCheckedOut(t *testing.T) {
 
 func TestInspectMissingBranch(t *testing.T) {
 	clone := fixture(t)
-	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-3", "master", time.Time{})
+	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-3", "master", false)
 	if len(r.Files) != 0 || len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "feature/DEMO-3 does not exist") {
 		t.Fatalf("%+v", r)
 	}
-	r = Inspect(context.Background(), "repo", clone, "master", "develop", time.Time{})
+	r = Inspect(context.Background(), "repo", clone, "master", "develop", false)
 	if len(r.Notes) != 1 || !strings.Contains(r.Notes[0], "Base branch develop not found") {
 		t.Fatalf("%+v", r)
 	}
@@ -140,7 +139,7 @@ func TestInspectRenameBinaryTruncation(t *testing.T) {
 	old := MaxFileBytes
 	MaxFileBytes = 1000
 	t.Cleanup(func() { MaxFileBytes = old })
-	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-4", "master", time.Time{})
+	r := Inspect(context.Background(), "repo", clone, "feature/DEMO-4", "master", false)
 	files := byPath(r)
 	if f := files["moved.txt"]; f.Status != "R" || f.OldPath != "big.txt" || f.Additions != 0 || f.Deletions != 0 {
 		t.Fatalf("rename %+v", f)
@@ -161,7 +160,7 @@ func TestInspectRenameBinaryTruncation(t *testing.T) {
 	oldRepo := MaxRepoBytes
 	MaxRepoBytes = 300
 	t.Cleanup(func() { MaxRepoBytes = oldRepo })
-	r = Inspect(context.Background(), "repo", clone, "feature/DEMO-4", "master", time.Time{})
+	r = Inspect(context.Background(), "repo", clone, "feature/DEMO-4", "master", false)
 	total, truncated := 0, 0
 	for _, f := range r.Files {
 		total += len(f.Patch)
@@ -209,31 +208,33 @@ func TestParseNumstat(t *testing.T) {
 	}
 }
 
-func TestInspectSince(t *testing.T) {
+func TestInspectUnpushed(t *testing.T) {
 	clone := fixture(t)
-	gitT(t, clone, "checkout", "-q", "-b", "feature/S")
+	gitT(t, clone, "checkout", "-q", "-b", "feature/U")
 	write(t, filepath.Join(clone, "old.go"), "package a\n")
 	gitT(t, clone, "add", ".")
-	gitT(t, clone, "commit", "-q", "-m", "before the session")
-	later := time.Now().Add(2 * time.Hour)
+	gitT(t, clone, "commit", "-q", "-m", "pushed")
+
+	r := Inspect(context.Background(), "repo", clone, "feature/U", "master", true)
+	if r.Upstream != "" || r.Start != r.MergeBase || len(r.Commits) != 1 || len(r.Notes) != 1 {
+		t.Fatalf("never pushed %+v", r)
+	}
+
+	gitT(t, clone, "push", "-q", "-u", "origin", "feature/U")
 	write(t, filepath.Join(clone, "new.go"), "package a\n")
 	gitT(t, clone, "add", ".")
-	cmd := exec.Command("git", "-C", clone, "commit", "-q", "-m", "in the session")
-	cmd.Env = append(os.Environ(), "GIT_COMMITTER_DATE="+later.Format(time.RFC3339))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("commit: %v\n%s", err, out)
-	}
+	gitT(t, clone, "commit", "-q", "-m", "not pushed")
 	write(t, filepath.Join(clone, "a.txt"), "one\nTWO\nthree\n")
 
-	r := Inspect(context.Background(), "repo", clone, "feature/S", "master", time.Now().Add(time.Hour))
+	r = Inspect(context.Background(), "repo", clone, "feature/U", "master", true)
 	files := byPath(r)
-	if r.Ahead != 2 || r.Since == "" || r.Start == r.MergeBase || len(r.Commits) != 1 || r.Commits[0].Subject != "in the session" ||
+	if r.Upstream != "origin/feature/U" || r.Ahead != 2 || r.Start == r.MergeBase || len(r.Commits) != 1 || r.Commits[0].Subject != "not pushed" ||
 		len(files) != 2 || files["new.go"].Status != "A" || files["a.txt"].Status != "M" {
-		t.Fatalf("session %+v", r)
+		t.Fatalf("unpushed %+v", r)
 	}
 
-	r = Inspect(context.Background(), "repo", clone, "feature/S", "master", time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC))
-	if r.Start != r.MergeBase || len(r.Commits) != 2 || len(r.Files) != 3 {
-		t.Fatalf("since before the merge base %+v", r)
+	r = Inspect(context.Background(), "repo", clone, "feature/U", "master", false)
+	if r.Upstream != "" || r.Start != r.MergeBase || len(r.Commits) != 2 || len(r.Files) != 3 {
+		t.Fatalf("whole branch %+v", r)
 	}
 }

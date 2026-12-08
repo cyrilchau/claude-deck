@@ -50,7 +50,7 @@ type Repo struct {
 	Branch      string   `json:"branch"`
 	Base        string   `json:"base"`
 	MergeBase   string   `json:"mergeBase"`
-	Since       string   `json:"since,omitempty"` // RFC 3339; set when the diff starts where the branch stood at that time
+	Upstream    string   `json:"upstream,omitempty"` // remote branch the unpushed scope compares against
 	Start       string   `json:"start"`
 	Ahead       int      `json:"ahead"`
 	Behind      int      `json:"behind"`
@@ -61,8 +61,8 @@ type Repo struct {
 }
 
 // Inspect diffs the ticket branch in dir against baseBranch (origin/<base> when that ref exists).
-// A non-zero since starts the diff at the branch's head as of that time, never before the merge base.
-func Inspect(ctx context.Context, rel, dir, branch, baseBranch string, since time.Time) Repo {
+// unpushed starts the diff where the branch's upstream (origin/<branch>) meets it, never before the merge base.
+func Inspect(ctx context.Context, rel, dir, branch, baseBranch string, unpushed bool) Repo {
 	r := Repo{Rel: rel, Path: dir, Branch: branch, Commits: []Commit{}, Files: []File{}, Notes: []string{}}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
@@ -97,14 +97,19 @@ func Inspect(ctx context.Context, rel, dir, branch, baseBranch string, since tim
 		}
 	}
 	start, total := mb, r.Ahead
-	if !since.IsZero() {
-		r.Since = since.UTC().Format(time.RFC3339)
-		if s, err := git(ctx, dir, "rev-list", "-1", "--first-parent", "--before="+r.Since, branch); err == nil && s != "" && s != mb {
-			if _, err := git(ctx, dir, "merge-base", "--is-ancestor", mb, s); err == nil {
-				start = s
-				total = 0
-				if n, err := git(ctx, dir, "rev-list", "--count", start+".."+branch); err == nil {
-					total, _ = strconv.Atoi(n)
+	if unpushed {
+		up := upstream(ctx, dir, branch)
+		if up == "" {
+			r.note("%s has not been pushed; showing the whole branch", branch)
+		} else {
+			r.Upstream = up
+			if s, err := git(ctx, dir, "merge-base", up, branch); err == nil && s != mb {
+				if _, err := git(ctx, dir, "merge-base", "--is-ancestor", mb, s); err == nil {
+					start = s
+					total = 0
+					if n, err := git(ctx, dir, "rev-list", "--count", start+".."+branch); err == nil {
+						total, _ = strconv.Atoi(n)
+					}
 				}
 			}
 		}
@@ -162,6 +167,19 @@ func Inspect(ctx context.Context, rel, dir, branch, baseBranch string, since tim
 		r.Files = append(r.Files, untracked(ctx, dir, &budget, &r)...)
 	}
 	return r
+}
+
+// upstream is the remote branch that branch tracks, else origin/<branch> when it exists, else "".
+func upstream(ctx context.Context, dir, branch string) string {
+	if ref, err := git(ctx, dir, "rev-parse", "--symbolic-full-name", branch+"@{upstream}"); err == nil {
+		if name, ok := strings.CutPrefix(ref, "refs/remotes/"); ok {
+			return name
+		}
+	}
+	if refExists(ctx, dir, "refs/remotes/origin/"+branch) {
+		return "origin/" + branch
+	}
+	return ""
 }
 
 func (r *Repo) note(format string, args ...any) {

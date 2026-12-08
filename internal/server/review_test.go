@@ -54,11 +54,13 @@ func TestReviewIsolatedCard(t *testing.T) {
 	if code, _ := f.json(t, "GET", "/api/cards/DEMO-1/review?scope=bad", nil); code != 400 {
 		t.Fatalf("bad scope %d", code)
 	}
-	sess, _ := f.s.Store.LatestSession(context.Background(), "DEMO-1")
-	code, body = f.json(t, "GET", "/api/cards/DEMO-1/review?scope=session", nil)
+	if code, _ := f.json(t, "GET", "/api/cards/DEMO-1/review?scope=session", nil); code != 400 {
+		t.Fatalf("old session scope %d", code)
+	}
+	code, body = f.json(t, "GET", "/api/cards/DEMO-1/review?scope=unpushed", nil)
 	repos, _ = body["repos"].([]any)
-	if code != 200 || body["scope"] != "session" || len(repos) != 1 || repos[0].(map[string]any)["since"] != sess.StartedAt {
-		t.Fatalf("session scope %d %v", code, body)
+	if code != 200 || body["scope"] != "unpushed" || len(repos) != 1 {
+		t.Fatalf("unpushed scope %d %v", code, body)
 	}
 }
 
@@ -410,9 +412,6 @@ func TestReviewChatRootBranch(t *testing.T) {
 	card, err := f.s.Store.CreateChatCard(ctx, func(int) string { return "mine" }, store.CardSettings{WorkspaceID: "w", AccountID: "acct"})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if code, body := f.json(t, "GET", "/api/cards/"+card.Key+"/review?scope=session", nil); code != 200 || body["note"] != "No session yet" {
-		t.Fatalf("no session %d %v", code, body)
 	}
 	f.s.Store.InsertSession(ctx, store.Session{ID: "c1", CardKey: card.Key, AccountID: "acct", WorkspaceID: "w", Cwd: f.ws, Status: "done"})
 	writeTranscript(t, f.cfgDir, "c1", `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"`+filepath.Join(wt, "x.go")+`"}}]}}`)
