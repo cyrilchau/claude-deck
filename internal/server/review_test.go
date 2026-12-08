@@ -337,9 +337,63 @@ func TestReviewChat(t *testing.T) {
 	}
 }
 
+func TestReviewChatTranscriptsAndBash(t *testing.T) {
+	f, _ := isoFixture(t)
+	ctx := context.Background()
+	card, err := f.s.Store.CreateChatCard(ctx, func(int) string { return "mine" }, store.CardSettings{WorkspaceID: "w", AccountID: "acct"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	api, _ := filepath.EvalSymlinks(filepath.Join(f.ws, "api"))
+	newRepo := func(name string, branch bool) string {
+		dir, _ := filepath.EvalSymlinks(t.TempDir())
+		dir = filepath.Join(dir, name)
+		os.MkdirAll(dir, 0o755)
+		gitT(t, dir, "init", "-q")
+		os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
+		gitT(t, dir, "add", ".")
+		gitT(t, dir, "commit", "-q", "-m", "init")
+		if branch {
+			gitT(t, dir, "checkout", "-q", "-b", "feature/x")
+			gitT(t, dir, "mv", "a.txt", "b.txt")
+			gitT(t, dir, "commit", "-q", "-m", "move")
+		}
+		return dir
+	}
+	web, read := newRepo("web", true), newRepo("read", false)
+	os.MkdirAll(filepath.Join(web, "src"), 0o755)
+
+	f.s.Store.InsertSession(ctx, store.Session{ID: "c1", CardKey: card.Key, AccountID: "acct", WorkspaceID: "w", Cwd: f.ws, Status: "waiting"})
+	f.s.Store.AddSessionAlias(ctx, "c1-later", "c1")
+	writeTranscript(t, f.cfgDir, "c1",
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"`+filepath.Join(api, "x.go")+`"}}]}}`)
+	later := writeTranscript(t, f.cfgDir, "c1-later",
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cd -P `+web+`/src && git mv a b"}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git -C '`+read+`' status --short"}}]}}`)
+	soon := time.Now().Add(time.Minute)
+	os.Chtimes(later, soon, soon)
+
+	code, body := f.json(t, "GET", "/api/cards/"+card.Key+"/review?scope=branch", nil)
+	repos, _ := body["repos"].([]any)
+	var got []string
+	for _, r := range repos {
+		got = append(got, r.(map[string]any)["path"].(string))
+	}
+	if code != 200 || !slices.Equal(got, []string{api, web}) {
+		t.Fatalf("review %d paths %v body %v", code, got, body)
+	}
+}
+
+func TestCommandDirs(t *testing.T) {
+	got := commandDirs(`cd -P /a/b && x; cd "/c d" ; git -C /e log | (cd rel && y); echo cd /f; cd ~/g`)
+	if want := []string{"/a/b", "/c d", "/e", "/f"}; !slices.Equal(got, want) {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestLabelRepos(t *testing.T) {
 	got := labelRepos([]string{"/x/BO-1/api", "/x/web", "/y/master/api"})
-	want := []chatRepo{{"BO-1/api", "/x/BO-1/api"}, {"web", "/x/web"}, {"master/api", "/y/master/api"}}
+	want := []chatRepo{{Rel: "BO-1/api", Dir: "/x/BO-1/api"}, {Rel: "web", Dir: "/x/web"}, {Rel: "master/api", Dir: "/y/master/api"}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
 	}

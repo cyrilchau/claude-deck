@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -20,55 +22,68 @@ import (
 	"claude-deck/internal/store"
 )
 
-// chatRepo is a git repo a chat edited; Rel labels its review tab.
+// chatRepo is a git repo a chat edited; Rel labels its review tab and Bash marks one seen only in Bash commands.
 type chatRepo struct {
-	Rel string
-	Dir string
+	Rel  string
+	Dir  string
+	Bash bool
 }
 
 var fileEditTools = []string{"Edit", "MultiEdit", "Write", "NotebookEdit"}
 
-// chatRepos lists the repos holding files the chat's sessions or their subagents edited, read from their transcripts.
+// chatRepos lists the repos holding files the chat's sessions or their subagents edited, read from all their transcripts,
+// plus the repos their Bash commands entered with cd or git -C.
 func (s *Server) chatRepos(ctx context.Context, key string) ([]chatRepo, error) {
 	sessions, err := s.Store.CardSessions(ctx, key)
 	if err != nil {
 		return nil, err
 	}
-	files := map[string]bool{}
+	files, bashDirs := map[string]bool{}, map[string]bool{}
 	for i := range sessions {
 		acct, ok := s.account(sessions[i].AccountID)
 		if !ok {
 			continue
 		}
-		path, err := s.sessionTranscript(ctx, &sessions[i], acct)
+		paths, err := s.sessionTranscripts(ctx, &sessions[i], acct)
 		if err != nil {
 			return nil, err
 		}
-		if path == "" {
-			continue
-		}
-		subagents, _ := filepath.Glob(filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents", "*.jsonl"))
-		for _, p := range append([]string{path}, subagents...) {
-			if err := editedFiles(p, files); err != nil {
-				return nil, err
+		for _, path := range paths {
+			subagents, _ := filepath.Glob(filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents", "*.jsonl"))
+			for _, p := range append([]string{path}, subagents...) {
+				if err := editedFiles(p, files, bashDirs); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
 	tops := map[string]string{}
-	var dirs []string
-	for f := range files {
-		parent := filepath.Dir(f)
-		top, seen := tops[parent]
+	toplevel := func(dir string) string {
+		top, seen := tops[dir]
 		if !seen {
-			top = gitToplevel(ctx, parent)
-			tops[parent] = top
+			top = gitToplevel(ctx, dir)
+			tops[dir] = top
 		}
-		if top != "" && !slices.Contains(dirs, top) {
-			dirs = append(dirs, top)
+		return top
+	}
+	edited := map[string]bool{}
+	for f := range files {
+		if top := toplevel(filepath.Dir(f)); top != "" {
+			edited[top] = true
 		}
 	}
-	slices.Sort(dirs)
-	return labelRepos(dirs), nil
+	all := maps.Clone(edited)
+	for d := range bashDirs {
+		if top := toplevel(d); top != "" {
+			all[top] = true
+		}
+	}
+	dirs := slices.Sorted(maps.Keys(all))
+	repos := labelRepos(dirs)
+	for i := range repos {
+		repos[i].Bash = !edited[repos[i].Dir]
+	}
+	return repos, nil
 }
 
 // labelRepos names each repo by its dir name, adding the parent dir when two names collide.
@@ -88,8 +103,8 @@ func labelRepos(dirs []string) []chatRepo {
 	return out
 }
 
-// editedFiles adds the absolute paths that file-editing tool calls in a transcript wrote to.
-func editedFiles(path string, files map[string]bool) error {
+// editedFiles adds the absolute paths that file-editing tool calls in a transcript wrote to, and the dirs its Bash calls entered.
+func editedFiles(path string, files, bashDirs map[string]bool) error {
 	f, err := os.Open(path)
 	if err != nil {
 		return err
@@ -99,8 +114,12 @@ func editedFiles(path string, files map[string]bool) error {
 	for {
 		line, err := rd.ReadBytes('\n')
 		if bytes.Contains(line, []byte(`"tool_use"`)) {
-			for _, p := range toolUsePaths(line) {
+			edits, dirs := toolUsePaths(line)
+			for _, p := range edits {
 				files[p] = true
+			}
+			for _, d := range dirs {
+				bashDirs[d] = true
 			}
 		}
 		if errors.Is(err, io.EOF) {
@@ -112,7 +131,7 @@ func editedFiles(path string, files map[string]bool) error {
 	}
 }
 
-func toolUsePaths(line []byte) []string {
+func toolUsePaths(line []byte) (edits, dirs []string) {
 	var l struct {
 		Type    string `json:"type"`
 		Message struct {
@@ -120,7 +139,7 @@ func toolUsePaths(line []byte) []string {
 		} `json:"message"`
 	}
 	if json.Unmarshal(line, &l) != nil || l.Type != "assistant" {
-		return nil
+		return nil, nil
 	}
 	var blocks []struct {
 		Type  string `json:"type"`
@@ -128,20 +147,41 @@ func toolUsePaths(line []byte) []string {
 		Input struct {
 			FilePath     string `json:"file_path"`
 			NotebookPath string `json:"notebook_path"`
+			Command      string `json:"command"`
 		} `json:"input"`
 	}
 	if json.Unmarshal(l.Message.Content, &blocks) != nil {
-		return nil
+		return nil, nil
 	}
-	var out []string
 	for _, b := range blocks {
-		if b.Type != "tool_use" || !slices.Contains(fileEditTools, b.Name) {
+		if b.Type != "tool_use" {
+			continue
+		}
+		if b.Name == "Bash" {
+			dirs = append(dirs, commandDirs(b.Input.Command)...)
+			continue
+		}
+		if !slices.Contains(fileEditTools, b.Name) {
 			continue
 		}
 		for _, p := range []string{b.Input.FilePath, b.Input.NotebookPath} {
 			if p != "" && filepath.IsAbs(p) {
-				out = append(out, filepath.Clean(p))
+				edits = append(edits, filepath.Clean(p))
 			}
+		}
+	}
+	return edits, dirs
+}
+
+var commandDirRE = regexp.MustCompile(`(?:^|[\s;&|(])(?:cd(?:\s+-[LP])?|git\s+-C)\s+("[^"]+"|'[^']+'|[^\s;&|)]+)`)
+
+// commandDirs returns the absolute dirs a shell command enters with cd or points git -C at.
+func commandDirs(cmd string) []string {
+	var out []string
+	for _, m := range commandDirRE.FindAllStringSubmatch(cmd, -1) {
+		d := strings.Trim(m[1], `"'`)
+		if filepath.IsAbs(d) {
+			out = append(out, filepath.Clean(d))
 		}
 	}
 	return out
@@ -206,5 +246,9 @@ func (s *Server) chatReview(ctx context.Context, card *store.Card, since time.Ti
 		}()
 	}
 	wg.Wait()
-	return out, nil
+	// A repo seen only in Bash may just have been read, so it shows only when it holds changes.
+	return slices.DeleteFunc(out, func(r review.Repo) bool {
+		i := slices.IndexFunc(repos, func(c chatRepo) bool { return c.Dir == r.Path })
+		return i >= 0 && repos[i].Bash && len(r.Commits) == 0 && len(r.Files) == 0
+	}), nil
 }

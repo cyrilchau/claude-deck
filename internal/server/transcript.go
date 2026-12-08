@@ -20,31 +20,46 @@ import (
 
 const errNoConversation = "This session never started a conversation, so there is nothing to resume; start it again"
 
-// findTranscript returns the most recently modified <configDir>/projects/*/<id>.jsonl among ids, or "" when none exists.
-func findTranscript(configDir string, ids []string) (string, error) {
+// findTranscripts returns every <configDir>/projects/*/<id>.jsonl among ids.
+func findTranscripts(configDir string, ids []string) ([]string, error) {
 	projects := filepath.Join(configDir, "projects")
 	entries, err := os.ReadDir(projects)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+		return nil, nil
 	}
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	var best string
-	var bestMod time.Time
+	var out []string
 	for _, e := range entries {
 		for _, id := range ids {
 			if id == "" || id == "." || id == ".." || strings.ContainsRune(id, '/') {
 				continue
 			}
 			p := filepath.Join(projects, e.Name(), id+".jsonl")
-			fi, err := os.Stat(p)
-			if err != nil || !fi.Mode().IsRegular() {
-				continue
+			if fi, err := os.Stat(p); err == nil && fi.Mode().IsRegular() {
+				out = append(out, p)
 			}
-			if best == "" || fi.ModTime().After(bestMod) {
-				best, bestMod = p, fi.ModTime()
-			}
+		}
+	}
+	return out, nil
+}
+
+// findTranscript returns the most recently modified <configDir>/projects/*/<id>.jsonl among ids, or "" when none exists.
+func findTranscript(configDir string, ids []string) (string, error) {
+	paths, err := findTranscripts(configDir, ids)
+	if err != nil {
+		return "", err
+	}
+	var best string
+	var bestMod time.Time
+	for _, p := range paths {
+		fi, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		if best == "" || fi.ModTime().After(bestMod) {
+			best, bestMod = p, fi.ModTime()
 		}
 	}
 	return best, nil
@@ -57,6 +72,15 @@ func (s *Server) sessionTranscript(ctx context.Context, sess *store.Session, acc
 		return "", err
 	}
 	return findTranscript(acct.Dir(s.Config.Home), append([]string{sess.ID}, aliases...))
+}
+
+// sessionTranscripts finds every transcript of sess and of its aliases in the account's config dir.
+func (s *Server) sessionTranscripts(ctx context.Context, sess *store.Session, acct config.Account) ([]string, error) {
+	aliases, err := s.Store.SessionAliases(ctx, sess.ID)
+	if err != nil {
+		return nil, err
+	}
+	return findTranscripts(acct.Dir(s.Config.Home), append([]string{sess.ID}, aliases...))
 }
 
 const (
