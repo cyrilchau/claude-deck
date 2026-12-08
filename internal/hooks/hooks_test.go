@@ -34,6 +34,7 @@ func TestNext(t *testing.T) {
 		{"stop", "running", Payload{Event: "Stop"}, "waiting", "Your turn", true},
 		{"end", "waiting", Payload{Event: "SessionEnd", Reason: "prompt_input_exit"}, "done", "", true},
 		{"end by clear ignored", "running", Payload{Event: "SessionEnd", Reason: "clear"}, "", "", false},
+		{"end by /resume ignored", "waiting", Payload{Event: "SessionEnd", Reason: "resume"}, "", "", false},
 		{"unknown event", "running", Payload{Event: "PreToolUse"}, "", "", false},
 		{"done stays done", "done", Payload{Event: "UserPromptSubmit"}, "", "", false},
 	}

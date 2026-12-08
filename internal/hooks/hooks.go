@@ -60,8 +60,8 @@ func Next(cur string, p Payload) (status, detail string, ok bool) {
 	case "Stop":
 		return "waiting", TurnDetail, true
 	case "SessionEnd":
-		// /clear ends the old session id but the same claude keeps running in the card's tmux session.
-		if p.Reason == "clear" {
+		// /clear and /resume end the old session id but the same claude keeps running in the card's tmux session.
+		if p.Reason == "clear" || p.Reason == "resume" {
 			return "", "", false
 		}
 		return "done", "", true

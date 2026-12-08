@@ -231,7 +231,8 @@ curl -s -m1 -X POST -H 'Content-Type: application/json' -H "X-Deck: ${CLAUDE_DEC
 | UserPromptSubmit, PostToolUse | running |
 | Notification | waiting (detail = message) |
 | Stop | waiting (detail = "Your turn") |
-| SessionEnd, or tmux session gone on reconcile | done |
+| SessionEnd with reason `clear` or `resume` (`/clear`, `/resume` inside claude) | unchanged (the same claude keeps running) |
+| Other SessionEnd, or tmux session gone on reconcile | done |
 
 On a transition into `waiting`, if `notify` is on: `osascript -e 'display notification "<msg>" with title "<KEY> · claude-deck"'`. Every change publishes an SSE event; the UI invalidates queries.
 
