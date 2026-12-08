@@ -83,8 +83,21 @@ export function Terminal({ cardKey, status, onState }: {
     const dataSub = term.onData((d) => {
       if (ws?.readyState === WebSocket.OPEN) ws.send(enc.encode(d))
     })
+    // xterm sends a non-composing keyCode 229 insert from a setTimeout diff, after the IME's next backspaces, so send it here in order.
+    let imeInsert = false
+    const onInput = (ev: Event) => {
+      if (!imeInsert || !(ev instanceof InputEvent)) return
+      imeInsert = false
+      if (ws?.readyState !== WebSocket.OPEN) return
+      if (ev.inputType === 'insertText' && ev.data) ws.send(enc.encode(ev.data))
+      else if (ev.inputType.startsWith('delete')) ws.send(enc.encode('\x7f'))
+    }
     // xterm sends \r for Shift+Enter too; Claude Code reads \n (Ctrl+J) as a newline in any terminal, tmux included.
     term.attachCustomKeyEventHandler((ev) => {
+      if (ev.type === 'keydown') {
+        imeInsert = ev.keyCode === 229 && !ev.isComposing
+        if (imeInsert) return false
+      }
       if (ev.key !== 'Enter' || !ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return true
       if (ev.type === 'keydown' && ws?.readyState === WebSocket.OPEN) ws.send(enc.encode('\n'))
       ev.preventDefault()
@@ -145,6 +158,7 @@ export function Terminal({ cardKey, status, onState }: {
         if (disposed) return
         term.open(el)
         term.textarea?.addEventListener('focus', sendFocus)
+        term.textarea?.addEventListener('input', onInput)
         refit()
         ro.observe(el)
         connect()
@@ -156,6 +170,7 @@ export function Terminal({ cardKey, status, onState }: {
       window.clearTimeout(sizeTimer)
       ro.disconnect()
       term.textarea?.removeEventListener('focus', sendFocus)
+      term.textarea?.removeEventListener('input', onInput)
       dataSub.dispose()
       binSub.dispose()
       linkSub.dispose()
