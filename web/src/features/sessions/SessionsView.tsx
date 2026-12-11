@@ -314,9 +314,8 @@ export function SessionsView() {
             New chat
           </button>
           {debugOn && !wsId && (
-            <button className="btn new-chat" onClick={() => setNewDebug(true)}>
+            <button className="btn new-debug" onClick={() => setNewDebug(true)} title="New debug" aria-label="New debug">
               <Icon name="bug" />
-              New debug
             </button>
           )}
           {newChat && <NewChatDialog workspace={wsId} onClose={() => setNewChat(false)} />}

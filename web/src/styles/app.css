@@ -273,7 +273,8 @@ button.select:hover{background:var(--hover)}
 .toast .icon-btn.sm{width:20px;height:20px;flex:none}
 
 /* chats */
-.sess-list .bar .new-chat{margin-left:auto}
+.sess-list .bar .new-chat{margin-left:auto;white-space:nowrap}
+.sess-list .bar .new-debug{width:28px;padding:0;justify-content:center;flex:none}
 .sess-item .chat-tags{display:flex;gap:4px;min-width:0}
 .sess-item .t-edit{display:block;width:100%;margin:2px 0;height:26px}
 .nav button.item{width:100%;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
