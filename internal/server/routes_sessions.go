@@ -124,15 +124,23 @@ func (s *Server) resumeSession(ctx context.Context, sess *store.Session) (int, e
 		return http.StatusInternalServerError, errors.New("store: " + err.Error())
 	}
 	argv := composer.ResumeArgs(conversation, ws.Path, mode, model, effort)
-	if store.IsChatKey(sess.CardKey) && sess.Summary != "" && !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
+	if store.IsLocalKey(sess.CardKey) && sess.Summary != "" && !unnamedChat(sess.CardKey, sess.WorkspaceID, sess.Summary) {
 		argv = append(argv, "-n", sess.Summary)
+	}
+	var env, secrets map[string]string
+	if store.IsDebugKey(sess.CardKey) {
+		r, err := s.debugResume(ctx, sess, conversation, ws.Path, mode, model, effort)
+		if err != nil {
+			return http.StatusConflict, err
+		}
+		argv, env, secrets = r.argv, r.env, r.secrets
 	}
 	launchMu.Lock()
 	defer launchMu.Unlock()
 	if status, err := s.ensureCwd(ctx, sess, cwd); err != nil {
 		return status, err
 	}
-	name, status, err := s.launch(ctx, sess.CardKey, sess.ID+"-resume", acct, cwd, argv, false)
+	name, status, err := s.launch(ctx, sess.CardKey, sess.ID+"-resume", acct, cwd, argv, false, env, secrets)
 	if err != nil {
 		return status, err
 	}
@@ -358,7 +366,7 @@ func (s *Server) handleDeleteSessions(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if store.IsChatKey(key) {
+	if store.IsLocalKey(key) {
 		writeError(w, http.StatusBadRequest, "delete the chat instead")
 		return
 	}

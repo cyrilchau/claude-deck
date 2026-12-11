@@ -174,3 +174,16 @@ func TestChatArgs(t *testing.T) {
 		t.Fatalf("message = %q", got)
 	}
 }
+
+func TestDebugArgs(t *testing.T) {
+	got := DebugArgs("id", "hrm test: x", "/ghn-debug go", "plan", "", "", "/ws", "/data/debug")
+	j := strings.Join(got, "|")
+	if !strings.HasPrefix(j, "claude|--session-id|id|-n|hrm test: x|--permission-mode|plan|--add-dir|/data/debug|--settings|") ||
+		got[len(got)-1] != "/ghn-debug go" {
+		t.Fatalf("debug args = %q", got)
+	}
+	r := DebugResumeArgs("conv", "n", "", "", "opus", "", "/d")
+	if strings.Join(r, "|") != "claude|--resume|conv|-n|n|--model|opus|--add-dir|/d|--settings|{}" {
+		t.Fatalf("resume args = %q", r)
+	}
+}

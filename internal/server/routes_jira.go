@@ -138,7 +138,7 @@ func (s *Server) handleCreateIssue(w http.ResponseWriter, r *http.Request) {
 // jiraCardKey is cardKey for routes that call Jira; local chat cards are refused.
 func jiraCardKey(w http.ResponseWriter, r *http.Request) (string, bool) {
 	key, ok := cardKey(w, r)
-	if ok && store.IsChatKey(key) {
+	if ok && store.IsLocalKey(key) {
 		writeError(w, http.StatusBadRequest, key+" is a local chat, not a Jira issue")
 		return "", false
 	}

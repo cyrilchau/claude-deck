@@ -163,6 +163,35 @@ func ChatArgs(sessionID, name, message, permissionMode, model, effort, workspace
 	return args
 }
 
+// DebugArgs is ChatArgs plus --add-dir for the debug dir. --add-dir is variadic, so a single-value
+// flag (--settings) must follow it or claude would read the message as another directory.
+func DebugArgs(sessionID, name, message, permissionMode, model, effort, workspacePath, addDir string) []string {
+	args := []string{"claude", "--session-id", sessionID, "-n", name}
+	args = append(args, permissionArgs(permissionMode)...)
+	args = append(args, modelArgs(model)...)
+	args = append(args, effortArgs(effort)...)
+	args = append(args, "--add-dir", addDir)
+	args = append(args, debugSettings(workspacePath)...)
+	return append(args, message)
+}
+
+// DebugResumeArgs is ResumeArgs plus --add-dir for the debug dir.
+func DebugResumeArgs(id, name, workspacePath, permissionMode, model, effort, addDir string) []string {
+	args := append([]string{"claude", "--resume", id, "-n", name}, permissionArgs(permissionMode)...)
+	args = append(args, modelArgs(model)...)
+	args = append(args, effortArgs(effort)...)
+	args = append(args, "--add-dir", addDir)
+	return append(args, debugSettings(workspacePath)...)
+}
+
+// debugSettings always yields --settings, which closes the variadic --add-dir before it.
+func debugSettings(workspacePath string) []string {
+	if s := memorySettings(workspacePath); s != nil {
+		return s
+	}
+	return []string{"--settings", "{}"}
+}
+
 // ResumeArgs is the argv resuming session id in the same cwd.
 func ResumeArgs(id, workspacePath, permissionMode, model, effort string) []string {
 	args := append([]string{"claude", "--resume", id}, permissionArgs(permissionMode)...)

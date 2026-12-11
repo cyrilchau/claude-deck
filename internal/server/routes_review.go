@@ -106,7 +106,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	resp["scope"] = scope
 	unpushed := scope == "unpushed"
-	if store.IsChatKey(card.Key) {
+	if store.IsLocalKey(card.Key) {
 		repos, err := s.chatReview(ctx, card, unpushed)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())

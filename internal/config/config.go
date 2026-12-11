@@ -31,6 +31,20 @@ type Workspace struct {
 	BranchTemplate string `json:"branchTemplate"`
 }
 
+// DebugService maps a service picked for a debug session to its cluster and default workspace.
+type DebugService struct {
+	ID        string `json:"id"`
+	Cluster   string `json:"cluster"`
+	Workspace string `json:"workspace"`
+}
+
+// Debug configures debug sessions; no services means debug mode is off.
+type Debug struct {
+	EnvFile  string         `json:"envFile"`
+	Skill    string         `json:"skill"`
+	Services []DebugService `json:"services"`
+}
+
 type Config struct {
 	Port           int         `json:"port"`
 	Jira           Jira        `json:"jira"`
@@ -41,6 +55,7 @@ type Config struct {
 	Notify         bool        `json:"notify"`
 	// SavvyFlow forces the /savvy-flow prefix on (true) or off (false); unset follows whether the account has the plugin.
 	SavvyFlow *bool `json:"savvyFlow,omitempty"`
+	Debug     Debug `json:"debug"`
 
 	DataDir string `json:"-"`
 	// Home is scanned for logged-in .claude-<name> account dirs; empty disables discovery.
@@ -63,6 +78,7 @@ func Defaults() Config {
 		Workspaces: []Workspace{},
 		CardsDir:   "~/claude-deck/cards",
 		Notify:     true,
+		Debug:      Debug{EnvFile: "", Skill: "", Services: []DebugService{}},
 	}
 }
 
@@ -115,7 +131,34 @@ func Load(dataDir string) (*Config, error) {
 		cfg.Workspaces[i].Path = ExpandHome(cfg.Workspaces[i].Path)
 	}
 	cfg.Jira.BaseURL = strings.TrimRight(cfg.Jira.BaseURL, "/")
+	if cfg.Debug.EnvFile == "" {
+		cfg.Debug.EnvFile = filepath.Join(dataDir, "debug.env")
+	}
+	cfg.Debug.EnvFile = ExpandHome(cfg.Debug.EnvFile)
 	return &cfg, nil
+}
+
+// FindDebugService looks up a configured debug service by id.
+func (c *Config) FindDebugService(id string) (DebugService, bool) {
+	for _, s := range c.Debug.Services {
+		if s.ID == id && id != "" {
+			return s, true
+		}
+	}
+	return DebugService{}, false
+}
+
+// DebugClusters lists the distinct clusters of the configured debug services, in config order.
+func (c *Config) DebugClusters() []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, s := range c.Debug.Services {
+		if s.Cluster != "" && !seen[s.Cluster] {
+			seen[s.Cluster] = true
+			out = append(out, s.Cluster)
+		}
+	}
+	return out
 }
 
 func (c *Config) DBPath() string { return filepath.Join(c.DataDir, "deck.db") }

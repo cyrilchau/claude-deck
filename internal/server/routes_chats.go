@@ -118,7 +118,7 @@ func (s *Server) chatKey(w http.ResponseWriter, r *http.Request) (string, bool) 
 	if !ok {
 		return "", false
 	}
-	if !store.IsChatKey(key) {
+	if !store.IsLocalKey(key) {
 		writeError(w, http.StatusBadRequest, key+" is not a chat")
 		return "", false
 	}

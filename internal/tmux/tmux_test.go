@@ -308,3 +308,39 @@ func TestHostEnv(t *testing.T) {
 		t.Fatalf("host env = %q", hostEnv())
 	}
 }
+
+func TestWriteScriptSecrets(t *testing.T) {
+	data := t.TempDir()
+	cwd := t.TempDir()
+	secret := "mongodb://u:p'w$(id)@h/db"
+	argv := []string{"sh", "-c", `printf '%s|%s' "$HRM_MONGO_URI" "$DEBUG_ENV"`}
+	p, err := WriteScriptSecrets(data, "DEBUG-1", "u1", map[string]string{"DEBUG_ENV": "test"},
+		map[string]string{"HRM_MONGO_URI": secret}, cwd, argv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := os.ReadFile(p)
+	envPath := filepath.Join(data, "run", "DEBUG-1-u1.env")
+	if strings.Contains(string(body), "mongodb") || !strings.Contains(string(body), ". '"+envPath+"'; rm -f '"+envPath+"'") {
+		t.Fatalf("script:\n%s", body)
+	}
+	if st, err := os.Stat(envPath); err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("env file %v %v", st, err)
+	}
+	if _, err := WriteScriptSecrets(data, "DEBUG-1", "u2", nil, map[string]string{"BAD NAME": "x"}, cwd, argv); err == nil {
+		t.Fatal("accepted a bad secret name")
+	}
+	if testing.Short() {
+		return
+	}
+	out, err := exec.Command("/bin/zsh", "-f", p).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(out) != secret+"|test" {
+		t.Fatalf("out = %q", out)
+	}
+	if _, err := os.Stat(envPath); !os.IsNotExist(err) {
+		t.Fatalf("env file left behind: %v", err)
+	}
+}

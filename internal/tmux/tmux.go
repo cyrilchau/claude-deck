@@ -253,6 +253,12 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // WriteScript writes <dataDir>/run/<key>-<id>.sh, quoting every value.
 func WriteScript(dataDir, key, id string, env map[string]string, cwd string, argv []string) (string, error) {
+	return WriteScriptSecrets(dataDir, key, id, env, nil, cwd, argv)
+}
+
+// WriteScriptSecrets is WriteScript plus secrets, which go to <key>-<id>.env (0600) instead of the script;
+// the script sources that file and deletes it before claude starts, so the values stay off disk.
+func WriteScriptSecrets(dataDir, key, id string, env, secrets map[string]string, cwd string, argv []string) (string, error) {
 	if strings.ContainsAny(key+id, "/\\") || key == "" || id == "" {
 		return "", fmt.Errorf("invalid script name %q-%q", key, id)
 	}
@@ -260,18 +266,42 @@ func WriteScript(dataDir, key, id string, env map[string]string, cwd string, arg
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	names := make([]string, 0, len(env))
-	for k := range env {
-		if !envName.MatchString(k) {
-			return "", fmt.Errorf("invalid env name %q", k)
+	exports := func(vars map[string]string) (string, error) {
+		names := make([]string, 0, len(vars))
+		for k := range vars {
+			if !envName.MatchString(k) {
+				return "", fmt.Errorf("invalid env name %q", k)
+			}
+			names = append(names, k)
 		}
-		names = append(names, k)
+		sort.Strings(names)
+		var b strings.Builder
+		for _, k := range names {
+			fmt.Fprintf(&b, "export %s=%s\n", k, composer.ShellQuote(vars[k]))
+		}
+		return b.String(), nil
 	}
-	sort.Strings(names)
+	envLines, err := exports(env)
+	if err != nil {
+		return "", err
+	}
 	var b strings.Builder
 	b.WriteString(Shebang + "\n")
-	for _, k := range names {
-		fmt.Fprintf(&b, "export %s=%s\n", k, composer.ShellQuote(env[k]))
+	b.WriteString(envLines)
+	if len(secrets) > 0 {
+		secretLines, err := exports(secrets)
+		if err != nil {
+			return "", err
+		}
+		envPath := filepath.Join(dir, key+"-"+id+".env")
+		if err := os.WriteFile(envPath, []byte(secretLines), 0o600); err != nil {
+			return "", err
+		}
+		if err := os.Chmod(envPath, 0o600); err != nil {
+			return "", err
+		}
+		q := composer.ShellQuote(envPath)
+		fmt.Fprintf(&b, ". %s; rm -f %s\n", q, q)
 	}
 	fmt.Fprintf(&b, "cd %s || exit 1\n", composer.ShellQuote(cwd))
 	quoted := make([]string, len(argv))

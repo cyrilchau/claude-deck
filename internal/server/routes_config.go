@@ -53,6 +53,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"accounts":       views,
 		"workspaces":     wss,
 		"defaultAccount": s.Config.DefaultAccount,
+		"debug":          s.debugView(),
 	})
 }
 

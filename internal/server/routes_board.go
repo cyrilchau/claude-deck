@@ -123,9 +123,9 @@ func boardEntries(ctx context.Context, c *jira.Client, jql, sprintField string) 
 	}
 	for _, is := range found {
 		switch {
-		case !jira.ValidKey(is.Key) || store.IsChatKey(is.Key):
+		case !jira.ValidKey(is.Key) || store.IsLocalKey(is.Key):
 		case is.IsSubtask():
-			if p := is.Fields.Parent; p != nil && jira.ValidKey(p.Key) && !store.IsChatKey(p.Key) {
+			if p := is.Fields.Parent; p != nil && jira.ValidKey(p.Key) && !store.IsLocalKey(p.Key) {
 				note(p.Key)
 				subs[p.Key] = append(subs[p.Key], is)
 			}
@@ -147,7 +147,7 @@ func boardEntries(ctx context.Context, c *jira.Client, jql, sprintField string) 
 			return nil, err
 		}
 		for _, is := range got {
-			if store.IsChatKey(is.Key) {
+			if store.IsLocalKey(is.Key) {
 				continue
 			}
 			parents[is.Key] = is

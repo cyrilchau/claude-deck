@@ -155,7 +155,7 @@ type Session struct {
 	ID          string `json:"id"`
 	CardKey     string `json:"cardKey"`
 	Summary     string `json:"summary"` // from cards, read-only
-	Kind        string `json:"kind"`    // chat | ticket, from the card's project
+	Kind        string `json:"kind"`    // chat | debug | ticket, from the card
 	TmuxName    string `json:"tmuxName"`
 	AccountID   string `json:"accountId"`
 	WorkspaceID string `json:"workspaceId"`
@@ -171,6 +171,9 @@ type Session struct {
 	// PlanPending is true while Claude waits for approval of the plan it last submitted.
 	PlanPending bool `json:"planPending"`
 	HasPlan     bool `json:"hasPlan"`
+	// DebugService and DebugEnv come from a debug card.
+	DebugService string `json:"debugService,omitempty"`
+	DebugEnv     string `json:"debugEnv,omitempty"`
 }
 
 // SessionBadge is the per-card summary shown on the board.
@@ -198,7 +201,8 @@ const sessionSelect = `
 SELECT s.id, COALESCE(s.card_key, ''), COALESCE(c.summary, ''), COALESCE(s.tmux_name, ''), COALESCE(s.account_id, ''),
        COALESCE(s.workspace_id, ''), COALESCE(s.cwd, ''), COALESCE(s.status, ''), COALESCE(s.status_detail, ''),
        COALESCE(s.started_at, ''), COALESCE(s.last_event_at, ''), COALESCE(s.ended_at, ''), COALESCE(s.resumed_from, ''), COALESCE(s.permission_mode, ''),
-       CASE WHEN c.project = 'LOCAL' THEN 'chat' ELSE 'ticket' END, s.plan_pending != 0, s.plan != ''
+       CASE WHEN c.project = 'LOCAL' AND c.key LIKE 'DEBUG-%' THEN 'debug' WHEN c.project = 'LOCAL' THEN 'chat' ELSE 'ticket' END,
+       s.plan_pending != 0, s.plan != '', COALESCE(c.debug_service, ''), COALESCE(c.debug_env, '')
 
 FROM sessions s LEFT JOIN cards c ON c.key = s.card_key`
 
@@ -209,7 +213,7 @@ func scanSession(sc interface{ Scan(...any) error }) (Session, error) {
 	var x Session
 	err := sc.Scan(&x.ID, &x.CardKey, &x.Summary, &x.TmuxName, &x.AccountID, &x.WorkspaceID, &x.Cwd,
 		&x.Status, &x.Detail, &x.StartedAt, &x.LastEventAt, &x.EndedAt, &x.ResumedFrom, &x.PermissionMode, &x.Kind,
-		&x.PlanPending, &x.HasPlan)
+		&x.PlanPending, &x.HasPlan, &x.DebugService, &x.DebugEnv)
 	return x, err
 }
 

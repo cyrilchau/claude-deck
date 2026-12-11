@@ -86,7 +86,7 @@ func (s *Server) handleOpenCard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if b.Repo != "" && store.IsChatKey(card.Key) {
+	if b.Repo != "" && store.IsLocalKey(card.Key) {
 		repos, err := s.chatRepos(r.Context(), card.Key)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())

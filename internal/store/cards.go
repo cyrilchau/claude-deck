@@ -43,6 +43,8 @@ type Card struct {
 	Model          string    `json:"model"`
 	Effort         string    `json:"effort"`
 	Subtasks       []Subtask `json:"subtasks"`
+	DebugService   string    `json:"debugService,omitempty"`
+	DebugEnv       string    `json:"debugEnv,omitempty"`
 	CreatedAt      string    `json:"createdAt"`
 	ModifiedAt     string    `json:"modifiedAt"`
 }
@@ -80,10 +82,12 @@ func (s *Store) GetCard(ctx context.Context, key string) (*Card, error) {
 	var subs string
 	err := s.DB.QueryRowContext(ctx, `
 SELECT key, summary, status, status_category, issue_type, project, url, updated_at,
-       account_id, workspace_id, base_branch, branch, repos, extra_info, card_dir, created_at, modified_at, isolate, subtasks, permission_mode, model, effort
+       account_id, workspace_id, base_branch, branch, repos, extra_info, card_dir, created_at, modified_at, isolate, subtasks, permission_mode, model, effort,
+       debug_service, debug_env
 FROM cards WHERE key = ?`, key).Scan(
 		&ns[0], &ns[1], &ns[2], &ns[3], &ns[4], &ns[5], &ns[6], &ns[7],
-		&ns[8], &ns[9], &ns[10], &ns[11], &ns[12], &ns[13], &ns[14], &ns[15], &ns[16], &c.Isolate, &subs, &c.PermissionMode, &c.Model, &c.Effort)
+		&ns[8], &ns[9], &ns[10], &ns[11], &ns[12], &ns[13], &ns[14], &ns[15], &ns[16], &c.Isolate, &subs, &c.PermissionMode, &c.Model, &c.Effort,
+		&c.DebugService, &c.DebugEnv)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

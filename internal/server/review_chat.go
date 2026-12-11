@@ -212,7 +212,7 @@ func (s *Server) rootBranchOf(ctx context.Context, dir string) string {
 		return "master"
 	}
 	key, _, _ := strings.Cut(rel, string(filepath.Separator))
-	if !jira.ValidKey(key) || store.IsChatKey(key) {
+	if !jira.ValidKey(key) || store.IsLocalKey(key) {
 		return "master"
 	}
 	card, err := s.Store.GetCard(ctx, key)

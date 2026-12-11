@@ -20,7 +20,7 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid key")
 		return
 	}
-	if store.IsChatKey(key) {
+	if store.IsLocalKey(key) {
 		s.handleLocalCard(w, r, key)
 		return
 	}
@@ -51,7 +51,7 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLocalCard(w http.ResponseWriter, r *http.Request, key string) {
 	s.writeCard(w, r, key, func(card *store.Card) map[string]any {
 		return map[string]any{
-			"key": card.Key, "summary": card.Summary, "status": "Chat", "statusCategory": card.StatusCategory, "type": "Chat",
+			"key": card.Key, "summary": card.Summary, "status": card.IssueType, "statusCategory": card.StatusCategory, "type": card.IssueType,
 			"url": "", "description": "", "subtasks": card.Subtasks,
 		}
 	})

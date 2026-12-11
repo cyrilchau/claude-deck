@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"os"
@@ -258,6 +259,8 @@ type composed struct {
 	command   string
 	iso       *isolation.Spec // set when the card runs in worktrees
 	cardDir   string
+	env       map[string]string // extra session environment, written into the launch script
+	secrets   map[string]string // debug credentials, kept out of the launch script
 }
 
 var errWorkspaceRemoved = errors.New("workspace removed from claude-deck")
@@ -279,7 +282,10 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	if cs.WorkspaceID != "" && !c.wsOK {
 		return nil, fmt.Errorf("%w: %s, pick another workspace", errWorkspaceRemoved, cs.WorkspaceID)
 	}
-	if store.IsChatKey(key) {
+	if store.IsDebugKey(key) {
+		return c, s.composeDebug(card, c, sessionID)
+	}
+	if store.IsLocalKey(key) {
 		c.cwd, c.prompt = c.ws.Path, strings.TrimSpace(cs.ExtraInfo)
 		name := card.Summary
 		if unnamedChat(key, cs.WorkspaceID, name) {
@@ -358,7 +364,8 @@ func (s *Server) handlePreview(w http.ResponseWriter, r *http.Request) {
 }
 
 // launch (re)starts the card's tmux session running argv; restart kills a live one first. The caller holds launchMu.
-func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.Account, cwd string, argv []string, restart bool) (string, int, error) {
+func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.Account, cwd string, argv []string, restart bool,
+	extraEnv, secrets map[string]string) (string, int, error) {
 	// Checked before a restart kills anything, so a denied launch leaves the running session alone.
 	if err := s.Tmux.EnsureServer(ctx); err != nil {
 		return "", http.StatusServiceUnavailable, err
@@ -394,11 +401,14 @@ func (s *Server) launch(ctx context.Context, key, scriptID string, acct config.A
 	if acct.ConfigDir != "" {
 		env["CLAUDE_CONFIG_DIR"] = acct.ConfigDir
 	}
-	script, err := tmux.WriteScript(s.Config.DataDir, key, scriptID, env, cwd, argv)
+	maps.Copy(env, extraEnv)
+	script, err := tmux.WriteScriptSecrets(s.Config.DataDir, key, scriptID, env, secrets, cwd, argv)
 	if err != nil {
 		return "", http.StatusInternalServerError, err
 	}
 	if err := s.Tmux.Start(ctx, name, cwd, script); err != nil {
+		// The script never ran, so it did not delete its secrets file.
+		os.Remove(strings.TrimSuffix(script, ".sh") + ".env")
 		return "", http.StatusInternalServerError, err
 	}
 	return name, 0, nil
@@ -436,7 +446,7 @@ func (s *Server) handleExecute(w http.ResponseWriter, r *http.Request) {
 
 // startWork moves a Todo ticket to Developing once its session runs; a failure is returned for the UI, not fatal.
 func (s *Server) startWork(ctx context.Context, key string) string {
-	if store.IsChatKey(key) {
+	if store.IsLocalKey(key) {
 		return ""
 	}
 	card, err := s.Store.GetCard(ctx, key)
@@ -460,6 +470,9 @@ func (s *Server) execute(ctx context.Context, key string, restart bool) (string,
 	if errors.Is(err, errWorkspaceRemoved) {
 		return "", http.StatusBadRequest, err
 	}
+	if errors.Is(err, errDebugSetup) {
+		return "", http.StatusConflict, err
+	}
 	if err != nil {
 		return "", http.StatusInternalServerError, err
 	}
@@ -476,7 +489,7 @@ func (s *Server) execute(ctx context.Context, key string, restart bool) (string,
 			return "", status, err
 		}
 	}
-	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv, restart)
+	name, status, err := s.launch(ctx, key, id, c.account, c.cwd, c.argv, restart, c.env, c.secrets)
 	if err != nil {
 		return "", status, err
 	}
