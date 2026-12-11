@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
 import { StatePill } from '../../components/StatePill'
 import { permissionModeLabel } from '../../lib/permissionMode'
-import { planHref, reviewHref } from '../../lib/route'
+import { planHref, reportHref, reviewHref } from '../../lib/route'
 import { StartAgainDialog } from '../sessions/StartAgainDialog'
 import { SessionTail } from './SessionTail'
 import type { TermState } from './Terminal'
@@ -90,6 +90,12 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
           >
             <Icon name="file" size={14} />
             Plan
+          </a>
+        )}
+        {cardKey.startsWith('DEBUG-') && (
+          <a className="term-btn" href={reportHref(cardKey)} title="Read the debug report">
+            <Icon name="bug" size={14} />
+            Report
           </a>
         )}
         {!inDrawer && (
@@ -185,7 +191,7 @@ export function TerminalPane({ cardKey, session, onExecute, inDrawer = false }: 
       {startAgain && (
         <StartAgainDialog
           cardKey={cardKey}
-          chat={cardKey.startsWith('CHAT-')}
+          chat={cardKey.startsWith('CHAT-') || cardKey.startsWith('DEBUG-')}
           onClose={() => setStartAgain(false)}
           onStarted={() => setGen((g) => g + 1)}
         />

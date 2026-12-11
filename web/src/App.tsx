@@ -15,10 +15,12 @@ import { CardPanel } from './features/card/CardPanel'
 import { ReviewView } from './features/review/ReviewView'
 import { useStored } from './features/review/store'
 import { SessionsView } from './features/sessions/SessionsView'
-import { useCardRoute, usePlanRoute, useReviewRoute, useView } from './lib/route'
+import { useCardRoute, usePlanRoute, useReportRoute, useReviewRoute, useView } from './lib/route'
 
 // The plan view carries the markdown renderer; load it only when a plan is opened.
 const PlanView = lazy(() => import('./features/plan/PlanView').then((m) => ({ default: m.PlanView })))
+const ReportView = lazy(() => import('./features/debug/DebugViews').then((m) => ({ default: m.ReportView })))
+const PatternsView = lazy(() => import('./features/debug/DebugViews').then((m) => ({ default: m.PatternsView })))
 
 const setupReasons = new Set(['no jira url', 'no token', 'token rejected'])
 
@@ -31,6 +33,7 @@ export default function App() {
   const view = useView()
   const reviewKey = useReviewRoute()
   const planKey = usePlanRoute()
+  const reportKey = useReportRoute()
   const [sideHidden, setSideHidden] = useStored('deck.sidebar.hidden', false)
   const [query, setQuery] = useState('')
   const [savedSprint, setSavedSprint] = useState(loadSprintFilter)
@@ -96,6 +99,20 @@ export default function App() {
       <main className="main">
         {view === 'sessions' ? (
           <SessionsView />
+        ) : view === 'report' ? (
+          reportKey ? (
+            <Suspense fallback={null}>
+              <ReportView key={reportKey} cardKey={reportKey} />
+            </Suspense>
+          ) : (
+            <p className="stopped">
+              Invalid card key in the report link. <a href="#/">Back to the board</a>
+            </p>
+          )
+        ) : view === 'patterns' ? (
+          <Suspense fallback={null}>
+            <PatternsView />
+          </Suspense>
         ) : view === 'plan' ? (
           planKey ? (
             <Suspense fallback={null}>

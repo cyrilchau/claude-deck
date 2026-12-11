@@ -11,6 +11,7 @@ import { selectSession, sessionsHref, useSessionRoute, useWorkspaceRoute } from 
 import { relAge } from '../../lib/time'
 import { workspaceColor } from '../../lib/workspace'
 import { NewChatDialog } from '../chat/NewChatDialog'
+import { NewDebugDialog } from '../debug/NewDebugDialog'
 import { TerminalPane } from '../terminal/TerminalPane'
 import { DeleteSessionsDialog } from './DeleteSessionsDialog'
 import { StartAgainDialog } from './StartAgainDialog'
@@ -29,7 +30,7 @@ function latestPerCard(list: SessionRow[]): SessionRow[] {
   return [...byCard.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt))
 }
 
-const label = (s: SessionRow) => (s.kind === 'chat' ? s.summary || s.cardKey : s.cardKey)
+const label = (s: SessionRow) => (s.kind !== 'ticket' ? s.summary || s.cardKey : s.cardKey)
 
 const dot = (s: SessionRow) => (s.status === 'waiting' ? 'var(--waiting-dot)' : 'var(--running)')
 
@@ -97,7 +98,7 @@ function Row({ s, on, showWorkspace, onSelect }: {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [startAgain, setStartAgain] = useState(false)
-  const chat = s.kind === 'chat'
+  const chat = s.kind !== 'ticket'
   const line = stateLine(s)
   const resume = async (e: MouseEvent) => {
     e.stopPropagation()
@@ -183,10 +184,20 @@ function Row({ s, on, showWorkspace, onSelect }: {
     >
       {chat ? (
         <span className="chat-tags">
-          <Tag>
-            <Icon name="chat" size={12} />
-            Chat
-          </Tag>
+          {s.kind === 'debug' ? (
+            <>
+              <Tag>
+                <Icon name="bug" size={12} />
+                Debug
+              </Tag>
+              {s.debugEnv && <span className={s.debugEnv === 'prod' ? 'tag prod' : 'tag'}>{s.debugEnv}</span>}
+            </>
+          ) : (
+            <Tag>
+              <Icon name="chat" size={12} />
+              Chat
+            </Tag>
+          )}
           {showWorkspace && s.workspaceId && <Tag>{s.workspaceId}</Tag>}
         </span>
       ) : (
@@ -274,6 +285,8 @@ export function SessionsView() {
   const setSelected = (key: string) => selectSession(key, wsId)
   const [mode, setMode] = useState<Mode>('tabs')
   const [newChat, setNewChat] = useState(false)
+  const [newDebug, setNewDebug] = useState(false)
+  const debugOn = (cfg?.debug.services.length ?? 0) > 0
 
   const rows = latestPerCard(sessions.data ?? []).filter((s) => !wsId || s.workspaceId === wsId)
   const waiting = rows.filter((s) => s.status === 'waiting')
@@ -300,7 +313,14 @@ export function SessionsView() {
             <Icon name="plus" />
             New chat
           </button>
+          {debugOn && !wsId && (
+            <button className="btn new-chat" onClick={() => setNewDebug(true)}>
+              <Icon name="bug" />
+              New debug
+            </button>
+          )}
           {newChat && <NewChatDialog workspace={wsId} onClose={() => setNewChat(false)} />}
+          {newDebug && <NewDebugDialog onClose={() => setNewDebug(false)} />}
         </div>
         {sessions.error && <div className="sess-group err">{sessions.error.message}</div>}
         {wsId && (

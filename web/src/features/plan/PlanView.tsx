@@ -14,7 +14,8 @@ import { buildPlanMessage, newComment, planHash, quoteOf, type PlanComment } fro
 export function PlanView({ cardKey }: { cardKey: string }) {
   const plan = usePlan(cardKey)
   const doc = plan.data
-  const back = doc?.kind === 'chat' ? sessionHref(cardKey) : cardHref(cardKey)
+  const local = doc && doc.kind !== 'ticket'
+  const back = local ? sessionHref(cardKey) : cardHref(cardKey)
   const missing = plan.error instanceof ApiError && plan.error.status === 404
 
   return (
@@ -22,7 +23,7 @@ export function PlanView({ cardKey }: { cardKey: string }) {
       <div className="bar">
         <a className="btn" href={back}>
           <Icon name="back" size={14} />
-          {doc?.kind === 'chat' ? 'Back to chat' : 'Back to card'}
+          {local ? 'Back to session' : 'Back to card'}
         </a>
         <h1 className="rv-title">
           {cardKey}

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useConfig, useSessions } from '../api/queries'
 import { NewChatDialog } from '../features/chat/NewChatDialog'
+import { NewDebugDialog } from '../features/debug/NewDebugDialog'
 import { AddWorkspaceDialog } from '../features/workspaces/AddWorkspaceDialog'
 import { WorkspaceRow } from '../features/workspaces/WorkspaceRow'
 import type { Auth } from '../api/types'
-import { sessionsHref, useWorkspaceRoute, type View } from '../lib/route'
+import { patternsHref, sessionsHref, useWorkspaceRoute, type View } from '../lib/route'
 import { noHooksHint, workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
 import { StopDeck } from './StopDeck'
@@ -38,7 +39,9 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
   const wsView = useWorkspaceRoute()?.id ?? null
   const [newChat, setNewChat] = useState(false)
   const [addWs, setAddWs] = useState(false)
+  const [newDebug, setNewDebug] = useState(false)
   const chatDialog = newChat && <NewChatDialog workspace={wsView} onClose={() => setNewChat(false)} />
+  const debugOn = (cfg?.debug.services.length ?? 0) > 0
 
   if (hidden) {
     const sessionsTitle = waiting > 0 ? `Sessions: ${waiting} need you` : 'Sessions'
@@ -87,7 +90,20 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
           <Icon name="plus" size={14} />
           New chat
         </button>
+        {debugOn && (
+          <>
+            <button className="item sub" onClick={() => setNewDebug(true)}>
+              <Icon name="bug" size={14} />
+              New debug
+            </button>
+            <a href={patternsHref()} className={view === 'patterns' ? 'sub on' : 'sub'}>
+              <Icon name="file" size={14} />
+              Debug patterns
+            </a>
+          </>
+        )}
         {chatDialog}
+        {newDebug && <NewDebugDialog onClose={() => setNewDebug(false)} />}
       </nav>
       {cfg && (
         <>

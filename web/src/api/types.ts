@@ -27,15 +27,19 @@ export interface PlanDoc {
   /** The approval dialog is open, so feedback can be sent. */
   pending: boolean
   summary: string
-  kind: 'chat' | 'ticket'
+  kind: SessionKind
 }
+
+/** `chat` and `debug` are local cards (`CHAT-<n>`, `DEBUG-<n>`) that never reach Jira. */
+export type SessionKind = 'chat' | 'debug' | 'ticket'
 
 /** Full session row from `GET /api/sessions`, execute, resume and stop. */
 export interface SessionRow extends Session {
   cardKey: string
   summary: string
-  /** `chat` for a ticket-free chat (local `CHAT-<n>` card). */
-  kind: 'chat' | 'ticket'
+  kind: SessionKind
+  debugService?: string
+  debugEnv?: DebugEnv
   tmuxName: string
   cwd: string
   lastEventAt: string
@@ -208,6 +212,45 @@ export interface DeckConfig {
   accounts: Account[]
   workspaces: Workspace[]
   defaultAccount: string
+  debug: DebugConfig
+}
+
+export type DebugEnv = 'test' | 'prod'
+
+export interface DebugService {
+  id: string
+  cluster: string
+  workspace: string
+}
+
+/** Debug mode settings; no services means it is off. Profiles hold variable names only. */
+export interface DebugConfig {
+  services: DebugService[]
+  envs: DebugEnv[]
+  envFile: string
+  /** `<cluster>/<env>` → variable names after the prefix is stripped. */
+  profiles: Record<string, string[]>
+  error?: string
+}
+
+/** `GET /api/debugs/{key}/report`. */
+export interface DebugReport {
+  key: string
+  path: string
+  exists: boolean
+  markdown: string
+  modifiedAt?: string
+}
+
+export interface DebugPattern {
+  cluster: string
+  slug: string
+  title: string
+  services: string[] | null
+  symptoms: string[] | null
+  firstSeen: string
+  lastSeen: string
+  seenIn: string[] | null
 }
 
 export interface Project {

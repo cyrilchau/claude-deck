@@ -402,3 +402,21 @@ li>.pl-add{left:-52px}
 .pl-note{font-size:12px;margin:10px 0 0}
 .plan-tag{height:18px;font-size:11px;border-color:var(--waiting);color:var(--waiting)}
 .term-btn.plan-due{color:var(--waiting);border-color:var(--waiting)}
+/* Debug sessions, reports and patterns */
+.tag.prod{color:var(--danger);border-color:var(--danger)}
+.dbg-env button.on.prod{color:var(--danger)}
+.dbg-vars{margin:-6px 0 12px;font-size:12px;overflow-wrap:anywhere}
+.dialog p.dbg-vars{color:var(--text-3)}
+.dbg-md{padding-left:0}
+.dbg-list{display:flex;flex-direction:column;gap:2px}
+.dbg-filter{display:flex;flex-direction:column;gap:6px;padding:4px 4px 8px}
+.dbg-item{display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:var(--radius-sm);color:var(--text);text-decoration:none;min-width:0}
+.dbg-item:hover{background:var(--hover)} .dbg-item.on{background:var(--selected)}
+.dbg-item .t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbg-item .s{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dbg-item .chat-tags{display:flex;gap:4px;flex-wrap:wrap}
+.dbg-head{display:flex;align-items:flex-start;gap:8px;max-width:84ch;margin-bottom:8px}
+.dbg-head h2{margin:0 0 4px;font-size:16px;font-weight:600}
+.dbg-head p{margin:0;font-size:12px}
+.dbg-head .sp{flex:1}
+.dbg-edit{width:100%;max-width:84ch;min-height:60vh;font-size:12px;line-height:1.5}

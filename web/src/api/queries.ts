@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './client'
-import type { Auth, Board, CardDetail, DeckConfig, IssueType, PlanDoc, Preview, Project, Review, ReviewScope, Session, SessionRow, SessionTail, Transition, Worktrees } from './types'
+import type { Auth, Board, CardDetail, DebugPattern, DebugReport, DeckConfig, IssueType, PlanDoc, Preview, Project, Review, ReviewScope, Session, SessionRow, SessionTail, Transition, Worktrees } from './types'
 
 export function useAuth() {
   return useQuery({ queryKey: ['auth'], queryFn: () => api<Auth>('/api/auth') })
@@ -144,6 +144,30 @@ export function useReview(key: string, scope: ReviewScope) {
     queryKey: ['review', key, scope],
     queryFn: () => api<Review>(`/api/cards/${encodeURIComponent(key)}/review?scope=${scope}`),
     refetchOnWindowFocus: false,
+  })
+}
+
+export function useDebugReport(key: string) {
+  return useQuery({
+    queryKey: ['debug-report', key],
+    queryFn: () => api<DebugReport>(`/api/debugs/${encodeURIComponent(key)}/report`),
+    refetchOnWindowFocus: true,
+  })
+}
+
+export function usePatterns() {
+  return useQuery({
+    queryKey: ['patterns'],
+    queryFn: () => api<{ patterns: DebugPattern[]; clusters: string[] }>('/api/debug/patterns'),
+  })
+}
+
+export function usePattern(cluster: string, slug: string) {
+  return useQuery({
+    queryKey: ['pattern', cluster, slug],
+    queryFn: () =>
+      api<{ pattern: DebugPattern; markdown: string }>(`/api/debug/patterns/${encodeURIComponent(cluster)}/${encodeURIComponent(slug)}`),
+    retry: false,
   })
 }
 

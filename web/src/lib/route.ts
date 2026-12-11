@@ -10,12 +10,14 @@ function subscribe(cb: () => void) {
 
 const useHash = () => useSyncExternalStore(subscribe, () => window.location.hash)
 
-export type View = 'board' | 'sessions' | 'review' | 'plan'
+export type View = 'board' | 'sessions' | 'review' | 'plan' | 'report' | 'patterns'
 
 export function useView(): View {
   const hash = useHash()
   if (/^#\/(sessions|workspaces)(\/|$)/.test(hash)) return 'sessions'
   if (/^#\/plan\//.test(hash)) return 'plan'
+  if (/^#\/debug\/[^/]+\/report$/.test(hash)) return 'report'
+  if (/^#\/patterns(\/|$)/.test(hash)) return 'patterns'
   return /^#\/review\//.test(hash) ? 'review' : 'board'
 }
 
@@ -76,4 +78,25 @@ export function usePlanRoute(): string | null {
   const m = /^#\/plan\/([^/]+)$/.exec(useHash())
   const key = m?.[1] ? decodeURIComponent(m[1]) : ''
   return keyRE.test(key) ? key : null
+}
+
+export const reportHref = (key: string) => `#/debug/${key}/report`
+
+/** Returns the card key from `#/debug/<KEY>/report`, or null. */
+export function useReportRoute(): string | null {
+  const m = /^#\/debug\/([^/]+)\/report$/.exec(useHash())
+  const key = m?.[1] ? decodeURIComponent(m[1]) : ''
+  return keyRE.test(key) ? key : null
+}
+
+const slugRE = /^[a-z0-9][a-z0-9-]{0,80}$/
+
+export const patternsHref = (cluster?: string, slug?: string) => (cluster && slug ? `#/patterns/${cluster}/${slug}` : '#/patterns')
+
+/** Returns the pattern selected at `#/patterns/<cluster>/<slug>`, or null. */
+export function usePatternRoute(): { cluster: string; slug: string } | null {
+  const m = /^#\/patterns\/([^/]+)\/([^/]+)$/.exec(useHash())
+  const cluster = m?.[1] ? decodeURIComponent(m[1]) : ''
+  const slug = m?.[2] ? decodeURIComponent(m[2]) : ''
+  return cluster && slugRE.test(slug) ? { cluster, slug } : null
 }
