@@ -121,12 +121,25 @@ func walk(ctx context.Context, dir, rel string, depth int, branches bool, out *[
 func defaultBranch(ctx context.Context, repo string) string {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, "git", "-C", repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").Output()
-	b := strings.TrimPrefix(strings.TrimSpace(string(out)), "origin/")
-	if err != nil || b == "" {
-		return "master"
+	exists := func(name string) bool {
+		for _, ref := range []string{"refs/remotes/origin/" + name, "refs/heads/" + name} {
+			if exec.CommandContext(ctx, "git", "-C", repo, "show-ref", "--verify", "--quiet", ref).Run() == nil {
+				return true
+			}
+		}
+		return false
 	}
-	return b
+	// A clone keeps origin/HEAD from when it was made, so it can name a branch the remote has since dropped.
+	out, err := exec.CommandContext(ctx, "git", "-C", repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").Output()
+	if b := strings.TrimPrefix(strings.TrimSpace(string(out)), "origin/"); err == nil && b != "" && exists(b) {
+		return b
+	}
+	for _, b := range []string{"master", "main"} {
+		if exists(b) {
+			return b
+		}
+	}
+	return "master"
 }
 
 func isDir(p string) bool {

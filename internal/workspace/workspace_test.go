@@ -115,15 +115,25 @@ func TestDefaultBranchFromOrigin(t *testing.T) {
 		t.Skip("needs git")
 	}
 	dir := t.TempDir()
-	for _, args := range [][]string{
-		{"init", "-q"},
-		{"symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"},
-	} {
-		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
+	run("init", "-q", "-b", "master")
+	run("commit", "-q", "--allow-empty", "-m", "init")
+	run("update-ref", "refs/remotes/origin/main", "HEAD")
+	run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
 	if got := defaultBranch(context.Background(), dir); got != "main" {
 		t.Fatalf("got %q", got)
+	}
+
+	// origin/HEAD left pointing at a branch the remote dropped.
+	run("update-ref", "-d", "refs/remotes/origin/main")
+	if got := defaultBranch(context.Background(), dir); got != "master" {
+		t.Fatalf("stale origin/HEAD got %q", got)
 	}
 }
