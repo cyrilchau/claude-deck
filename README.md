@@ -76,6 +76,7 @@ Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's acco
 - Code review per card (`#/review/<KEY>`, "Review changes" in the card panel or "Review" in the terminal toolbar): each selected repo's ticket branch against its base, committed plus uncommitted and untracked changes when the branch is checked out; file list with "Viewed" marks, unified diffs, line comments kept in the browser, and "Send to Claude" pasting them into the live session.
 - Open a card (its card dir, workspace or a repo's worktree) or a workspace in VS Code or a terminal (iTerm when installed, else Terminal).
 - Chat sessions without a ticket: "New chat" starts Claude in a workspace (preselected while you view one), optionally with a first message; a chat left unnamed takes the title Claude gives the conversation; rename or delete chats from the Sessions view.
+- Debug sessions: "New debug" picks a service and Test/Prod; the deck exports only that profile's credentials from `debug.env` (chmod 600, never written into the launch script) and starts Claude with the `debug.skill` prefix; the session's report shows under **Report**, and the bug patterns it saves (after you agree) are listed, edited and deleted on the **Debug patterns** page. See SPEC §7.8.
 - Configuration in `config.json`.
 - Workspaces managed from the sidebar: `+` adds one (path suggestions, repo preview, ID, branch template); a row's … menu edits the template or removes it.
 
@@ -85,7 +86,8 @@ Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's acco
 - Data dir: `~/Library/Application Support/claude-deck/` (`config.json`, `deck.db`); override with `CLAUDE_DECK_DATA_DIR`.
 - Log: `~/Library/Logs/claude-deck.log` (both `open` and the LaunchAgent append here).
 - Cards dir: `cardsDir` in `config.json` (per-card worktrees), default `~/claude-deck/cards`.
-- `config.json` keys: `port` (default 7777), `jira` (`baseUrl`, `keychainService`, `jql`), `accounts` and `defaultAccount` (optional), `workspaces` (`id`, `path`, `branchTemplate`), `cardsDir`, `notify`, `savvyFlow` (optional).
+- `config.json` keys: `port` (default 7777), `jira` (`baseUrl`, `keychainService`, `jql`), `accounts` and `defaultAccount` (optional), `workspaces` (`id`, `path`, `branchTemplate`), `cardsDir`, `notify`, `savvyFlow` (optional), `debug` (`envFile`, `skill`, `services: [{id, cluster, workspace}]`; optional).
+- Debug files: `debug.env` (credentials, `chmod 600`, variables `<CLUSTER>_<ENV>_<NAME>`) and `debug/` (`reports/`, `patterns/`) in the data dir.
 
 ## Development
 

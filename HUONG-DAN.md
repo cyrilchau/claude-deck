@@ -134,6 +134,40 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 
 **New chat** (trong sidebar hoặc màn Sessions) mở Claude trong một workspace, có thể kèm tin nhắn đầu. Đang xem một workspace thì workspace đó được chọn sẵn. Để trống tên thì chat tạm mang tên `<workspace> chat <n>`, rồi tự đổi sang tiêu đề Claude đặt cho cuộc trò chuyện sau lượt trả lời đầu tiên. Tên bạn tự đặt (lúc tạo hoặc bằng Rename) thì không bị đổi. Chat đổi tên hoặc xoá được trong màn Sessions.
 
+### Debug mode
+
+**New debug** (sidebar hoặc màn Sessions) mở một phiên dò bug `DEBUG-<n>`: chọn service, môi trường **Test/Prod**, mô tả bug (kèm mã Jira nếu có). Deck chỉ nạp credential của đúng profile đó từ `debug.env` rồi chạy Claude với skill `/ghn-debug`: Claude đọc pattern cũ trước, rồi log (Grafana cho cụm aligno; O2 cho online prod, Kibana cho online test), rồi query DB chỉ đọc. Trên prod, Claude không ghi gì; lệnh sửa data được đưa cho bạn chạy.
+
+Cuối phiên, report nằm ở nút **Report** trên thanh terminal. Claude đề xuất pattern mới (hoặc cập nhật pattern cũ) và chỉ ghi khi bạn đồng ý; trang **Debug patterns** trong sidebar để xem, sửa, xoá.
+
+Thiết lập một lần:
+
+1. Thêm mục `debug` vào `config.json` rồi khởi động lại deck:
+   ```json
+   "debug": {
+     "skill": "/ghn-debug",
+     "services": [
+       {"id": "aligno", "cluster": "aligno", "workspace": "aligno"},
+       {"id": "hrm", "cluster": "online", "workspace": "hrm"},
+       {"id": "candidate", "cluster": "online", "workspace": "candidate"},
+       {"id": "eform", "cluster": "online", "workspace": "hrm"}
+     ]
+   }
+   ```
+2. Tạo `~/Library/Application Support/claude-deck/debug.env` và `chmod 600` nó (quyền khác thì deck từ chối). Mỗi dòng `<CỤM>_<ENV>_<TÊN>=giá trị`; phiên chỉ nhận biến của profile mình, bỏ tiền tố:
+   ```
+   ALIGNO_TEST_PG_URI=postgres://...         # nên dùng user read-only
+   ALIGNO_PROD_PG_URI=postgres://...         # replica / read-only
+   ONLINE_TEST_HRM_MONGO_URI=mongodb://...
+   ONLINE_TEST_KIBANA_USER=...
+   ONLINE_TEST_KIBANA_PASSWORD=...
+   ONLINE_PROD_HRM_MONGO_URI=mongodb://...
+   ONLINE_PROD_O2_USER=...
+   ONLINE_PROD_O2_PASSWORD=...
+   ```
+3. Grafana (cụm aligno) vẫn dùng Keychain như skill `ghn-grafana-logs`.
+4. Chạy `~/.claude/bin/sync-claude-accounts.sh` để các account thấy skill `ghn-debug` và `ghn-online-logs`.
+
 ### Thông báo
 
 Deck hiện thông báo macOS khi một phiên chuyển sang chờ bạn. Muốn tắt, đặt `"notify": false` trong `config.json`.
@@ -147,6 +181,8 @@ Deck hiện thông báo macOS khi một phiên chuyển sang chờ bạn. Muốn
 | Log | `~/Library/Logs/claude-deck.log` |
 | Worktree của thẻ | `cardsDir`, mặc định `~/claude-deck/cards/<KEY>/` |
 | File tham khảo của thẻ | `<workspace>/tasks/<KEY>/context/` |
+| Credential debug | `~/Library/Application Support/claude-deck/debug.env` (chmod 600) |
+| Report và pattern debug | `~/Library/Application Support/claude-deck/debug/` |
 
 Các khoá trong `config.json`:
 - `port`: mặc định 7777.
@@ -155,6 +191,7 @@ Các khoá trong `config.json`:
 - `workspaces`: nên sửa từ sidebar.
 - `cardsDir`, `notify`.
 - `savvyFlow`: tuỳ chọn, xem mục 5.
+- `debug`: tuỳ chọn, xem mục Debug mode.
 
 Sửa `config.json` bằng tay xong thì khởi động lại deck để áp dụng. Workspace thêm từ sidebar và profile mới được tự nhận thì không cần khởi động lại.
 

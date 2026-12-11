@@ -97,4 +97,8 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/review_test.go` — review route, send to a `cat` pane, open endpoints argv
 - `internal/server/routes_plan.go` — `GET /api/cards/{key}/plan`, `POST /api/cards/{key}/plan/feedback` (Escape, then bracketed paste); `plan_test.go`
 - `web/src/features/plan/` — PlanView (`#/plan/<KEY>`: plan lines with line comments, Feedback panel), plan.ts (line kinds, plan hash, message builder)
+- `internal/debug/` — debug sessions: `envfile.go` (`debug.env` parse, permission check, profile filter + prefix strip), `debug.go` (prompt, session env, dirs), `patterns.go` (pattern frontmatter, list, write/delete, `INDEX.md`)
+- `internal/server/routes_debug.go` — `POST /api/debugs`, report and pattern routes, debug compose/resume, `debug` part of `GET /api/config`; `debug_test.go`
+- `internal/store/migrations/0010_debug.sql` — `cards.debug_service`, `cards.debug_env`
+- `web/src/features/debug/` — NewDebugDialog, DebugViews (ReportView `#/debug/<KEY>/report`, PatternsView `#/patterns`, lazy-loaded)
 - `web/src/features/review/` — ReviewView (`#/review/<KEY>`: header, repo tabs, file list, Review panel), FileDiff (unified diff, line comments), patch.ts (patch parser), store.ts (localStorage comments/viewed, message builder)
