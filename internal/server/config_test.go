@@ -82,19 +82,14 @@ func TestSavvyFlowPrefix(t *testing.T) {
 	}
 	off, on := false, true
 	for _, c := range []struct {
-		name      string
-		installed bool
-		force     *bool
-		want      bool
+		name  string
+		force *bool
+		want  bool
 	}{
-		{"installed", true, nil, true},
-		{"installed but off", true, &off, false},
-		{"not installed", false, nil, false},
-		{"not installed but on", false, &on, true},
+		{"unset", nil, false},
+		{"off", &off, false},
+		{"on", &on, true},
 	} {
-		if !c.installed {
-			os.Remove(filepath.Join(f.cfgDir, "plugins", "installed_plugins.json"))
-		}
 		f.s.Config.SavvyFlow = c.force
 		if got := strings.Contains(command(), "/savvy-flow:savvy-flow "); got != c.want {
 			t.Fatalf("%s: prefix = %v, want %v", c.name, got, c.want)

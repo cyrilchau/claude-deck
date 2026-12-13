@@ -122,7 +122,7 @@ func permissionArgs(mode string) []string {
 	return []string{"--permission-mode", mode}
 }
 
-// SavvyFlow is the skill a ticket prompt starts with when the account has the savvy-flow plugin.
+// SavvyFlow is the skill a ticket prompt starts with when config.json sets savvyFlow.
 const SavvyFlow = "/savvy-flow:savvy-flow"
 
 type Launch struct {

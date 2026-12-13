@@ -56,7 +56,7 @@ Until steps 3 and 4 are done the deck shows a **Connect Jira** screen with the m
 
 ## savvy-flow (optional)
 
-Execute starts ticket prompts with `/savvy-flow:savvy-flow` when the card's account has the savvy-flow plugin installed, and sends the plain prompt otherwise. Set `"savvyFlow": true` or `false` in `config.json` to force it. The prompt preview shows the exact command.
+Execute sends the plain prompt. Set `"savvyFlow": true` in `config.json` to start ticket prompts with `/savvy-flow:savvy-flow` instead (the account needs the savvy-flow plugin). The prompt preview shows the exact command.
 
 ## Features
 

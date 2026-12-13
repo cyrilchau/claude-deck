@@ -44,7 +44,6 @@ func newFixture(t *testing.T, withTmux bool) *fixture {
 	os.Symlink(real, filepath.Join(ws, "platforms", "svc"))
 	cfgDir := filepath.Join(tmp, "claude-cfg")
 	os.MkdirAll(filepath.Join(cfgDir, "plugins"), 0o755)
-	os.WriteFile(filepath.Join(cfgDir, "plugins", "installed_plugins.json"), []byte(`{"version":2,"plugins":{"savvy-flow@kit":[]}}`), 0o600)
 	st, err := store.Open(filepath.Join(tmp, "deck.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -256,7 +255,7 @@ func TestExecuteResumeStop(t *testing.T) {
 	writeTranscript(t, f.cfgDir, id)
 	args := readArgs(t, f, "--session-id")
 	if args[1] != id || args[3] != "DEMO-1 · Sửa lỗi it's" || args[4] != "--settings" || !strings.Contains(args[5], "autoMemoryDirectory") ||
-		!strings.HasPrefix(args[6], "/savvy-flow:savvy-flow https://j/browse/DEMO-1") {
+		args[6] != "https://j/browse/DEMO-1" {
 		t.Fatalf("args = %q", args)
 	}
 	if !strings.Contains(strings.Join(args, "\n"), "Extra context:\nit's $(echo no)") {

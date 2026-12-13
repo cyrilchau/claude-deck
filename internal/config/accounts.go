@@ -91,30 +91,7 @@ func (c *Config) discovered() []Account {
 	return out
 }
 
-// HasPlugin reports whether the account's Claude has installed plugin name from any marketplace.
-func (a Account) HasPlugin(home, name string) bool {
-	b, err := os.ReadFile(filepath.Join(a.Dir(home), "plugins", "installed_plugins.json"))
-	if err != nil {
-		return false
-	}
-	var reg struct {
-		Plugins map[string]json.RawMessage `json:"plugins"`
-	}
-	if json.Unmarshal(b, &reg) != nil {
-		return false
-	}
-	for k := range reg.Plugins {
-		if strings.HasPrefix(k, name+"@") {
-			return true
-		}
-	}
-	return false
-}
-
-// UseSavvyFlow reports whether ticket prompts for a start with the savvy-flow skill.
-func (c *Config) UseSavvyFlow(a Account) bool {
-	if c.SavvyFlow != nil {
-		return *c.SavvyFlow
-	}
-	return a.HasPlugin(c.Home, "savvy-flow")
+// UseSavvyFlow reports whether ticket prompts start with the savvy-flow skill: only when config.json opts in.
+func (c *Config) UseSavvyFlow() bool {
+	return c.SavvyFlow != nil && *c.SavvyFlow
 }

@@ -5,7 +5,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 ## 1. Goals
 
 - See every assigned, not-done Jira ticket on one board, grouped by Jira status.
-- From a card: pick account + workspace, add context (extra info, files, links), preview the prompt, and launch `claude` in one click (through `/savvy-flow:savvy-flow` when the account has that plugin).
+- From a card: pick account + workspace, add context (extra info, files, links), preview the prompt, and launch `claude` in one click (through `/savvy-flow:savvy-flow` when `savvyFlow` is on).
 - Type into that session from the board (xterm.js). Sessions survive a backend restart.
 - Know at a glance which sessions are Running / Waiting for you / Done, with a macOS notification when one starts waiting.
 - Create an adhoc Jira ticket from the board and launch it the same way.
@@ -62,7 +62,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 }
 ```
 
-`jira.baseUrl` must be set by hand (`https://<site>.atlassian.net`); while it is empty `/api/auth` answers `{ok: false, reason: "no jira url"}` without reading the Keychain and the UI shows the setup screen with that step. Accounts are discovered (§2 non-goals) and workspaces are added from the sidebar. An entry looks like `{ "id": "work", "label": "Work", "configDir": "~/.claude-work" }` and `{ "id": "api", "path": "~/code/api-workspace", "branchTemplate": "feature/<KEY>-<slug>" }`. Optional `"savvyFlow": true | false` forces the savvy-flow prefix (§7.2); unset, it follows whether the card's account has the plugin installed.
+`jira.baseUrl` must be set by hand (`https://<site>.atlassian.net`); while it is empty `/api/auth` answers `{ok: false, reason: "no jira url"}` without reading the Keychain and the UI shows the setup screen with that step. Accounts are discovered (§2 non-goals) and workspaces are added from the sidebar. An entry looks like `{ "id": "work", "label": "Work", "configDir": "~/.claude-work" }` and `{ "id": "api", "path": "~/code/api-workspace", "branchTemplate": "feature/<KEY>-<slug>" }`. Optional `"savvyFlow": true` adds the savvy-flow prefix (§7.2); unset or false, prompts go plain.
 
 `<slug>`: summary lower-cased, ASCII-folded (Vietnamese diacritics removed, `đ`→`d`), non-alphanumerics → `-`, trimmed, max 40 chars.
 
@@ -213,7 +213,7 @@ Knowledge:
 - tasks/<KEY>/context/<file>
 - <link>
 ```
-Empty sections are omitted. The launch argument is `"/savvy-flow:savvy-flow " + prompt` when `savvyFlow` is true, or unset and the account's `plugins/installed_plugins.json` lists a `savvy-flow@…` plugin; otherwise the prompt alone.
+Empty sections are omitted. The launch argument is `"/savvy-flow:savvy-flow " + prompt` when `savvyFlow` is true; otherwise the prompt alone.
 
 Permission mode: card settings carry `permissionMode` (`cards.permission_mode`, empty = no flag, so the account default applies; otherwise one of `acceptEdits`, `auto`, `bypassPermissions`, `manual`, `dontAsk`, `plan`, else 400). When set, launch adds `--permission-mode <mode>` after `-n` (and it shows in the preview command). Resume uses the card's current mode, so switching mode then resuming takes effect. `sessions.permission_mode` records the mode of the last (re)start, then follows the `permission_mode` every hook payload carries (Shift+Tab, plan approval; `default` reads as Ask before edits), so it changes at the next hook event; it is returned on session rows and badges. The card's saved mode does not follow it. UI: a Mode select above the branches offers Auto (default) = empty, Ask before edits = `manual`, Edit automatically = `acceptEdits`, Plan mode = `plan`, Bypass permissions = `bypassPermissions` (`auto` and `dontAsk` are API-only); Bypass shows a red warning and Execute asks to confirm. The terminal toolbar shows a muted chip with the session's current mode label when it is not the default.
 

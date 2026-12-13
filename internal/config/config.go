@@ -53,7 +53,7 @@ type Config struct {
 	CardsDir       string      `json:"cardsDir"`
 	DefaultAccount string      `json:"defaultAccount"`
 	Notify         bool        `json:"notify"`
-	// SavvyFlow forces the /savvy-flow prefix on (true) or off (false); unset follows whether the account has the plugin.
+	// SavvyFlow true starts ticket prompts with /savvy-flow; unset or false sends the plain prompt.
 	SavvyFlow *bool `json:"savvyFlow,omitempty"`
 	Debug     Debug `json:"debug"`
 

@@ -329,7 +329,7 @@ func (s *Server) compose(ctx context.Context, key, sessionID string) (*composed,
 	}
 	c.prompt = composer.Prompt(in)
 	skill := ""
-	if c.accountOK && s.Config.UseSavvyFlow(c.account) {
+	if c.accountOK && s.Config.UseSavvyFlow() {
 		skill = composer.SavvyFlow
 	}
 	c.argv = composer.LaunchArgs(composer.Launch{
