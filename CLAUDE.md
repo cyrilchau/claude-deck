@@ -32,6 +32,6 @@ Docs: `docs/SPEC.md` (scope, API, data model, UI design) · `docs/PLAN.md` (task
 
 - Branch: work on `main` locally; no Jira key for this repo.
 - Green command: `make check`.
-- Commit after each accepted task (`<area>: <what>`); never push.
+- Commit after each accepted task (`<area>: <what>`).
 - Jira writes happen only from a click in the UI: Execute (Todo → Developing) and Ready for test move the ticket directly; Move to… and New ticket ask for confirmation first; tests use a fake Jira.
 - Ship steps: none (local tool). `claude-deck install` (B6) is run by the user.
