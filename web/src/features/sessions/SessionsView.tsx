@@ -1,4 +1,4 @@
-import { Fragment, useState, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { useConfig, useSessions } from '../../api/queries'
@@ -295,6 +295,11 @@ export function SessionsView() {
   const live = [...waiting, ...running]
   const current = rows.find((s) => s.cardKey === selected) ?? live[0] ?? ended[0] ?? null
   const single = mode === 'tabs' || current?.status === 'done'
+  const currentKey = current?.cardKey
+  // Pin the fallback pick, or answering it moves it out of "Needs you" and the view jumps to the next waiting session.
+  useEffect(() => {
+    if (!selected && currentKey) selectSession(currentKey, wsId, true)
+  }, [selected, currentKey, wsId])
 
   return (
     <div className="sess">

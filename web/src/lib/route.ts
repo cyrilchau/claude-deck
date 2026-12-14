@@ -32,9 +32,11 @@ export function useSessionRoute(): string | null {
   return keyRE.test(key) ? key : null
 }
 
-/** Selects a session, staying in the workspace view when one is given. */
-export function selectSession(key: string, workspace?: string | null) {
-  window.location.hash = (workspace ? workspaceHref(workspace, key) : sessionHref(key)).slice(1)
+/** Selects a session, staying in the workspace view when one is given; `replace` rewrites the current history entry. */
+export function selectSession(key: string, workspace?: string | null, replace = false) {
+  const hash = workspace ? workspaceHref(workspace, key) : sessionHref(key)
+  if (replace) window.location.replace(hash)
+  else window.location.hash = hash.slice(1)
 }
 
 export const workspaceHref = (id: string, key?: string) => `#/workspaces/${id}${key ? `/${key}` : ''}`
