@@ -41,6 +41,8 @@ type Server struct {
 	Notify func(msg, title string)
 	// Shutdown cancels the serve context; nil disables POST /api/shutdown.
 	Shutdown func()
+	// Claude overrides the claude binary for headless calls (tests); empty looks it up on PATH.
+	Claude string
 
 	autoMu      sync.Mutex
 	autoChecked map[string]time.Time // last Done lookup per card, for auto-cleanup

@@ -79,25 +79,54 @@ type IssueType struct {
 
 // IssueTypes returns the non-subtask issue types creatable in project.
 func (c *Client) IssueTypes(ctx context.Context, project string) ([]IssueType, error) {
+	all, err := c.createMetaTypes(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+	out := []IssueType{}
+	for _, t := range all {
+		if !t.Subtask {
+			out = append(out, t.IssueType)
+		}
+	}
+	return out, nil
+}
+
+// SubtaskTypeID returns the id of the first sub-task issue type creatable in project.
+func (c *Client) SubtaskTypeID(ctx context.Context, project string) (string, error) {
+	all, err := c.createMetaTypes(ctx, project)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range all {
+		if t.Subtask {
+			return t.ID, nil
+		}
+	}
+	return "", fmt.Errorf("jira: project %s has no sub-task issue type", project)
+}
+
+type metaType struct {
+	IssueType
+	Subtask bool `json:"subtask"`
+}
+
+func (c *Client) createMetaTypes(ctx context.Context, project string) ([]metaType, error) {
 	if !ValidProjectKey(project) {
 		return nil, fmt.Errorf("jira: invalid project %q", project)
 	}
-	type it struct {
-		IssueType
-		Subtask bool `json:"subtask"`
-	}
 	var resp struct {
-		IssueTypes []it `json:"issueTypes"`
-		Values     []it `json:"values"`
+		IssueTypes []metaType `json:"issueTypes"`
+		Values     []metaType `json:"values"`
 	}
 	q := url.Values{"maxResults": {"100"}}
 	if err := c.get(ctx, "/rest/api/3/issue/createmeta/"+project+"/issuetypes", q, &resp); err != nil {
 		return nil, err
 	}
-	out := []IssueType{}
+	out := []metaType{}
 	for _, t := range append(resp.IssueTypes, resp.Values...) {
-		if !t.Subtask && ValidID(t.ID) {
-			out = append(out, t.IssueType)
+		if ValidID(t.ID) {
+			out = append(out, t)
 		}
 	}
 	return out, nil
@@ -132,12 +161,13 @@ type NewIssue struct {
 	Summary     string
 	Description string
 	AssigneeID  string
+	ParentKey   string // set for a sub-task
 }
 
 // CreateIssue creates an issue and returns its key.
 func (c *Client) CreateIssue(ctx context.Context, n NewIssue) (string, error) {
-	if !ValidProjectKey(n.Project) || !ValidID(n.IssueTypeID) {
-		return "", fmt.Errorf("jira: invalid project or issue type")
+	if !ValidProjectKey(n.Project) || !ValidID(n.IssueTypeID) || (n.ParentKey != "" && !ValidKey(n.ParentKey)) {
+		return "", fmt.Errorf("jira: invalid project, issue type or parent")
 	}
 	fields := map[string]any{
 		"project":   map[string]string{"key": n.Project},
@@ -146,6 +176,9 @@ func (c *Client) CreateIssue(ctx context.Context, n NewIssue) (string, error) {
 	}
 	if strings.TrimSpace(n.Description) != "" {
 		fields["description"] = TextToADF(n.Description)
+	}
+	if n.ParentKey != "" {
+		fields["parent"] = map[string]string{"key": n.ParentKey}
 	}
 	if n.AssigneeID != "" {
 		fields["assignee"] = map[string]string{"accountId": n.AssigneeID}

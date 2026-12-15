@@ -98,6 +98,7 @@ Muốn ép bật hoặc tắt, thêm `"savvyFlow": true` hoặc `"savvyFlow": fa
 - Sub-task gộp vào thẻ cha; epic không hiện.
 - **Needs you** ở trên cùng liệt kê mọi phiên đang chờ bạn: hỏi quyền, chờ duyệt plan, hoặc đã xong lượt.
 - **New ticket** tạo ticket Jira mới, có bước xác nhận.
+- **Split into sub-tasks** (tab Overview của thẻ ticket): Claude đọc ticket và đề xuất sub-task `[BE]` / `[FE]` / `[QE]` (phần lớn chia 2-3); sửa, bỏ hoặc thêm dòng, rồi xác nhận để tạo trên Jira. BE/FE giao cho bạn, QE để trống.
 
 ### Soạn và chạy (drawer của thẻ)
 

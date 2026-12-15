@@ -55,7 +55,9 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/sessions/StartAgainDialog.tsx` — confirm + `POST /api/cards/{key}/execute {restart: true}` (Sessions rows, terminal toolbar)
 - `web/src/features/sessions/DeleteSessionsDialog.tsx` — confirm + `DELETE /api/cards/{key}/sessions` (Sessions rows, drawer Session property)
 - `internal/server/end_test.go` — End session (`/exit`, kill fallback), Restart, Delete sessions
-- `internal/jira/write.go` — Jira writes and create-meta: projects, issue types, create issue (text → ADF), transitions; `ValidationError`
+- `internal/jira/write.go` — Jira writes and create-meta: projects, issue types, sub-task type, create issue (text → ADF, optional parent), transitions; `ValidationError`
+- `internal/server/routes_subtasks.go` — `POST /api/cards/{key}/subtasks/propose` (headless `claude -p`), `POST /api/cards/{key}/subtasks`; `subtasks_test.go`
+- `web/src/features/card/SplitSubtasks.tsx` — Split into sub-tasks dialog (proposal, editable rows, confirm)
 - `internal/server/routes_jira.go` — `/api/jira/projects`, `/api/jira/projects/{key}/issuetypes`, `POST /api/jira/issues`, `/api/cards/{key}/transitions`, `POST /api/cards/{key}/status` (moveCard; `move_test.go`)
 - `internal/launchd/` — `launchd.go` (plist, `install|uninstall|status`)
 - `web/src/features/adhoc/NewTicketDialog.tsx` — New ticket form, project picker, create confirm

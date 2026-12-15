@@ -50,5 +50,8 @@ One `savvy-reviewer` pass over the whole history; fix what is real.
 ## 10–13. Debug sessions
 SPEC §7.8: `DEBUG-<n>` local cards, `debug.env` profiles exported with the prefix stripped and kept out of the launch script, `--add-dir <data>/debug`, report and pattern files with their API; UI New debug, tags, Report view, Patterns page. The GHN knowledge (which cluster logs where) lives in the skills `ghn-debug` and `ghn-online-logs` under `~/.claude/skills`, outside this repo.
 
+## 14. Sub-tasks
+SPEC §7.4: "Split into sub-tasks" on a ticket card, Claude proposes `[BE]`/`[FE]`/`[QE]` rows from the ticket text, created in Jira after a confirm. Status: done.
+
 ## Defaults taken
 Extra hooks `UserPromptSubmit` + `PostToolUse` (card returns to Running after you answer); hook sends `X-Deck: $CLAUDE_DECK_CARD`; `Stop` = Waiting, Done = process ended; config in `config.json`, no settings page; "Move to…" in B4; launch scripts under `zsh -il`; `osascript` notifications; auto-cleanup only removes clean, pushed worktrees.

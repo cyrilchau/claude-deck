@@ -204,6 +204,8 @@ type Fields struct {
 	Updated     string          `json:"updated"`
 	Priority    *named          `json:"priority"`
 	Description json.RawMessage `json:"description"`
+	// Subtasks is every sub-task of the issue; only Issue() asks for it.
+	Subtasks []Parent `json:"subtasks"`
 }
 
 type Parent struct {
@@ -336,7 +338,7 @@ func (c *Client) Issue(ctx context.Context, key string) (*Issue, error) {
 		return nil, fmt.Errorf("jira: invalid key %q", key)
 	}
 	var is Issue
-	q := url.Values{"fields": {searchFields + ",description"}}
+	q := url.Values{"fields": {searchFields + ",description,subtasks"}}
 	if err := c.get(ctx, "/rest/api/3/issue/"+key, q, &is); err != nil {
 		return nil, err
 	}

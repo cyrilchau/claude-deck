@@ -102,3 +102,35 @@ func TestReadsProjectsTypesTransitions(t *testing.T) {
 		t.Fatalf("transitions = %+v, %v", tr, err)
 	}
 }
+
+func TestCreateSubtaskSendsParent(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		w.Write([]byte(`{"key":"DEMO-9"}`))
+	}))
+	defer srv.Close()
+	key, err := New(srv.URL, "e", "t").CreateIssue(context.Background(), NewIssue{Project: "DEMO", IssueTypeID: "10013", Summary: "[BE] x", ParentKey: "DEMO-1"})
+	if err != nil || key != "DEMO-9" {
+		t.Fatalf("create = %q, %v", key, err)
+	}
+	want := `{"fields":{"issuetype":{"id":"10013"},"parent":{"key":"DEMO-1"},"project":{"key":"DEMO"},"summary":"[BE] x"}}`
+	if body != want {
+		t.Fatalf("body = %s", body)
+	}
+}
+
+func TestSubtaskTypeID(t *testing.T) {
+	meta := `{"issueTypes":[{"id":"10001","name":"Task","subtask":false},{"id":"10013","name":"Sub-task","subtask":true}]}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(meta)) }))
+	defer srv.Close()
+	c := New(srv.URL, "e", "t")
+	if id, err := c.SubtaskTypeID(context.Background(), "DEMO"); err != nil || id != "10013" {
+		t.Fatalf("id = %q, %v", id, err)
+	}
+	meta = `{"issueTypes":[{"id":"10001","name":"Task","subtask":false}]}`
+	if _, err := c.SubtaskTypeID(context.Background(), "DEMO"); err == nil {
+		t.Fatal("no error for a project without a sub-task type")
+	}
+}

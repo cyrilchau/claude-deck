@@ -72,6 +72,7 @@ Execute sends the plain prompt. Set `"savvyFlow": true` in `config.json` to star
 - Plan review (`#/plan/<KEY>`): when Claude submits a plan, comment on its lines and send the feedback back.
 - Running / Waiting / Ended state via Claude Code hooks, plus macOS notifications when a session waits.
 - Adhoc ticket creation and "Move to…" status transitions, each behind a confirm.
+- "Split into sub-tasks": Claude proposes `[BE]` / `[FE]` / `[QE]` sub-tasks from the ticket; edit them, then create them in Jira behind a confirm.
 - Per-card git worktrees so cards run in parallel, with safe cleanup (only clean, pushed worktrees).
 - Code review per card (`#/review/<KEY>`, "Review changes" in the card panel or "Review" in the terminal toolbar): each selected repo's ticket branch against its base, committed plus uncommitted and untracked changes when the branch is checked out; file list with "Viewed" marks, unified diffs, line comments kept in the browser, and "Send to Claude" pasting them into the live session.
 - Open a card (its card dir, workspace or a repo's worktree) or a workspace in VS Code or a terminal (iTerm when installed, else Terminal).

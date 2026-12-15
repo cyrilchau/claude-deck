@@ -22,6 +22,7 @@ import { useStored } from '../review/store'
 import { showToast } from '../../lib/toast'
 import { NoHooksNote } from '../../components/NoHooksNote'
 import { SessionState } from './SessionState'
+import { SplitSubtasks } from './SplitSubtasks'
 import { useCardDraft } from './useCardDraft'
 
 type Tab = 'overview' | 'compose'
@@ -60,6 +61,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
   const [confirmBypass, setConfirmBypass] = useState(false)
   const [confirmRestart, setConfirmRestart] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [splitting, setSplitting] = useState(false)
   // 0 keeps the CSS default; widths are shared by every card.
   const [narrowWidth, setNarrowWidth] = useStored('deck.drawer.width', 0)
   const [wideWidth, setWideWidth] = useStored('deck.drawer.wideWidth', 0)
@@ -352,6 +354,13 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
               </div>
             ) : (
               <>
+                {issue && !issueKey.startsWith('CHAT-') && !issueKey.startsWith('DEBUG-') && (
+                  <div className="split-open">
+                    <button className="btn sm" onClick={() => setSplitting(true)}>
+                      Split into sub-tasks
+                    </button>
+                  </div>
+                )}
                 {issue && issue.subtasks.length > 0 && <YourSubtasks subtasks={issue.subtasks} url={issue.url} />}
                 {issue?.description ? (
                   <div className="desc">{issue.description}</div>
@@ -405,6 +414,7 @@ export function CardPanel({ issueKey, boardIssue, category, column }: {
           )}
         </ConfirmDialog>
       )}
+      {splitting && <SplitSubtasks issueKey={issueKey} onClose={() => setSplitting(false)} />}
       {confirmDelete && <DeleteSessionsDialog cardKey={issueKey} live={live} onClose={() => setConfirmDelete(false)} />}
       {confirmBypass && (
         <ConfirmDialog

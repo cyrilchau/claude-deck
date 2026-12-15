@@ -15,7 +15,7 @@ A local macOS board that turns "terminal tab per Jira ticket" into one browser p
 ## 2. Non-goals (MVP)
 
 - No multi-user, no remote access, no auth beyond binding to loopback.
-- No Jira editing beyond: create issue (adhoc) and status transition — both only on an explicit confirm click.
+- No Jira editing beyond: create issue (adhoc), create sub-tasks of a ticket, and status transition — each only on an explicit confirm click.
 - No settings UI: accounts, workspaces, branch templates and JQL live in `config.json` (seeded with defaults, edited by hand, reloaded on restart). Accounts are also discovered: every logged-in `~/.claude-<name>` dir (its `.claude.json` has `oauthAccount`) not named in `config.json` is an account with id and label `<name>`, rescanned on each lookup so a new login shows up without a restart; `config.json` entries come first and keep their labels. When no account is configured or discovered, `~/.claude` is offered as `default` (label Default) and launched without `CLAUDE_CONFIG_DIR`, since setting it would move `.claude.json` and ask for a new login; a `config.json` entry with `"configDir": ""` keeps it next to profiles. An empty `defaultAccount` means the first account.
 - No reimplementation of Claude Code: the deck only launches the real `claude` CLI and reads hook events. No transcript parsing beyond what hooks send.
 - No push, no MR creation — that stays inside the Claude sessions.
@@ -121,6 +121,8 @@ claude (in tmux) ──hooks── curl POST /hook ─┘ ──► status machi
 | `GET /api/jira/projects`, `GET /api/jira/projects/{key}/issuetypes` | B4 | Adhoc form options |
 | `POST /api/jira/issues` | B4 | Create issue assigned to `/myself` (UI calls it only after confirm) |
 | `GET/POST /api/cards/{key}/transitions` | B4 | List / apply a transition (UI confirm required) |
+| `POST /api/cards/{key}/subtasks/propose` | — | Headless `claude -p` proposes sub-task summaries from the ticket text; returns `existing` and `proposals` (§7.4) |
+| `POST /api/cards/{key}/subtasks` | — | `{subtasks: [{summary, assignToMe}]}` → creates sub-tasks in order, stops at the first Jira error; returns `created` (UI confirm required, §7.4) |
 | `POST /api/cards/{key}/status` | — | Move to `Developing` or `Ready for Test` by target name (one click, no confirm) |
 | `POST /api/cards/{key}/cleanup` | B5 | Safe worktree removal |
 | `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` | — | `{app: vscode\|terminal, repo?}` → `open -a` on a server-resolved dir (§11) |
@@ -245,6 +247,8 @@ Ending and removing sessions. Claude cannot quit itself, so asking it to "end th
 
 ### 7.4 Adhoc (B4)
 "New ticket" form: project, issue type (from create-meta), summary, description (plain text → ADF paragraphs). Submit shows a confirm dialog listing exactly what will be created; only the confirm click calls `POST /api/jira/issues`, which sets `assignee.accountId` from `/myself`. The new key appears on the board and opens in the drawer. The drawer also offers "Move to…" (transitions), again behind a confirm dialog.
+
+"Split into sub-tasks" (drawer Overview, Jira cards only) opens a dialog that calls `propose`: the server reads the issue (summary, description, every existing sub-task) and runs `claude -p --model sonnet --output-format json --json-schema … --tools "" --strict-mcp-config --no-session-persistence` with the card's account (else the default), prompt on stdin, 120 s timeout. The rules ask for one `[BE]` and one `[FE]` only when the ticket needs that side, one `[QE] <parent summary>`, a large part split into 2-3 and never finer, nothing an existing sub-task covers, summaries in Vietnamese. Up to 8 one-line rows are accepted; anything else is a 502. Rows are editable (summary, Assign to me, remove, add, Propose again); `[QE]` rows start unassigned. Review shows a confirm listing every row and its assignee; only the confirm calls `POST /subtasks`, which creates each row as the project's sub-task type with `parent` set, assigned to `/myself` when `assignToMe`. A Jira error stops the run (502 with the rows already `created`), and the dialog drops those rows so a retry never duplicates them.
 
 ### 7.5 Isolation (B5)
 When the card has repos selected and isolation on, Execute first builds `<cardsDir>/<KEY>/` mirroring the workspace:

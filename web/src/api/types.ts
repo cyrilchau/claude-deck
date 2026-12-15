@@ -78,6 +78,24 @@ export interface Subtask {
   statusCategory: string
 }
 
+/** A sub-task row to create; `[QE]` rows default to unassigned. */
+export interface SubtaskDraft {
+  summary: string
+  assignToMe: boolean
+}
+
+/** `POST /api/cards/{key}/subtasks/propose`. */
+export interface SubtaskProposal {
+  existing: { key: string; summary: string; status: string }[]
+  proposals: SubtaskDraft[]
+}
+
+/** `POST /api/cards/{key}/subtasks`; `error` is set when Jira stopped the run. */
+export interface SubtasksCreated {
+  created: { key: string; summary: string }[]
+  error?: string
+}
+
 export interface Sprint {
   id: number
   name: string
