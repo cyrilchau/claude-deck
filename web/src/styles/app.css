@@ -312,7 +312,7 @@ button.select:hover{background:var(--hover)}
 .rv-commits ul{list-style:none;margin:6px 0 0;padding:0;max-height:180px;overflow:auto}
 .rv-commits li{display:flex;gap:10px;padding:3px 0;font-size:12px;min-width:0}
 .rv-subject{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rv-split{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr)}
+.rv-split{flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr)}
 .rv-files{overflow:auto;border-right:1px solid var(--line);background:var(--surface);padding:6px}
 .rv-none{padding:8px;margin:0}
 .rv-frow{display:flex;align-items:center;gap:4px;border-radius:var(--radius-sm);min-width:0}
@@ -374,7 +374,7 @@ button.select:hover{background:var(--hover)}
 .d-bar .err{min-width:0;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ws-err{display:block;padding:2px 8px 4px 24px;overflow-wrap:anywhere}
 a.term-btn{text-decoration:none}
-@media (max-width:1180px){.rv-body{grid-template-columns:minmax(0,1fr) 260px}.rv-split{grid-template-columns:200px minmax(0,1fr)}}
+@media (max-width:1180px){.rv-body{grid-template-columns:minmax(0,1fr) 260px}.rv-split{grid-template-columns:240px minmax(0,1fr)}}
 
 /* Plan review */
 .pl-doc{overflow:auto;padding:12px 16px 24px;min-width:0;position:relative}

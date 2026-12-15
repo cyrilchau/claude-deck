@@ -147,7 +147,7 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
                 ) : (
                   tree.map((row) => {
                     if (hiddenBy(row, collapsed)) return null
-                    const indent = { paddingLeft: 6 + row.depth * 14 }
+                    const indent = { paddingLeft: 4 + row.depth * 10 }
                     if (row.kind === 'dir') {
                       const shut = collapsed.has(row.path)
                       return (
@@ -178,10 +178,10 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
                         <label className="rv-viewed" title="Viewed">
                           <input
                             type="checkbox"
+                            aria-label={`Viewed ${f.path}`}
                             checked={viewed[k] === true}
                             onChange={(e) => setViewed({ ...viewed, [k]: e.target.checked })}
                           />
-                          Viewed
                         </label>
                       </div>
                     )
