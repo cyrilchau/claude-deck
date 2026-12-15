@@ -94,7 +94,7 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/workspaces/` — AddWorkspaceDialog, WorkspaceRow menu (edit template, remove)
 - `internal/review/` — per-repo review data: commits, numstat, streamed per-file patch split with caps, untracked files as added (read-only git)
 - `internal/server/routes_review.go` — `GET /api/cards/{key}/review`, `POST /api/cards/{key}/review/send` (tmux bracketed paste), card dir / repo dir resolution
-- `internal/server/review_chat.go` — a chat's review repos: files edited in its transcripts (subagents included) → git work trees, diffed on their branch vs master
+- `internal/server/review_chat.go` — review repos from transcripts (chats, and tickets with no repos picked, filtered to branches naming the key): files edited (subagents included) → git work trees, diffed on their branch
 - `internal/server/routes_open.go` — `POST /api/workspaces/{id}/open`, `POST /api/cards/{key}/open` (VS Code / iTerm / Terminal via `open -a`), `POST /api/cards/{key}/open-path` (terminal cmd+click: VS Code at a line or Finder reveal)
 - `internal/server/review_test.go` — review route, send to a `cat` pane, open endpoints argv
 - `internal/server/routes_plan.go` — `GET /api/cards/{key}/plan`, `POST /api/cards/{key}/plan/feedback` (Escape, then bracketed paste); `plan_test.go`
@@ -103,4 +103,4 @@ Planned layout; tasks update this file as they add or move files.
 - `internal/server/routes_debug.go` — `POST /api/debugs`, report and pattern routes, debug compose/resume, `debug` part of `GET /api/config`; `debug_test.go`
 - `internal/store/migrations/0010_debug.sql` — `cards.debug_service`, `cards.debug_env`
 - `web/src/features/debug/` — NewDebugDialog, DebugViews (ReportView `#/debug/<KEY>/report`, PatternsView `#/patterns`, lazy-loaded)
-- `web/src/features/review/` — ReviewView (`#/review/<KEY>`: header, repo tabs, file list, Review panel), FileDiff (unified diff, line comments), patch.ts (patch parser), store.ts (localStorage comments/viewed, message builder)
+- `web/src/features/review/` — ReviewView (`#/review/<KEY>`: header, repo tabs, file tree, Review panel), FileDiff (unified diff, line comments), patch.ts (patch parser), tree.ts (folder tree rows of the changed files), store.ts (localStorage comments/viewed, message builder)

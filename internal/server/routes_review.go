@@ -106,7 +106,7 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 	}
 	resp["scope"] = scope
 	unpushed := scope == "unpushed"
-	if store.IsLocalKey(card.Key) {
+	if reviewsTranscript(card) {
 		repos, err := s.chatReview(ctx, card, unpushed)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -114,13 +114,11 @@ func (s *Server) handleReview(w http.ResponseWriter, r *http.Request) {
 		}
 		if len(repos) == 0 {
 			resp["note"] = "This chat has not edited files in a git repo"
+			if !store.IsLocalKey(card.Key) {
+				resp["note"] = "No repo on a " + card.Key + " branch in this ticket's sessions yet; pick repos in Compose to review changes"
+			}
 		}
 		resp["repos"] = repos
-		writeJSON(w, http.StatusOK, resp)
-		return
-	}
-	if len(cs.Repos) == 0 {
-		resp["note"] = "Pick repos in Compose to review changes"
 		writeJSON(w, http.StatusOK, resp)
 		return
 	}

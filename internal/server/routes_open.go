@@ -86,15 +86,15 @@ func (s *Server) handleOpenCard(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if b.Repo != "" && store.IsLocalKey(card.Key) {
-		repos, err := s.chatRepos(r.Context(), card.Key)
+	if b.Repo != "" && reviewsTranscript(card) {
+		repos, err := s.transcriptRepos(r.Context(), card)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		i := slices.IndexFunc(repos, func(c chatRepo) bool { return c.Rel == b.Repo })
 		if i < 0 {
-			writeError(w, http.StatusNotFound, "repo "+b.Repo+" was not edited by this chat")
+			writeError(w, http.StatusNotFound, "repo "+b.Repo+" was not edited by this card's sessions")
 			return
 		}
 		s.openIn(r.Context(), w, b.App, repos[i].Dir)

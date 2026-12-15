@@ -222,11 +222,59 @@ func (s *Server) rootBranchOf(ctx context.Context, dir string) string {
 	return card.BaseBranch
 }
 
-// chatReview diffs the branch checked out in each repo the chat edited against the root branch of the card owning it.
-func (s *Server) chatReview(ctx context.Context, card *store.Card, unpushed bool) ([]review.Repo, error) {
+// reviewsTranscript reports whether the card's review repos come from its transcripts: chats, and tickets with no repos picked.
+func reviewsTranscript(card *store.Card) bool {
+	return store.IsLocalKey(card.Key) || len(card.Settings().Repos) == 0
+}
+
+func currentBranch(ctx context.Context, dir string) string {
+	out, _ := exec.CommandContext(ctx, "git", "-C", dir, "symbolic-ref", "--short", "-q", "HEAD").Output()
+	return strings.TrimSpace(string(out))
+}
+
+// branchHasKey reports whether branch names key as a whole token (BO-60 is not in feature/BO-601-x).
+func branchHasKey(branch, key string) bool {
+	for rest := branch; ; {
+		i := strings.Index(rest, key)
+		if i < 0 {
+			return false
+		}
+		before := i == 0 || !isKeyChar(rest[i-1])
+		after := i+len(key) == len(rest) || !isDigit(rest[i+len(key)])
+		if before && after {
+			return true
+		}
+		rest = rest[i+1:]
+	}
+}
+
+func isDigit(c byte) bool   { return c >= '0' && c <= '9' }
+func isKeyChar(c byte) bool { return isDigit(c) || c >= 'A' && c <= 'Z' || c == '_' }
+
+// transcriptRepos is chatRepos, keeping for a ticket only the repos checked out on a branch that names its key,
+// since a ticket session also enters other tickets' worktrees.
+func (s *Server) transcriptRepos(ctx context.Context, card *store.Card) ([]chatRepo, error) {
 	repos, err := s.chatRepos(ctx, card.Key)
+	if err != nil || store.IsLocalKey(card.Key) {
+		return repos, err
+	}
+	return slices.DeleteFunc(repos, func(r chatRepo) bool { return !branchHasKey(currentBranch(ctx, r.Dir), card.Key) }), nil
+}
+
+// chatReview diffs the branch checked out in each repo the card's sessions edited: a chat against the root branch of
+// the card owning the repo, a ticket against its own base branch.
+func (s *Server) chatReview(ctx context.Context, card *store.Card, unpushed bool) ([]review.Repo, error) {
+	repos, err := s.transcriptRepos(ctx, card)
 	if err != nil {
 		return nil, err
+	}
+	base := func(dir string) string { return s.rootBranchOf(ctx, dir) }
+	if !store.IsLocalKey(card.Key) {
+		b := card.Settings().BaseBranch
+		if b == "" {
+			b = "master"
+		}
+		base = func(string) string { return b }
 	}
 	out := make([]review.Repo, len(repos))
 	var wg sync.WaitGroup
@@ -234,14 +282,13 @@ func (s *Server) chatReview(ctx context.Context, card *store.Card, unpushed bool
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			branch, _ := exec.CommandContext(ctx, "git", "-C", r.Dir, "symbolic-ref", "--short", "-q", "HEAD").Output()
-			b := strings.TrimSpace(string(branch))
+			b := currentBranch(ctx, r.Dir)
 			if b == "" {
 				out[i] = review.Repo{Rel: r.Rel, Path: r.Dir, Commits: []review.Commit{}, Files: []review.File{},
 					Notes: []string{"Detached HEAD in " + r.Dir + "; check out a branch to review it"}}
 				return
 			}
-			out[i] = review.Inspect(ctx, r.Rel, r.Dir, b, s.rootBranchOf(ctx, r.Dir), unpushed)
+			out[i] = review.Inspect(ctx, r.Rel, r.Dir, b, base(r.Dir), unpushed)
 		}()
 	}
 	wg.Wait()

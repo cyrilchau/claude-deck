@@ -5,8 +5,9 @@ import type { ReviewRepo, ReviewScope } from '../../api/types'
 import { Icon } from '../../components/Icon'
 import { cardHref } from '../../lib/route'
 import { ErrorBanner } from '../board/ErrorBanner'
-import { Counts, FileDiff, FilePath } from './FileDiff'
+import { Counts, FileDiff } from './FileDiff'
 import { buildMessage, commentLabel, fileKey, storeKey, useStored, type LineComment } from './store'
+import { buildTree, hiddenBy } from './tree'
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -31,6 +32,16 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
   // A stale answer only costs a 409 on send, which shows the same hint.
   const alive = data?.alive === true || (sessions.data ?? []).some((s) => s.cardKey === cardKey && s.status !== 'done')
   const sorted = useMemo(() => [...comments].sort(byLocation), [comments])
+  const tree = useMemo(() => buildTree(repo?.files ?? []), [repo])
+  // The diffs follow the tree, so the list and the scroll order match.
+  const ordered = useMemo(() => tree.flatMap((r) => (r.kind === 'file' ? [r.file] : [])), [tree])
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
+  const toggleDir = (path: string) =>
+    setCollapsed((c) => {
+      const next = new Set(c)
+      if (!next.delete(path)) next.add(path)
+      return next
+    })
 
   const openVSCode = async (rel: string) => {
     setOpenError(null)
@@ -134,13 +145,34 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
                 {repo.files.length === 0 ? (
                   <p className="muted rv-none">No changes.</p>
                 ) : (
-                  repo.files.map((f) => {
+                  tree.map((row) => {
+                    if (hiddenBy(row, collapsed)) return null
+                    const indent = { paddingLeft: 6 + row.depth * 14 }
+                    if (row.kind === 'dir') {
+                      const shut = collapsed.has(row.path)
+                      return (
+                        <button
+                          key={'d:' + row.path}
+                          type="button"
+                          className="rv-dir"
+                          style={indent}
+                          aria-expanded={!shut}
+                          onClick={() => toggleDir(row.path)}
+                          title={row.path}
+                        >
+                          <Icon name="chev" size={12} className={shut ? 'rv-chev shut' : 'rv-chev'} />
+                          <span className="rv-path">{row.name}</span>
+                          <span className="muted">{row.count}</span>
+                        </button>
+                      )
+                    }
+                    const f = row.file
                     const k = fileKey(repo.rel, f.path)
                     return (
                       <div key={k} className="rv-frow">
-                        <button type="button" className="rv-flink" onClick={() => jump(repo.rel, f.path)} title={f.path}>
+                        <button type="button" className="rv-flink" style={indent} onClick={() => jump(repo.rel, f.path)} title={f.path}>
                           <span className={`rv-st st-${f.status}`}>{f.status}</span>
-                          <FilePath path={f.path} />
+                          <span className="rv-path">{row.name}</span>
                           <Counts file={f} />
                         </button>
                         <label className="rv-viewed" title="Viewed">
@@ -167,7 +199,7 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
                     </span>
                   </div>
                 ) : (
-                  repo.files.map((f) => {
+                  ordered.map((f) => {
                     const k = fileKey(repo.rel, f.path)
                     return (
                       <div

@@ -318,6 +318,9 @@ button.select:hover{background:var(--hover)}
 .rv-frow{display:flex;align-items:center;gap:4px;border-radius:var(--radius-sm);min-width:0}
 .rv-frow:hover{background:var(--hover)}
 .rv-flink{flex:1;min-width:0;display:flex;align-items:center;gap:6px;border:0;background:none;padding:5px 6px;text-align:left}
+.rv-dir{width:100%;display:flex;align-items:center;gap:4px;border:0;background:none;padding:5px 6px;text-align:left;color:var(--text-2);font-weight:500;border-radius:var(--radius-sm);min-width:0}
+.rv-dir:hover{background:var(--hover)}
+.rv-chev{flex:none;transition:transform .1s} .rv-chev.shut{transform:rotate(-90deg)}
 .rv-path{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rv-viewed{flex:none;display:flex;align-items:center;gap:3px;padding-right:6px;color:var(--text-3);font-size:11px;cursor:pointer}
 .rv-viewed input{margin:0}

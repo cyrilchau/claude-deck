@@ -18,7 +18,8 @@ func TestReviewIsolatedCard(t *testing.T) {
 	workspace.Forget(f.ws)
 	t.Cleanup(func() { workspace.Forget(f.ws) })
 	if code, body := f.json(t, "GET", "/api/cards/DEMO-1/review", nil); code != 200 ||
-		body["note"] != "Pick repos in Compose to review changes" || len(body["repos"].([]any)) != 0 {
+		body["note"] != "No repo on a DEMO-1 branch in this ticket's sessions yet; pick repos in Compose to review changes" ||
+		len(body["repos"].([]any)) != 0 {
 		t.Fatalf("no repos: %d %v", code, body)
 	}
 	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "repos": []string{"api"}})
@@ -422,5 +423,69 @@ func TestReviewChatRootBranch(t *testing.T) {
 	}
 	if r := repos[0].(map[string]any); r["path"] != wt || r["base"] != "develop" {
 		t.Fatalf("repo %v", r)
+	}
+}
+
+func TestReviewTicketWithoutReposUsesTranscript(t *testing.T) {
+	f, _ := isoFixture(t)
+	ctx := context.Background()
+	f.json(t, "PUT", "/api/cards/DEMO-1", map[string]any{"workspaceId": "w", "accountId": "acct"})
+	newRepo := func(name, branch string) string {
+		dir, _ := filepath.EvalSymlinks(t.TempDir())
+		dir = filepath.Join(dir, name)
+		os.MkdirAll(dir, 0o755)
+		gitT(t, dir, "init", "-q")
+		os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
+		gitT(t, dir, "add", ".")
+		gitT(t, dir, "commit", "-q", "-m", "init")
+		gitT(t, dir, "checkout", "-q", "-b", branch)
+		os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b\n"), 0o644)
+		return dir
+	}
+	mine, other, prefix := newRepo("svc", "feature/DEMO-1-x"), newRepo("web", "feature/DEMO-2-y"), newRepo("lib", "feature/DEMO-10-z")
+	f.s.Store.InsertSession(ctx, store.Session{ID: "t1", CardKey: "DEMO-1", AccountID: "acct", WorkspaceID: "w", Cwd: f.ws, Status: "waiting"})
+	writeTranscript(t, f.cfgDir, "t1",
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cd `+other+` && git diff"}}]}}`,
+		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"`+filepath.Join(prefix, "b.txt")+`"}}]}}`)
+	sub := filepath.Join(f.cfgDir, "projects", "-tmp-ws", "t1", "subagents")
+	os.MkdirAll(sub, 0o755)
+	os.WriteFile(filepath.Join(sub, "agent-1.jsonl"), []byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Write","input":{"file_path":"`+filepath.Join(mine, "b.txt")+`"}}]}}`+"\n"), 0o600)
+
+	code, body := f.json(t, "GET", "/api/cards/DEMO-1/review", nil)
+	repos, _ := body["repos"].([]any)
+	if code != 200 || len(repos) != 1 {
+		t.Fatalf("review %d %v", code, body)
+	}
+	if r := repos[0].(map[string]any); r["rel"] != "svc" || r["path"] != mine || r["branch"] != "feature/DEMO-1-x" || r["base"] != "master" {
+		t.Fatalf("repo %v", r)
+	}
+
+	var calls [][]string
+	oldRun := openRunner
+	openRunner = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		calls = append(calls, append([]string{name}, args...))
+		return nil, nil
+	}
+	t.Cleanup(func() { openRunner = oldRun })
+	if c, _ := f.json(t, "POST", "/api/cards/DEMO-1/open", map[string]any{"app": "terminal", "repo": "svc"}); c != 200 ||
+		len(calls) != 1 || calls[0][len(calls[0])-1] != mine {
+		t.Fatalf("open ticket repo %d %v", c, calls)
+	}
+}
+
+func TestBranchHasKey(t *testing.T) {
+	for _, tc := range []struct {
+		branch string
+		want   bool
+	}{
+		{"feature/BO-6007-pa26", true},
+		{"BO-6007", true},
+		{"feature/BO-60071-x", false},
+		{"feature/XBO-6007-x", false},
+		{"master", false},
+	} {
+		if got := branchHasKey(tc.branch, "BO-6007"); got != tc.want {
+			t.Errorf("%s = %v", tc.branch, got)
+		}
 	}
 }
