@@ -270,7 +270,9 @@ button.select:hover{background:var(--hover)}
 .confirm-block .preview{max-height:140px}
 .split-open{margin-bottom:12px}
 .split-wait{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
-.split-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.split-item{margin-bottom:12px}
+.split-item .textarea{width:100%;margin-top:6px;font-size:12px}
+.split-row{display:flex;align-items:center;gap:8px}
 .split-row .input{flex:1;min-width:0}
 .split-me{flex:none;display:inline-flex;align-items:center;gap:4px;color:var(--text-2);font-size:12px}
 .split-tools{display:flex;gap:8px;margin:4px 0 14px}

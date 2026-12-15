@@ -81,6 +81,7 @@ export interface Subtask {
 /** A sub-task row to create; `[QE]` rows default to unassigned. */
 export interface SubtaskDraft {
   summary: string
+  description: string
   assignToMe: boolean
 }
 

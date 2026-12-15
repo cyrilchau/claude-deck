@@ -61,7 +61,9 @@ export function SplitSubtasks({ issueKey, onClose }: { issueKey: string; onClose
     try {
       const res = await api<SubtasksCreated>(base, {
         method: 'POST',
-        body: JSON.stringify({ subtasks: filled.map(({ summary, assignToMe }) => ({ summary, assignToMe })) }),
+        body: JSON.stringify({
+          subtasks: filled.map(({ summary, description, assignToMe }) => ({ summary, description: description.trim(), assignToMe })),
+        }),
       })
       created = res.created
     } catch (e) {
@@ -131,21 +133,32 @@ export function SplitSubtasks({ issueKey, onClose }: { issueKey: string; onClose
               {proposeError && <p className="err" role="alert">{proposeError}</p>}
               {!proposeError && rows.length === 0 && <p className="muted">Claude found nothing to add.</p>}
               {rows.map((r) => (
-                <div className="split-row" key={r.id}>
-                  <input
-                    className="input"
-                    aria-label="Sub-task summary"
-                    value={r.summary}
-                    maxLength={255}
-                    onChange={(e) => update(r.id, { summary: e.target.value })}
+                <div className="split-item" key={r.id}>
+                  <div className="split-row">
+                    <input
+                      className="input"
+                      aria-label="Sub-task summary"
+                      value={r.summary}
+                      maxLength={255}
+                      onChange={(e) => update(r.id, { summary: e.target.value })}
+                    />
+                    <label className="split-me">
+                      <input type="checkbox" checked={r.assignToMe} onChange={(e) => update(r.id, { assignToMe: e.target.checked })} />
+                      Assign to me
+                    </label>
+                    <button type="button" className="btn sm" aria-label="Remove row" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>
+                      Remove
+                    </button>
+                  </div>
+                  <textarea
+                    className="textarea"
+                    aria-label="Sub-task description"
+                    placeholder="Description (optional)"
+                    rows={Math.min(Math.max(r.description.split('\n').length, 2), 6)}
+                    maxLength={4000}
+                    value={r.description}
+                    onChange={(e) => update(r.id, { description: e.target.value })}
                   />
-                  <label className="split-me">
-                    <input type="checkbox" checked={r.assignToMe} onChange={(e) => update(r.id, { assignToMe: e.target.checked })} />
-                    Assign to me
-                  </label>
-                  <button type="button" className="btn sm" aria-label="Remove row" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>
-                    Remove
-                  </button>
                 </div>
               ))}
               <div className="split-tools">
@@ -153,7 +166,7 @@ export function SplitSubtasks({ issueKey, onClose }: { issueKey: string; onClose
                   type="button"
                   className="btn sm"
                   disabled={rows.length >= maxRows}
-                  onClick={() => setRows((rs) => [...rs, toRow({ summary: '', assignToMe: true })])}
+                  onClick={() => setRows((rs) => [...rs, toRow({ summary: '', description: '', assignToMe: true })])}
                 >
                   Add row
                 </button>
@@ -192,6 +205,7 @@ export function SplitSubtasks({ issueKey, onClose }: { issueKey: string; onClose
           {filled.map((r) => (
             <span className="confirm-block" key={r.id}>
               <b>{r.summary}</b>
+              {r.description.trim() && <span className="preview">{r.description.trim()}</span>}
               <span className="muted">{r.assignToMe ? 'Assigned to you' : 'Unassigned'}</span>
             </span>
           ))}

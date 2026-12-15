@@ -22,26 +22,33 @@ func init() {
 	})
 }
 
-const maxSubtasks = 8
+const (
+	maxSubtasks           = 8
+	maxSubtaskDescription = 4000
+)
 
 var proposeTimeout = 120 * time.Second
 
 const subtaskSchema = `{"type":"object","properties":{"subtasks":{"type":"array","items":{"type":"object",` +
-	`"properties":{"summary":{"type":"string"}},"required":["summary"]}}},"required":["subtasks"]}`
+	`"properties":{"summary":{"type":"string"},"description":{"type":"string"}},"required":["summary","description"]}}},` +
+	`"required":["subtasks"]}`
 
 const subtaskRules = `Split this Jira ticket into sub-tasks for the team. Answer only with the structured output.
 
 Rules:
 - One "[BE] ..." sub-task when the ticket needs backend work, one "[FE] ..." when it needs frontend work; leave out a side the ticket does not need.
-- One "[QE] <parent summary>" sub-task for testing, using the parent summary as it is.
+- One "[QE] Kiểm thử" sub-task for testing.
 - A large BE or FE part may be split into 2-3 sub-tasks, each a meaningful piece of work. Never split finer than that.
 - Skip any part an existing sub-task already covers (an existing [QE] sub-task means no new [QE]).
-- Summaries in Vietnamese, one line, short and specific to this ticket, starting with the [BE] / [FE] / [QE] tag.
+- Summary: the [BE] / [FE] / [QE] tag and a short generic phrase of at most 6 words naming the piece of work, e.g. "[BE] API danh sách phiếu", "[FE] Cột SGrade". Never repeat the ticket title, never list details in the summary.
+- Description: 2-5 short lines, each starting with "- ", stating what this sub-task covers (for [QE]: what to test). Details belong here, not in the summary.
+- Vietnamese for summaries and descriptions.
 - If nothing is left to add, return an empty list.`
 
 type subtaskRow struct {
-	Summary    string `json:"summary"`
-	AssignToMe bool   `json:"assignToMe"`
+	Summary     string `json:"summary"`
+	Description string `json:"description"`
+	AssignToMe  bool   `json:"assignToMe"`
 }
 
 type subtaskRef struct {
@@ -95,21 +102,17 @@ func (s *Server) handleProposeSubtasks(w http.ResponseWriter, r *http.Request) {
 	if card != nil {
 		accountID = card.Settings().AccountID
 	}
-	summaries, err := s.runProposal(r.Context(), accountID, b.String())
+	proposals, err := s.runProposal(r.Context(), accountID, b.String())
 	if err != nil {
 		s.Log.Warn("propose subtasks", "key", key, "err", err)
 		writeError(w, http.StatusBadGateway, err.Error())
 		return
 	}
-	proposals := []subtaskRow{}
-	for _, sum := range summaries {
-		proposals = append(proposals, subtaskRow{Summary: sum, AssignToMe: !isQESummary(sum)})
-	}
 	writeJSON(w, http.StatusOK, map[string]any{"existing": existing, "proposals": proposals})
 }
 
 // runProposal asks a headless claude, without tools, for sub-task summaries.
-func (s *Server) runProposal(ctx context.Context, accountID, prompt string) ([]string, error) {
+func (s *Server) runProposal(ctx context.Context, accountID, prompt string) ([]subtaskRow, error) {
 	bin := s.Claude
 	if bin == "" {
 		p, err := exec.LookPath("claude")
@@ -152,7 +155,8 @@ func (s *Server) runProposal(ctx context.Context, accountID, prompt string) ([]s
 		Result           string `json:"result"`
 		StructuredOutput *struct {
 			Subtasks []struct {
-				Summary string `json:"summary"`
+				Summary     string `json:"summary"`
+				Description string `json:"description"`
 			} `json:"subtasks"`
 		} `json:"structured_output"`
 	}
@@ -166,13 +170,17 @@ func (s *Server) runProposal(ctx context.Context, accountID, prompt string) ([]s
 	if len(subs) > maxSubtasks {
 		return nil, fmt.Errorf("claude proposed %d sub-tasks, more than %d", len(subs), maxSubtasks)
 	}
-	out := []string{}
+	out := []subtaskRow{}
 	for _, st := range subs {
-		sum := strings.TrimSpace(st.Summary)
-		if !validSubtaskSummary(sum) {
-			return nil, fmt.Errorf("claude proposed an invalid summary %q", lastChars(sum, 80))
+		row := subtaskRow{Summary: strings.TrimSpace(st.Summary), Description: strings.TrimSpace(st.Description)}
+		if !validSubtaskSummary(row.Summary) {
+			return nil, fmt.Errorf("claude proposed an invalid summary %q", lastChars(row.Summary, 80))
 		}
-		out = append(out, sum)
+		if len(row.Description) > maxSubtaskDescription {
+			return nil, fmt.Errorf("claude proposed a description longer than %d bytes", maxSubtaskDescription)
+		}
+		row.AssignToMe = !isQESummary(row.Summary)
+		out = append(out, row)
 	}
 	return out, nil
 }
@@ -207,6 +215,10 @@ func (s *Server) handleCreateSubtasks(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "each summary is required, one line, at most 255 characters")
 			return
 		}
+		if len(request.Subtasks[i].Description) > maxSubtaskDescription {
+			writeError(w, http.StatusBadRequest, fmt.Sprintf("each description is at most %d bytes", maxSubtaskDescription))
+			return
+		}
 	}
 	project := key[:strings.LastIndex(key, "-")]
 	c, err := s.Jira(r.Context())
@@ -227,7 +239,7 @@ func (s *Server) handleCreateSubtasks(w http.ResponseWriter, r *http.Request) {
 	created := []subtaskRef{}
 	var createErr error
 	for _, row := range request.Subtasks {
-		n := jira.NewIssue{Project: project, IssueTypeID: typeID, Summary: row.Summary, ParentKey: key}
+		n := jira.NewIssue{Project: project, IssueTypeID: typeID, Summary: row.Summary, Description: row.Description, ParentKey: key}
 		if row.AssignToMe {
 			n.AssigneeID = me.AccountID
 		}

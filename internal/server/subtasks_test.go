@@ -61,14 +61,15 @@ func subtaskFixture(t *testing.T) (*fixture, *[]string, string) {
 func TestProposeSubtasks(t *testing.T) {
 	f, _, dir := subtaskFixture(t)
 	os.WriteFile(filepath.Join(dir, "out.json"), []byte(`{"type":"result","is_error":false,"structured_output":{"subtasks":[`+
-		`{"summary":" [FE] Nút export "},{"summary":"[QE] Xuất báo cáo"}]}}`), 0o644)
+		`{"summary":" [FE] Nút export ","description":"- Nút export ở danh sách\n"},{"summary":"[QE] Kiểm thử","description":"- Export đúng dữ liệu"}]}}`), 0o644)
 	code, out := f.json(t, "POST", "/api/cards/DEMO-1/subtasks/propose", nil)
 	if code != 200 {
 		t.Fatalf("propose %d %v", code, out)
 	}
 	got, _ := json.Marshal(out)
 	want := `{"existing":[{"key":"DEMO-2","status":"To Do","summary":"[BE] API export"}],` +
-		`"proposals":[{"assignToMe":true,"summary":"[FE] Nút export"},{"assignToMe":false,"summary":"[QE] Xuất báo cáo"}]}`
+		`"proposals":[{"assignToMe":true,"description":"- Nút export ở danh sách","summary":"[FE] Nút export"},` +
+		`{"assignToMe":false,"description":"- Export đúng dữ liệu","summary":"[QE] Kiểm thử"}]}`
 	if string(got) != want {
 		t.Fatalf("propose =\n%s\nwant\n%s", got, want)
 	}
@@ -97,6 +98,7 @@ func TestProposeSubtasksRejectsBadOutput(t *testing.T) {
 		`{"type":"result","structured_output":{"subtasks":[` + nine + `]}}`,
 		`{"type":"result","structured_output":{"subtasks":[{"summary":"[BE] a\nb"}]}}`,
 		`{"type":"result","structured_output":{"subtasks":[{"summary":"  "}]}}`,
+		`{"type":"result","structured_output":{"subtasks":[{"summary":"[BE] x","description":"` + strings.Repeat("x", 4001) + `"}]}}`,
 	} {
 		os.WriteFile(filepath.Join(dir, "out.json"), []byte(body), 0o644)
 		if code, out := f.json(t, "POST", "/api/cards/DEMO-1/subtasks/propose", nil); code != http.StatusBadGateway {
@@ -108,14 +110,15 @@ func TestProposeSubtasksRejectsBadOutput(t *testing.T) {
 func TestCreateSubtasks(t *testing.T) {
 	f, creates, _ := subtaskFixture(t)
 	code, out := f.json(t, "POST", "/api/cards/DEMO-1/subtasks", map[string]any{"subtasks": []map[string]any{
-		{"summary": " [FE] Nút export ", "assignToMe": true},
+		{"summary": " [FE] Nút export ", "description": "- Nút export", "assignToMe": true},
 		{"summary": "[QE] Xuất báo cáo", "assignToMe": false},
 	}})
 	if code != http.StatusCreated {
 		t.Fatalf("create %d %v", code, out)
 	}
 	want := []string{
-		`{"fields":{"assignee":{"accountId":"acc-me"},"issuetype":{"id":"10013"},"parent":{"key":"DEMO-1"},"project":{"key":"DEMO"},"summary":"[FE] Nút export"}}`,
+		`{"fields":{"assignee":{"accountId":"acc-me"},"description":{"content":[{"content":[{"text":"- Nút export","type":"text"}],"type":"paragraph"}],"type":"doc","version":1},` +
+			`"issuetype":{"id":"10013"},"parent":{"key":"DEMO-1"},"project":{"key":"DEMO"},"summary":"[FE] Nút export"}}`,
 		`{"fields":{"issuetype":{"id":"10013"},"parent":{"key":"DEMO-1"},"project":{"key":"DEMO"},"summary":"[QE] Xuất báo cáo"}}`,
 	}
 	if strings.Join(*creates, "\n") != strings.Join(want, "\n") {
@@ -150,6 +153,7 @@ func TestSubtasksValidation(t *testing.T) {
 		{"subtasks": []map[string]any{}},
 		{"subtasks": []map[string]any{{"summary": " "}}},
 		{"subtasks": []map[string]any{{"summary": "a\nb"}}},
+		{"subtasks": []map[string]any{{"summary": "[BE] x", "description": strings.Repeat("x", 4001)}}},
 	} {
 		if code, _ := f.json(t, "POST", "/api/cards/DEMO-1/subtasks", body); code != 400 {
 			t.Errorf("%v → %d", body, code)
