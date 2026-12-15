@@ -442,7 +442,7 @@ func TestReviewTicketWithoutReposUsesTranscript(t *testing.T) {
 		os.WriteFile(filepath.Join(dir, "b.txt"), []byte("b\n"), 0o644)
 		return dir
 	}
-	mine, other, prefix := newRepo("svc", "feature/DEMO-1-x"), newRepo("web", "feature/DEMO-2-y"), newRepo("lib", "feature/DEMO-10-z")
+	mine, other, prefix := newRepo("svc", "feature/DEMO-1-x"), newRepo("svc", "feature/DEMO-2-y"), newRepo("lib", "feature/DEMO-10-z")
 	f.s.Store.InsertSession(ctx, store.Session{ID: "t1", CardKey: "DEMO-1", AccountID: "acct", WorkspaceID: "w", Cwd: f.ws, Status: "waiting"})
 	writeTranscript(t, f.cfgDir, "t1",
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"cd `+other+` && git diff"}}]}}`,

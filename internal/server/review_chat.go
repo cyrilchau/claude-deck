@@ -258,7 +258,17 @@ func (s *Server) transcriptRepos(ctx context.Context, card *store.Card) ([]chatR
 	if err != nil || store.IsLocalKey(card.Key) {
 		return repos, err
 	}
-	return slices.DeleteFunc(repos, func(r chatRepo) bool { return !branchHasKey(currentBranch(ctx, r.Dir), card.Key) }), nil
+	repos = slices.DeleteFunc(repos, func(r chatRepo) bool { return !branchHasKey(currentBranch(ctx, r.Dir), card.Key) })
+	// Label after filtering, so a dropped repo of the same name does not force the parent-dir label.
+	dirs := make([]string, len(repos))
+	for i, r := range repos {
+		dirs[i] = r.Dir
+	}
+	labelled := labelRepos(dirs)
+	for i := range labelled {
+		labelled[i].Bash = repos[i].Bash
+	}
+	return labelled, nil
 }
 
 // chatReview diffs the branch checked out in each repo the card's sessions edited: a chat against the root branch of
