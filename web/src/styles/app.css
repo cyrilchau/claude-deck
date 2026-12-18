@@ -31,6 +31,8 @@
 .search{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--radius-sm);color:var(--text-3);width:220px;margin-left:auto}
 .search input{flex:1;min-width:0;border:0;outline:0;padding:0;background:transparent;font:inherit;color:var(--text)}
 .search input::placeholder{color:var(--text-3)}
+.search kbd{font:11px "Geist Mono",ui-monospace,monospace;color:var(--text-3);border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--page)}
+.search:focus-within kbd{visibility:hidden}
 .btn{height:28px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;gap:6px}
 .btn:hover{background:var(--hover)}
 .btn.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)} .btn.primary:hover{background:#3F3F46}

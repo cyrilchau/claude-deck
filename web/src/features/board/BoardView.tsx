@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutGroup } from 'motion/react'
 import { useSessions } from '../../api/queries'
 import type { Board, SessionRow, Sprint } from '../../api/types'
@@ -20,6 +20,18 @@ export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }
   refreshing: boolean
 }) {
   const [creating, setCreating] = useState(false)
+  const search = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.closest('input, textarea, select, [contenteditable="true"], .xterm') || t.isContentEditable)) return
+      e.preventDefault()
+      search.current?.focus()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div className="bar">
       <h1>
@@ -29,12 +41,14 @@ export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }
       <label className="search">
         <Icon name="search" />
         <input
+          ref={search}
           type="search"
           placeholder="Search tickets"
           aria-label="Search tickets"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
+        <kbd title="Press / to search">/</kbd>
       </label>
       <button
         className="icon-btn"
