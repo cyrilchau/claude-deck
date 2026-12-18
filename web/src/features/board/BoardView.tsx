@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { LayoutGroup } from 'motion/react'
 import { useSessions } from '../../api/queries'
 import type { Board, SessionRow, Sprint } from '../../api/types'
 import { Icon } from '../../components/Icon'
@@ -8,6 +9,7 @@ import type { SprintFilter as Filter } from './filter'
 import { NeedsYou, type Waiting } from './NeedsYou'
 import { SprintFilter } from './SprintFilter'
 import { showToast } from '../../lib/toast'
+import { RollingNumber } from '../../components/RollingNumber'
 
 export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }: {
   count: number | null
@@ -21,7 +23,7 @@ export function Toolbar({ count, sprint, query, onQuery, onRefresh, refreshing }
   return (
     <div className="bar">
       <h1>
-        My tickets{count !== null && <span>{count}</span>}
+        My tickets{count !== null && <span><RollingNumber value={count} /></span>}
       </h1>
       {sprint && <SprintFilter {...sprint} />}
       <label className="search">
@@ -84,14 +86,24 @@ export function BoardColumns({ board, needs, selected }: { board: Board; needs: 
       .flatMap((is) => (is.session?.status === 'waiting' ? [{ key: is.key, summary: is.summary, session: is.session, chat: false }] : []))
     return [...tickets, ...waitingChats(sessions ?? [])]
   }, [needs, sessions])
+  // Cards mounted while the board is fresh rise in; later ones (moved or new) only fade in.
+  const [fresh, setFresh] = useState(true)
+  useEffect(() => {
+    const t = setTimeout(() => setFresh(false), 1200)
+    return () => clearTimeout(t)
+  }, [])
+  // Left to right, top to bottom, ~45ms apart, capped so a long column does not trail.
+  const cascade = (col: number) => (fresh ? (i: number) => Math.min(col * 2 + i, 14) * 0.045 : null)
   return (
     <>
       <NeedsYou issues={waiting} />
-      <div className="board">
-        {board.columns.map((c, i) => (
-          <Column key={c.name} column={c} index={i} selected={selected} />
-        ))}
-      </div>
+      <LayoutGroup>
+        <div className="board">
+          {board.columns.map((c, i) => (
+            <Column key={c.name} column={c} index={i} selected={selected} cascade={cascade(i)} />
+          ))}
+        </div>
+      </LayoutGroup>
     </>
   )
 }

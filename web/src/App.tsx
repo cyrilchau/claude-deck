@@ -15,6 +15,7 @@ import { CardPanel } from './features/card/CardPanel'
 import { ReviewView } from './features/review/ReviewView'
 import { useStored } from './features/review/store'
 import { SessionsView } from './features/sessions/SessionsView'
+import * as m from 'motion/react-m'
 import { useCardRoute, usePlanRoute, useReportRoute, useReviewRoute, useView } from './lib/route'
 
 // The plan view carries the markdown renderer; load it only when a plan is opened.
@@ -152,7 +153,9 @@ export default function App() {
               onRefresh={board.data ? () => board.refetch() : null}
               refreshing={board.isFetching}
             />
-            <div className="scroll">{content}</div>
+            <m.div className="scroll" layoutScroll>
+              {content}
+            </m.div>
             {selected && (
               <CardPanel
                 key={selected}

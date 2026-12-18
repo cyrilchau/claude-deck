@@ -1,7 +1,6 @@
 import type { Session, SessionRow } from '../../api/types'
 import { relAge } from '../../lib/time'
-
-const cls = { starting: 'running', running: 'running', waiting: 'waiting', done: 'done' } as const
+import { StatePill } from '../../components/StatePill'
 
 /** "Running 9m", "Waiting · <detail>", "Ended 2h ago", or "None". */
 export function SessionState({ session, rows }: { session: Session | null; rows: SessionRow[] }) {
@@ -21,9 +20,8 @@ export function SessionState({ session, rows }: { session: Session | null; rows:
       label = `${session.status === 'starting' ? 'Starting' : 'Running'} ${relAge(session.startedAt)}`.trim()
   }
   return (
-    <span className={`state ${cls[session.status]}`} title={session.detail || undefined}>
-      <i />
+    <StatePill status={session.status} title={session.detail || undefined}>
       <span className="state-label">{label}</span>
-    </span>
+    </StatePill>
   )
 }

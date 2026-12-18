@@ -43,11 +43,11 @@ svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stro
 .scroll{flex:1;overflow:auto;padding:16px}
 
 /* needs you */
-.needs{background:var(--surface);border:1px solid var(--waiting-line);border-radius:var(--radius);margin-bottom:16px}
+.needs{background:var(--surface);border:1px solid var(--waiting-line);border-radius:var(--radius);margin-bottom:16px;overflow:hidden}
 .needs header{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--waiting-line);background:var(--waiting-bg);border-radius:var(--radius) var(--radius) 0 0;color:var(--waiting);font-weight:500}
 .needs header .n{font-variant-numeric:tabular-nums}
 .need{display:grid;grid-template-columns:72px minmax(0,1.2fr) minmax(0,1.4fr) 130px 64px auto;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid var(--line)}
-.need:first-of-type{border-top:0}
+.need:first-of-type,.needs header+.need{border-top:0}
 .need:hover{background:#FCFCFD}
 .key{color:var(--text-3);font-variant-numeric:tabular-nums;font-size:12px}
 .need .title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -437,3 +437,34 @@ li>.pl-add{left:-52px}
 /* motion */
 .roll{position:relative;display:inline-flex;overflow:hidden;vertical-align:bottom}
 .roll>span{display:inline-block}
+
+/* hover lift: `translate` composes with the transform motion writes inline */
+.card-m,.card-wrap{transition:translate .18s var(--ease-out)}
+.card-m:hover,.card-wrap:hover{translate:0 -2px}
+.card{position:relative;overflow:hidden;transition:box-shadow .18s,border-color .15s}
+.card:hover{box-shadow:var(--shadow-lift)}
+.card.sel:hover{box-shadow:0 0 0 1px var(--text),var(--shadow-lift)}
+.btn{transition:transform .12s var(--ease-out),background .15s}
+.btn:active:not(:disabled){transform:scale(.96)}
+
+/* live state */
+.state i{position:relative}
+.state.running i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid var(--running);animation:ping 1.6s var(--ease-out) infinite}
+@keyframes ping{from{transform:scale(.6);opacity:.9}to{transform:scale(2.2);opacity:0}}
+.tick{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.tick path{stroke-dasharray:14;stroke-dashoffset:14;animation:draw .5s .1s var(--ease-out) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.card[data-state=running]::before,.card[data-state=starting]::before{content:"";position:absolute;left:0;top:0;height:2px;width:40%;background:linear-gradient(90deg,transparent,var(--running),transparent);animation:sweep 2.4s ease-in-out infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.card[data-state=waiting]{border-color:var(--waiting-line);animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}50%{box-shadow:0 0 0 4px rgba(245,158,11,.2)}}
+.bell{display:inline-grid;transform-origin:50% 10%}
+.bell.ring{animation:ring .8s var(--ease-out)}
+@keyframes ring{15%{transform:rotate(16deg)}35%{transform:rotate(-13deg)}55%{transform:rotate(9deg)}75%{transform:rotate(-4deg)}}
+@keyframes beat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.65);opacity:.55}}
+
+@media (prefers-reduced-motion:reduce){
+  .card,.card::before,.state i::after,.bell.ring,.beat{animation:none!important}
+  .tick path{animation:none;stroke-dashoffset:0}
+  .card-m,.card-wrap,.btn{transition:none} .card-m:hover,.card-wrap:hover{translate:none}
+}
