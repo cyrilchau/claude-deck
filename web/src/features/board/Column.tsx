@@ -1,10 +1,13 @@
+import type { CSSProperties } from 'react'
 import type { BoardColumn } from '../../api/types'
 import { StatusIcon } from '../../components/JiraIcons'
 import { IssueCard } from './IssueCard'
 
-export function Column({ column, selected }: { column: BoardColumn; selected: string | null }) {
+export function Column({ column, index, selected }: { column: BoardColumn; index: number; selected: string | null }) {
+  const n = (index % 4) + 1
+  const tint = { '--c': `var(--col-${n})`, '--col-bg': `var(--col-${n}-bg)` } as CSSProperties
   return (
-    <div className="col">
+    <div className="col" style={tint}>
       <div className="col-h">
         <StatusIcon category={column.category} />
         {column.name} <span className="count">{column.issues.length}</span>

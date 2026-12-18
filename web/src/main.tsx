@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { LazyMotion, MotionConfig, domMax } from 'motion/react'
 import App from './App'
 import { DECK_STOPPED } from './lib/stopped'
 import '@fontsource/geist/400.css'
@@ -20,7 +21,11 @@ const root = createRoot(container)
 root.render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
+      <MotionConfig reducedMotion="user">
+        <LazyMotion features={domMax} strict>
+          <App />
+        </LazyMotion>
+      </MotionConfig>
     </QueryClientProvider>
   </StrictMode>,
 )

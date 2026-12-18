@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>claude-deck — style directions</title>
+<style>
+/* ---------- tokens per direction ---------- */
+:root{--radius:10px;--ease-out:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.34,1.56,.64,1)}
+body[data-dir="night"]{
+  --page:#12141B;--side:#0E1016;--surface:#1A1D26;--sunken:#161921;--hover:#222634;--line:#262A36;--line-strong:#343949;
+  --text:#E8EAF0;--text-2:#A3A8B8;--text-3:#6B7183;--primary:#E8EAF0;--on-primary:#12141B;
+  --running:#6EA8FF;--running-bg:rgba(110,168,255,.12);--waiting:#FFB547;--waiting-bg:rgba(255,181,71,.12);--done:#4ADE80;--done-bg:rgba(74,222,128,.12);
+  --col-todo:transparent;--col-dev:transparent;--col-test:transparent;--col-bar:transparent;
+}
+body[data-dir="day"]{
+  --page:#F6F6F7;--side:#F6F6F7;--surface:#FFFFFF;--sunken:#F0F0F2;--hover:#EDEDEF;--line:#E4E4E7;--line-strong:#D4D4D8;
+  --text:#18181B;--text-2:#52525B;--text-3:#8A8A93;--primary:#18181B;--on-primary:#fff;
+  --running:#2563EB;--running-bg:#EFF4FF;--waiting:#C2620A;--waiting-bg:#FFF6E8;--done:#15803D;--done-bg:#ECF8F0;
+  --col-todo:#F1F2F6;--col-dev:#EEF2FF;--col-test:#FFF7EC;--col-bar:1;
+}
+body[data-dir="glass"]{
+  --page:#E9ECF5;--side:rgba(255,255,255,.45);--surface:rgba(255,255,255,.72);--sunken:rgba(255,255,255,.35);--hover:rgba(255,255,255,.6);--line:rgba(24,24,40,.08);--line-strong:rgba(24,24,40,.16);
+  --text:#1B1C2A;--text-2:#4B4E66;--text-3:#83869C;--primary:#1B1C2A;--on-primary:#fff;
+  --running:#3B6CF6;--running-bg:rgba(59,108,246,.12);--waiting:#C8650B;--waiting-bg:rgba(245,158,11,.16);--done:#16A34A;--done-bg:rgba(22,163,74,.12);
+  --col-todo:transparent;--col-dev:transparent;--col-test:transparent;--col-bar:transparent;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:13px/1.4 "Geist",-apple-system,BlinkMacSystemFont,"Inter",sans-serif;color:var(--text);background:var(--page);overflow:hidden;transition:background .4s,color .4s}
+button{font:inherit;color:inherit;cursor:pointer}
+.mono{font-family:"Geist Mono",ui-monospace,SFMono-Regular,monospace}
+
+/* glass: the living background — hue follows the deck's mood */
+.aurora{position:fixed;inset:-20%;z-index:0;pointer-events:none;opacity:0;transition:opacity .5s}
+body[data-dir="glass"] .aurora{opacity:1}
+.aurora i{position:absolute;width:55vw;height:55vw;border-radius:50%;filter:blur(90px);opacity:.55;animation:drift 22s ease-in-out infinite alternate}
+.aurora i:nth-child(1){background:#8FB2FF;left:5%;top:0}
+.aurora i:nth-child(2){background:#C7B8FF;right:0;top:20%;animation-duration:28s}
+.aurora i:nth-child(3){background:var(--mood,#A8E6CF);left:30%;bottom:-10%;animation-duration:34s;transition:background 1.2s}
+@keyframes drift{to{transform:translate(8vw,-6vh) scale(1.15)}}
+
+/* ---------- shell ---------- */
+.app{position:relative;z-index:1;display:grid;grid-template-columns:216px 1fr;height:100vh}
+.side{background:var(--side);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;backdrop-filter:blur(20px)}
+.brand{display:flex;align-items:center;gap:8px;padding:6px 8px 14px;font-weight:600;font-size:14px}
+.mark{width:20px;height:20px;border-radius:6px;background:var(--primary);color:var(--on-primary);display:grid;place-items:center;font-size:10px;font-weight:700;position:relative}
+.mark::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:50%;background:var(--running);box-shadow:0 0 0 2px var(--side);animation:beat 2s var(--ease-out) infinite}
+.nav{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;color:var(--text-2);position:relative}
+.nav.on{color:var(--text);font-weight:500}
+.nav.on::before{content:"";position:absolute;inset:0;border-radius:7px;background:var(--hover);z-index:-1;view-transition-name:navpill}
+.nav .n{margin-left:auto;color:var(--text-3);font-variant-numeric:tabular-nums;display:inline-block}
+.nav .n.warn{color:var(--waiting);font-weight:600}
+.sec{margin:14px 8px 4px;color:var(--text-3);font-size:12px}
+.ws{display:flex;align-items:center;gap:8px;padding:5px 8px;color:var(--text-2)}
+.ws b{width:8px;height:8px;border-radius:2px}
+.ws .n{margin-left:auto;color:var(--text-3)}
+.ws .live{width:6px;height:6px;border-radius:50%;background:var(--running);margin-left:auto;animation:beat 2s infinite}
+
+.main{display:flex;flex-direction:column;min-width:0}
+.bar{height:48px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--surface);backdrop-filter:blur(20px)}
+.bar h1{font-size:14px;margin:0}.bar h1 span{color:var(--text-3);font-weight:400;margin-left:6px}
+.btn{height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--surface);display:inline-flex;align-items:center;gap:6px;transition:transform .12s,background .15s}
+.btn:active{transform:scale(.96)}
+.btn.primary{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.sp{flex:1}
+.scroll{flex:1;overflow:auto;padding:16px}
+
+/* ---------- needs you ---------- */
+.needs{border:1px solid color-mix(in srgb,var(--waiting) 35%,transparent);border-radius:var(--radius);background:var(--surface);margin-bottom:16px;overflow:hidden;backdrop-filter:blur(20px)}
+.needs header{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--waiting-bg);color:var(--waiting);font-weight:500}
+.bell{transform-origin:50% 0}
+.needs.ring .bell{animation:ring .7s var(--ease-out)}
+@keyframes ring{20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}
+.need{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.2fr) 48px auto;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line)}
+.need.enter{animation:slidein .45s var(--ease-out) both}
+@keyframes slidein{from{opacity:0;transform:translateY(-8px);background:var(--waiting-bg)}to{opacity:1;transform:none}}
+.need .t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.need .ask{color:var(--waiting);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.key{color:var(--text-3);font-size:12px;font-variant-numeric:tabular-nums}
+.when{color:var(--text-3);text-align:right}
+
+/* ---------- board ---------- */
+.board{display:flex;gap:12px;align-items:flex-start}
+.col{width:290px;flex:none;border-radius:12px;padding:8px;background:var(--sunken);position:relative;backdrop-filter:blur(16px)}
+body[data-dir="day"] .col[data-s="todo"]{background:var(--col-todo)}
+body[data-dir="day"] .col[data-s="dev"]{background:var(--col-dev)}
+body[data-dir="day"] .col[data-s="test"]{background:var(--col-test)}
+body[data-dir="day"] .col::before{content:"";position:absolute;left:12px;right:12px;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--c)}
+.col-h{display:flex;align-items:center;gap:8px;padding:4px 6px 10px;font-weight:500}
+.col-h .n{color:var(--text-3);font-weight:400}
+.ring-ic{width:12px;height:12px;border-radius:50%;border:2px solid var(--c)}
+
+.card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;cursor:pointer;
+  animation:rise .5s var(--ease-out) both;animation-delay:calc(var(--i,0) * 45ms);transition:transform .18s var(--ease-out),box-shadow .18s,border-color .18s;overflow:hidden}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.card:hover{transform:translateY(-2px);border-color:var(--line-strong);box-shadow:0 8px 24px -12px rgba(0,0,0,.35)}
+.card:active{transform:translateY(0) scale(.99)}
+.top{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.title{font-weight:500;line-height:1.4;margin-bottom:10px}
+.foot{display:flex;align-items:center;gap:6px;color:var(--text-3);font-size:12px}
+.tag{height:20px;padding:0 6px;border:1px solid var(--line);border-radius:5px;display:inline-flex;align-items:center;color:var(--text-2);font-size:12px}
+.foot .age{margin-left:auto}
+
+/* state pill */
+.state{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;transition:background .3s,color .3s}
+.state i{width:6px;height:6px;border-radius:50%;background:currentColor;position:relative}
+.card[data-state="running"] .state{background:var(--running-bg);color:var(--running)}
+.card[data-state="waiting"] .state{background:var(--waiting-bg);color:var(--waiting)}
+.card[data-state="done"] .state{background:var(--done-bg);color:var(--done)}
+.card[data-state="none"] .state{display:none}
+
+/* running: ping ring on the dot + a light sweeping the top edge */
+.card[data-state="running"] .state i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid currentColor;animation:ping 1.6s var(--ease-out) infinite}
+@keyframes ping{from{transform:scale(.6);opacity:.9}to{transform:scale(2.2);opacity:0}}
+.card[data-state="running"]::before{content:"";position:absolute;left:0;top:0;height:2px;width:40%;background:linear-gradient(90deg,transparent,var(--running),transparent);animation:sweep 2.4s ease-in-out infinite}
+@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+
+/* waiting: a slow breathing halo — the card is calling you */
+.card[data-state="waiting"]{border-color:color-mix(in srgb,var(--waiting) 45%,var(--line))}
+.card[data-state="waiting"]{animation:rise .5s var(--ease-out) both,breathe 2.6s ease-in-out .6s infinite}
+@keyframes breathe{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--waiting) 0%,transparent)}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--waiting) 22%,transparent)}}
+
+/* done: the check draws itself once */
+.check{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.check path{stroke-dasharray:14;stroke-dashoffset:14;animation:draw .5s .1s var(--ease-out) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* state change flash */
+.card.flip{animation:pop .5s var(--spring)}
+@keyframes pop{30%{transform:scale(1.035)}}
+
+/* counters roll */
+.roll{animation:roll .35s var(--ease-out)}
+@keyframes roll{from{transform:translateY(-70%);opacity:0}to{transform:none;opacity:1}}
+
+@keyframes beat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.7);opacity:.6}}
+
+/* card moving between columns */
+::view-transition-group(*){animation-duration:.45s;animation-timing-function:var(--spring)}
+
+/* night extras: state glows */
+body[data-dir="night"] .card[data-state="running"]{box-shadow:0 0 0 1px rgba(110,168,255,.12),0 8px 30px -14px rgba(110,168,255,.5)}
+
+/* toast */
+.toast{position:fixed;right:20px;bottom:76px;z-index:5;background:var(--primary);color:var(--on-primary);padding:10px 14px;border-radius:10px;box-shadow:0 12px 30px -10px rgba(0,0,0,.4);transform:translateY(20px);opacity:0;transition:transform .35s var(--spring),opacity .2s}
+.toast.show{transform:none;opacity:1}
+
+/* switcher */
+.pill{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:6;display:flex;gap:4px;padding:4px;border-radius:999px;background:#18181B;color:#fff;box-shadow:0 10px 30px -8px rgba(0,0,0,.45)}
+.pill button{white-space:nowrap;border:0;background:transparent;color:#A1A1AA;padding:7px 14px;border-radius:999px;transition:background .2s,color .2s}
+.pill button.on{background:#fff;color:#18181B}
+.pill .sim{color:#FFB547}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-dir="night">
+<div class="aurora"><i></i><i></i><i></i></div>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="mark">cd</span>claude-deck</div>
+    <div class="nav on">▦ My tickets <span class="n">27</span></div>
+    <div class="nav">▤ Sessions <span class="n warn" id="needN">3 need you</span></div>
+    <div class="nav">＋ New chat</div>
+    <div class="nav">✦ New debug</div>
+    <div class="sec">Workspaces</div>
+    <div class="ws"><b style="background:#6366F1"></b>aligno <span class="live"></span></div>
+    <div class="ws"><b style="background:#0EA5E9"></b>bee <span class="n">0</span></div>
+    <div class="ws"><b style="background:#14B8A6"></b>candidate <span class="n">0</span></div>
+    <div class="ws"><b style="background:#A855F7"></b>hrm <span class="n">0</span></div>
+    <div class="ws"><b style="background:#6366F1"></b>meonet <span class="live"></span></div>
+  </aside>
+
+  <main class="main">
+    <div class="bar">
+      <h1>My tickets<span>9</span></h1>
+      <button class="btn">BO Sprint 77 ▾</button>
+      <span class="sp"></span>
+      <button class="btn primary">＋ New ticket</button>
+    </div>
+    <div class="scroll">
+      <section class="needs" id="needs">
+        <header><span class="bell">🔔</span> Needs you <span id="needCount">3</span></header>
+        <div class="need"><span class="key">BO-6004</span><span class="t">PA26 - Hiệu chỉnh năm bằng Excel</span><span class="ask">Claude is waiting for your input</span><span class="when">1d</span><button class="btn">Open</button></div>
+        <div class="need"><span class="key">Chat</span><span class="t">Phiếu đánh giá năm ủy quyền</span><span class="ask">Claude is waiting for your input</span><span class="when">44m</span><button class="btn">Open</button></div>
+        <div class="need"><span class="key">Chat</span><span class="t">Việc còn lại trước khi release</span><span class="ask">Claude is waiting for your input</span><span class="when">2d</span><button class="btn">Open</button></div>
+      </section>
+
+      <div class="board">
+        <div class="col" data-s="todo" style="--c:#94A3B8">
+          <div class="col-h"><span class="ring-ic"></span>Todo <span class="n" id="nTodo">2</span></div>
+          <div class="list" id="todo">
+            <div class="card" data-state="none" style="--i:0;view-transition-name:c6093" id="c6093">
+              <div class="top"><span class="key">BO-6093</span><span class="state"><i></i><span class="lbl"></span></span></div>
+              <div class="title">[GGrow PA26] Bug upload 3 file Danh sách NV / Kết quả các kỳ</div>
+              <div class="foot"><span>= Medium</span><span class="age">1d</span></div>
+            </div>
+            <div class="card" data-state="none" style="--i:1;view-transition-name:c6051" id="c6051">
+              <div class="top"><span class="key">BO-6051</span><span class="state"><i></i><span class="lbl"></span></span></div>
+              <div class="title">GGrow - Update lại trạng thái phiếu đánh giá sau khi điều chỉnh deadline</div>
+              <div class="foot"><span>= Medium</span><span class="age">3d</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="col" data-s="dev" style="--c:#6366F1">
+          <div class="col-h"><span class="ring-ic"></span>Developing <span class="n" id="nDev">2</span></div>
+          <div class="list" id="dev">
+            <div class="card" data-state="waiting" style="--i:2;view-transition-name:c6004" id="c6004">
+              <div class="top"><span class="key">BO-6004</span><span class="state"><i></i><span class="lbl">Waiting</span></span></div>
+              <div class="title">PA26 - Hiệu chỉnh năm bằng Excel</div>
+              <div class="foot"><span class="tag">aligno</span><span class="tag">GHN</span><span class="age">1d</span></div>
+            </div>
+            <div class="card" data-state="running" style="--i:3;view-transition-name:c5980" id="c5980">
+              <div class="top"><span class="key">BO-5980</span><span class="state"><i></i><span class="lbl">Running</span></span></div>
+              <div class="title">Kỳ quý: chặn tạo trùng khi import cấu hình</div>
+              <div class="foot"><span class="tag">aligno</span><span class="tag">GHN</span><span class="age mono">12:04</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="col" data-s="test" style="--c:#F59E0B">
+          <div class="col-h"><span class="ring-ic"></span>Testing <span class="n" id="nTest">1</span></div>
+          <div class="list" id="test">
+            <div class="card" data-state="done" style="--i:4;view-transition-name:c5912" id="c5912">
+              <div class="top"><span class="key">BO-5912</span><span class="state"><svg class="check" viewBox="0 0 12 12"><path d="M2.5 6.5l2.2 2.2L9.5 3.8"/></svg><span class="lbl">Ended</span></span></div>
+              <div class="title">Meonet: sửa phân trang danh sách nhân viên</div>
+              <div class="foot"><span class="tag">meonet</span><span class="tag">meonet</span><span class="age">2d</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast">Moved BO-5980 to Testing</div>
+
+<nav class="pill">
+  <button data-dir="night" class="on">A · Night shift</button>
+  <button data-dir="day">B · Daylight colour</button>
+  <button data-dir="glass">C · Soft glass</button>
+  <button class="sim" id="sim">▶ Simulate events</button>
+</nav>
+
+<script>
+const $=s=>document.querySelector(s);
+const vt=fn=>document.startViewTransition?document.startViewTransition(fn):fn();
+
+document.querySelectorAll('.pill [data-dir]').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.pill [data-dir]').forEach(x=>x.classList.toggle('on',x===b));
+  document.body.dataset.dir=b.dataset.dir;
+  document.querySelectorAll('.card').forEach(c=>{c.style.animation='none';c.offsetWidth;c.style.animation=''});
+});
+
+function roll(el,text){el.textContent=text;el.classList.remove('roll');el.offsetWidth;el.classList.add('roll')}
+function setState(card,state,label){
+  card.dataset.state=state;
+  card.querySelector('.lbl').textContent=label;
+  const pill=card.querySelector('.state');
+  pill.querySelector('svg')?.remove();
+  if(state==='done'){pill.insertAdjacentHTML('afterbegin','<svg class="check" viewBox="0 0 12 12"><path d="M2.5 6.5l2.2 2.2L9.5 3.8"/></svg>');pill.querySelector('i')?.remove()}
+  else if(!pill.querySelector('i')) pill.insertAdjacentHTML('afterbegin','<i></i>');
+  card.classList.remove('flip');card.offsetWidth;card.classList.add('flip');
+}
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2200)}
+function mood(c){document.querySelector('.aurora i:nth-child(3)').style.setProperty('--mood',c)}
+
+let step=0;
+$('#sim').onclick=()=>{
+  const s=step++%4;
+  if(s===0){ // Execute: Todo card starts running
+    const c=$('#c6093');
+    vt(()=>{$('#dev').prepend(c);roll($('#nTodo'),'1');roll($('#nDev'),'3')});
+    setTimeout(()=>setState(c,'running','Running'),250);
+    mood('#8FD3FF');toast('Started BO-6093 in tmux');
+  }else if(s===1){ // Claude asks for input
+    const c=$('#c5980');setState(c,'waiting','Waiting');
+    const n=$('#needs');n.classList.remove('ring');n.offsetWidth;n.classList.add('ring');
+    n.querySelector('header').insertAdjacentHTML('afterend','<div class="need enter"><span class="key">BO-5980</span><span class="t">Kỳ quý: chặn tạo trùng khi import</span><span class="ask">Claude wants to run make check</span><span class="when">now</span><button class="btn">Open</button></div>');
+    roll($('#needCount'),'4');roll($('#needN'),'4 need you');mood('#FFD08A');
+  }else if(s===2){ // turn ends
+    setState($('#c6004'),'done','Ended');mood('#A8E6CF');toast('BO-6004 finished its turn');
+  }else{ // Ready for test
+    const c=$('#c6004');
+    vt(()=>{$('#test').prepend(c);roll($('#nDev'),'2');roll($('#nTest'),'2')});
+    toast('Moved BO-6004 to Testing');
+  }
+};
+</script>
+</body>
+</html>

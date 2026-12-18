@@ -88,8 +88,8 @@ export function BoardColumns({ board, needs, selected }: { board: Board; needs: 
     <>
       <NeedsYou issues={waiting} />
       <div className="board">
-        {board.columns.map((c) => (
-          <Column key={c.name} column={c} selected={selected} />
+        {board.columns.map((c, i) => (
+          <Column key={c.name} column={c} index={i} selected={selected} />
         ))}
       </div>
     </>
