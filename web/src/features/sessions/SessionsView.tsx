@@ -1,11 +1,14 @@
 import { Fragment, useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { LayoutGroup } from 'motion/react'
+import * as m from 'motion/react-m'
 import { api } from '../../api/client'
 import { useConfig, useSessions } from '../../api/queries'
 import type { SessionRow } from '../../api/types'
 import { useApplySession } from '../../api/useApplySession'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
+import { StateMark, type StateCls } from '../../components/StatePill'
 import { Tag } from '../../components/Tag'
 import { selectSession, sessionsHref, useSessionRoute, useWorkspaceRoute } from '../../lib/route'
 import { relAge } from '../../lib/time'
@@ -34,7 +37,7 @@ const label = (s: SessionRow) => (s.kind !== 'ticket' ? s.summary || s.cardKey :
 
 const dot = (s: SessionRow) => (s.status === 'waiting' ? 'var(--waiting-dot)' : 'var(--running)')
 
-function stateLine(s: SessionRow): { cls: string; text: string } {
+function stateLine(s: SessionRow): { cls: StateCls; text: string } {
   switch (s.status) {
     case 'waiting':
       return { cls: 'waiting', text: `${s.detail || 'Waiting'} · ${relAge(s.lastEventAt || s.startedAt)}` }
@@ -170,8 +173,12 @@ function Row({ s, on, showWorkspace, onSelect }: {
     }
   }
   return (
-    <div
+    <m.div
       className={`sess-item${on ? ' on' : ''}`}
+      data-state={s.status}
+      layout="position"
+      layoutId={`sess-${s.cardKey}`}
+      transition={{ layout: { type: 'spring', stiffness: 380, damping: 32 } }}
       role="button"
       tabIndex={0}
       onClick={onSelect}
@@ -209,7 +216,7 @@ function Row({ s, on, showWorkspace, onSelect }: {
         <div className="t">{s.summary || s.cardKey}</div>
       )}
       <div className={`s ${line.cls}`} title={s.detail || undefined}>
-        <i />
+        <StateMark cls={line.cls} />
         <span className="txt">{line.text}</span>
       </div>
       {acts.length > 0 && (
@@ -247,12 +254,13 @@ function Row({ s, on, showWorkspace, onSelect }: {
           )}
         </span>
       )}
-    </div>
+    </m.div>
   )
 }
 
-function Group({ title, rows, current, showWorkspace, onSelect }: {
+function Group({ title, tone, rows, current, showWorkspace, onSelect }: {
   title: string
+  tone: StateCls
   rows: SessionRow[]
   current: SessionRow | null
   showWorkspace: boolean
@@ -261,7 +269,7 @@ function Group({ title, rows, current, showWorkspace, onSelect }: {
   if (rows.length === 0) return null
   return (
     <>
-      <div className="sess-group">{title}</div>
+      <div className={`sess-group tone-${tone}`}>{title}</div>
       {rows.map((s) => (
         <Row
           key={s.cardKey}
@@ -303,7 +311,7 @@ export function SessionsView() {
 
   return (
     <div className="sess">
-      <div className="sess-list">
+      <m.div className="sess-list" layoutScroll>
         <div className="bar">
           {wsId ? (
             <h1 className="ws-title">
@@ -332,13 +340,15 @@ export function SessionsView() {
             <a className="sess-all" href={sessionsHref}>All sessions</a>
           </div>
         )}
-        <Group title="Needs you" rows={waiting} current={current} showWorkspace={!wsId} onSelect={setSelected} />
-        <Group title="Running" rows={running} current={current} showWorkspace={!wsId} onSelect={setSelected} />
-        <Group title="Ended" rows={ended} current={current} showWorkspace={!wsId} onSelect={setSelected} />
+        <LayoutGroup>
+          <Group title="Needs you" tone="waiting" rows={waiting} current={current} showWorkspace={!wsId} onSelect={setSelected} />
+          <Group title="Running" tone="running" rows={running} current={current} showWorkspace={!wsId} onSelect={setSelected} />
+          <Group title="Ended" tone="done" rows={ended} current={current} showWorkspace={!wsId} onSelect={setSelected} />
+        </LayoutGroup>
         {sessions.data && rows.length === 0 && (
           <div className="sess-group">{wsId ? `No sessions in ${wsId} yet.` : 'No sessions yet.'}</div>
         )}
-      </div>
+      </m.div>
       <div className="sess-main">
         <div className="stabs">
           {live.map((s) => (

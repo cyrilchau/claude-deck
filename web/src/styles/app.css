@@ -469,7 +469,18 @@ li>.pl-add{left:-52px}
 .brand-mark{position:relative}
 .brand-mark.live::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:50%;background:var(--running);box-shadow:0 0 0 2px var(--page);animation:beat 2s ease-in-out infinite}
 
+/* sessions list */
+.sess-group[class*=tone-]::before{content:"";width:3px;height:12px;border-radius:2px;align-self:center;background:var(--tone)}
+.sess-group.tone-waiting{--tone:var(--waiting-dot)} .sess-group.tone-running{--tone:var(--running)} .sess-group.tone-done{--tone:var(--done)}
+.sess-item{position:relative;overflow:hidden}
+.sess-item .s i{position:relative}
+.sess-item .s.running i::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1.5px solid var(--running);animation:ping 1.6s var(--ease-out) infinite}
+.sess-item[data-state=running]::before,.sess-item[data-state=starting]::before{content:"";position:absolute;left:0;top:0;height:2px;width:40%;background:linear-gradient(90deg,transparent,var(--running),transparent);animation:sweep 2.4s ease-in-out infinite}
+.sess-item[data-state=waiting]{box-shadow:inset 0 0 0 1px var(--waiting-line);animation:breathe-in 2.6s ease-in-out infinite}
+@keyframes breathe-in{0%,100%{box-shadow:inset 0 0 0 1px var(--waiting-line)}50%{box-shadow:inset 0 0 0 1px var(--waiting-dot),inset 0 0 0 4px rgba(245,158,11,.14)}}
+
 @media (prefers-reduced-motion:reduce){
+  .sess-item,.sess-item::before,.sess-item .s i::after{animation:none!important}
   .card,.card::before,.state i::after,.bell.ring,.beat,.brand-mark.live::after{animation:none!important}
   .tick path{animation:none;stroke-dashoffset:0}
   .card-m,.card-wrap,.btn{transition:none} .card-m:hover,.card-wrap:hover{translate:none}
