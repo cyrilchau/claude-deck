@@ -8,6 +8,7 @@ import type { Auth } from '../api/types'
 import { patternsHref, sessionsHref, useWorkspaceRoute, type View } from '../lib/route'
 import { noHooksHint, workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
+import { RollingNumber } from './RollingNumber'
 import { StopDeck } from './StopDeck'
 
 function initials(name: string) {
@@ -36,6 +37,8 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
   const waiting = live.filter((s) => s.status === 'waiting').length
   const byWorkspace = liveCounts(live.map((s) => s.workspaceId))
   const byAccount = liveCounts(live.map((s) => s.accountId))
+  const waitingIn = new Set(live.filter((s) => s.status === 'waiting').flatMap((s) => [`w:${s.workspaceId}`, `a:${s.accountId}`]))
+  const running = live.some((s) => s.status === 'running' || s.status === 'starting')
   const wsView = useWorkspaceRoute()?.id ?? null
   const [newChat, setNewChat] = useState(false)
   const [addWs, setAddWs] = useState(false)
@@ -56,7 +59,7 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
           </a>
           <a href={sessionsHref} className={view === 'sessions' ? 'icon-btn on' : 'icon-btn'} aria-label={sessionsTitle} title={sessionsTitle}>
             <Icon name="term" />
-            {waiting > 0 && <i className="dot" />}
+            {waiting > 0 && <i className="dot beat" />}
           </a>
           <button className="icon-btn" aria-label="New chat" title="New chat" onClick={() => setNewChat(true)}>
             <Icon name="plus" />
@@ -70,7 +73,10 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
   return (
     <aside className="side">
       <div className="brand">
-        <span className="brand-mark">cd</span>claude-deck
+        <span className={running ? 'brand-mark live' : 'brand-mark'} title={running ? 'A session is running' : undefined}>
+          cd
+        </span>
+        claude-deck
         <button className="icon-btn" aria-label="Hide sidebar" title="Hide sidebar" onClick={onToggle}>
           <Icon name="sidebar" />
         </button>
@@ -79,12 +85,18 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
         <a href="#/" className={view === 'board' ? 'on' : undefined}>
           <Icon name="board" />
           My tickets
-          {ticketCount !== null && <span className="count">{ticketCount}</span>}
+          {ticketCount !== null && <RollingNumber className="count" value={ticketCount} />}
         </a>
         <a href={sessionsHref} className={view === 'sessions' && !wsView ? 'on' : undefined}>
           <Icon name="term" />
           Sessions
-          {waiting > 0 ? <span className="count warn">{waiting} need you</span> : <span className="count">{live.length}</span>}
+          {waiting > 0 ? (
+            <span className="count warn">
+              <RollingNumber value={waiting} /> need you
+            </span>
+          ) : (
+            <RollingNumber className="count" value={live.length} />
+          )}
         </a>
         <button className="item sub" onClick={() => setNewChat(true)}>
           <Icon name="plus" size={14} />
@@ -114,7 +126,14 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
             </button>
           </h4>
           {cfg.workspaces.map((w) => (
-            <WorkspaceRow key={w.id} ws={w} color={workspaceColor(cfg, w.id)} live={byWorkspace.get(w.id) ?? 0} on={wsView === w.id} />
+            <WorkspaceRow
+              key={w.id}
+              ws={w}
+              color={workspaceColor(cfg, w.id)}
+              live={byWorkspace.get(w.id) ?? 0}
+              waiting={waitingIn.has(`w:${w.id}`)}
+              on={wsView === w.id}
+            />
           ))}
           {addWs && <AddWorkspaceDialog onClose={() => setAddWs(false)} />}
         </>
@@ -126,7 +145,10 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
             <div className="ws" key={a.id} title={a.email}>
               <span className="name">{a.label || a.id}</span>
               {a.hooks ? (
-                <span className="count">{byAccount.get(a.id) ?? 0} live</span>
+                <span className="count">
+                  {(byAccount.get(a.id) ?? 0) > 0 && <i className={waitingIn.has(`a:${a.id}`) ? 'live-dot waiting beat' : 'live-dot beat'} />}
+                  <RollingNumber value={byAccount.get(a.id) ?? 0} /> live
+                </span>
               ) : (
                 <span className="count warn" title={noHooksHint}>no hooks</span>
               )}

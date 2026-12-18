@@ -462,9 +462,15 @@ li>.pl-add{left:-52px}
 .bell.ring{animation:ring .8s var(--ease-out)}
 @keyframes ring{15%{transform:rotate(16deg)}35%{transform:rotate(-13deg)}55%{transform:rotate(9deg)}75%{transform:rotate(-4deg)}}
 @keyframes beat{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.65);opacity:.55}}
+.beat{animation:beat 2s ease-in-out infinite}
+.live-dot,.ws i.live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--running);margin-right:6px;vertical-align:1px}
+.live-dot.waiting,.ws i.live-dot.waiting{background:var(--waiting-dot)}
+.ws .count{display:inline-flex;align-items:center;gap:4px} .ws .count .live-dot{margin-right:2px}
+.brand-mark{position:relative}
+.brand-mark.live::after{content:"";position:absolute;right:-2px;bottom:-2px;width:7px;height:7px;border-radius:50%;background:var(--running);box-shadow:0 0 0 2px var(--page);animation:beat 2s ease-in-out infinite}
 
 @media (prefers-reduced-motion:reduce){
-  .card,.card::before,.state i::after,.bell.ring,.beat{animation:none!important}
+  .card,.card::before,.state i::after,.bell.ring,.beat,.brand-mark.live::after{animation:none!important}
   .tick path{animation:none;stroke-dashoffset:0}
   .card-m,.card-wrap,.btn{transition:none} .card-m:hover,.card-wrap:hover{translate:none}
 }

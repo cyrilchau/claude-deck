@@ -4,9 +4,11 @@ import { api } from '../../api/client'
 import type { Workspace } from '../../api/types'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Icon } from '../../components/Icon'
+import { RollingNumber } from '../../components/RollingNumber'
 import { workspaceHref } from '../../lib/route'
 
-export function WorkspaceRow({ ws, color, live, on }: { ws: Workspace; color: string; live: number; on: boolean }) {
+/** `waiting` colours the live dot amber: one of its sessions waits for you. */
+export function WorkspaceRow({ ws, color, live, waiting, on }: { ws: Workspace; color: string; live: number; waiting: boolean; on: boolean }) {
   const qc = useQueryClient()
   const [open, setOpen] = useState(false)
   const [dialog, setDialog] = useState<'template' | 'remove' | null>(null)
@@ -60,7 +62,10 @@ export function WorkspaceRow({ ws, color, live, on }: { ws: Workspace; color: st
         <a className="ws-link" href={workspaceHref(ws.id)} title={`${ws.path}: show its sessions`}>
           <i style={{ background: color }} />
           <span className="name">{ws.id}</span>
-          <span className="count" title="Live sessions">{live}</span>
+          <span className="count" title="Live sessions">
+            {live > 0 && <i className={waiting ? 'live-dot waiting beat' : 'live-dot beat'} />}
+            <RollingNumber value={live} />
+          </span>
         </a>
         <button
           className="icon-btn more"
