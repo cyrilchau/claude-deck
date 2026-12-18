@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api/client'
 import { useAuth, useBoard, useDeckEvents } from './api/queries'
 import type { BoardIssue } from './api/types'
+import { Favicon } from './components/Favicon'
 import { IconSprite } from './components/Icon'
 import { Sidebar } from './components/Sidebar'
 import { Toaster } from './components/Toaster'
@@ -96,6 +97,7 @@ export default function App() {
   return (
     <div className={sideHidden ? 'app side-hidden' : 'app'}>
       <IconSprite />
+      <Favicon />
       <Sidebar auth={auth.data} ticketCount={total} view={view} hidden={sideHidden} onToggle={() => setSideHidden(!sideHidden)} />
       <main className="main">
         {view === 'sessions' ? (
