@@ -75,7 +75,7 @@ export function ReviewView({ cardKey }: { cardKey: string }) {
         </a>
         <h1 className="rv-title">
           {cardKey}
-          {data?.summary && <span>{data.summary}</span>}
+          {data?.summary && <span className="sub">{data.summary}</span>}
         </h1>
         <span className="sp" />
         {openError && <span className="err" role="alert">{openError}</span>}

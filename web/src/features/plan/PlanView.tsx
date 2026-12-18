@@ -27,7 +27,7 @@ export function PlanView({ cardKey }: { cardKey: string }) {
         </a>
         <h1 className="rv-title">
           {cardKey}
-          {doc?.summary && <span>{doc.summary}</span>}
+          {doc?.summary && <span className="sub">{doc.summary}</span>}
         </h1>
         {doc && (
           <span className={doc.pending ? 'rv-badge pl-waiting' : 'rv-badge'}>

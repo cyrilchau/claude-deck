@@ -14,6 +14,7 @@
   --col-1:#94A3B8; --col-1-bg:#F1F2F6; --col-2:#6366F1; --col-2-bg:#EEF1FD;
   --col-3:#F59E0B; --col-3-bg:#FEF6EA; --col-4:#22C55E; --col-4-bg:#EDF8F1;
   --ease-out:cubic-bezier(.2,.8,.2,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  --pill-shadow:0 1px 2px rgba(24,24,27,.08),0 0 0 1px rgba(24,24,27,.05);
   --shadow-lift:0 8px 20px -12px rgba(24,24,27,.3);
   --shadow-panel:-12px 0 32px rgba(24,24,27,.08), -1px 0 0 var(--line);
   font-family:"Geist",ui-sans-serif,system-ui,sans-serif; font-size:13px; color:var(--text);

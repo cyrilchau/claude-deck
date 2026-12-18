@@ -8,6 +8,7 @@ import type { Auth } from '../api/types'
 import { patternsHref, sessionsHref, useWorkspaceRoute, type View } from '../lib/route'
 import { noHooksHint, workspaceColor } from '../lib/workspace'
 import { Icon } from './Icon'
+import { Logo } from './Logo'
 import { RollingNumber } from './RollingNumber'
 import { StopDeck } from './StopDeck'
 
@@ -50,6 +51,7 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
     const sessionsTitle = waiting > 0 ? `Sessions: ${waiting} need you` : 'Sessions'
     return (
       <aside className="side rail">
+        <Logo live={running} />
         <button className="icon-btn" aria-label="Show sidebar" title="Show sidebar" onClick={onToggle}>
           <Icon name="sidebar" />
         </button>
@@ -73,9 +75,7 @@ export function Sidebar({ auth, ticketCount, view, hidden, onToggle }: {
   return (
     <aside className="side">
       <div className="brand">
-        <span className={running ? 'brand-mark live' : 'brand-mark'} title={running ? 'A session is running' : undefined}>
-          cd
-        </span>
+        <Logo live={running} />
         claude-deck
         <button className="icon-btn" aria-label="Hide sidebar" title="Hide sidebar" onClick={onToggle}>
           <Icon name="sidebar" />

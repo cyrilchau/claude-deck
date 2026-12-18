@@ -48,7 +48,7 @@ export function ReportView({ cardKey }: { cardKey: string }) {
         </a>
         <h1 className="rv-title">
           {cardKey}
-          <span>Report</span>
+          <span className="sub">Report</span>
         </h1>
         <span className="sp" />
         <a className="btn" href={patternsHref()}>Patterns</a>

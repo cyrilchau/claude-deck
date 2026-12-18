@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>claude-deck — header and sidebar options</title>
+<link rel="icon" id="fav" href="">
+<style>
+:root{
+  --page:#F6F6F7;--surface:#fff;--sunken:#F0F0F2;--hover:#EDEDEF;--selected:#E7E7EA;--line:#E4E4E7;--line-strong:#D4D4D8;
+  --text:#18181B;--text-2:#52525B;--text-3:#8A8A93;--running:#2563EB;--waiting:#C2620A;--waiting-dot:#F59E0B;--waiting-bg:#FFF6E8;
+  --col-1:#94A3B8;--col-1-bg:#F1F2F6;--col-2:#6366F1;--col-2-bg:#EEF1FD;--col-3:#F59E0B;--col-3-bg:#FEF6EA;
+}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.4 "Geist",-apple-system,BlinkMacSystemFont,sans-serif;color:var(--text);background:#DCDDE2;padding:24px 24px 90px}
+h2{font-size:15px;margin:28px 0 4px} h2:first-child{margin-top:0}
+.note{color:#52525B;margin:0 0 12px;max-width:80ch}
+.frame{height:430px;border-radius:12px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(0,0,0,.35);display:grid;grid-template-columns:224px 1fr;background:var(--page)}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mark{width:22px;height:22px;flex:none;display:block}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--running);display:inline-block}
+.dot.w{background:var(--waiting-dot)}
+.cnt{margin-left:auto;color:var(--text-3);font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:6px}
+.warn{color:var(--waiting);font-weight:500}
+.sw{width:8px;height:8px;border-radius:2px;flex:none}
+.btn{height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:#fff;display:inline-flex;align-items:center;gap:6px;font:inherit}
+.btn.primary{background:var(--text);color:#fff;border-color:var(--text)}
+.search{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:7px;color:var(--text-3);width:220px;background:#fff}
+kbd{font:11px "Geist Mono",ui-monospace,monospace;color:var(--text-3);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:auto;background:var(--page)}
+.board{display:flex;gap:12px;padding:16px}
+.col{width:220px;border-radius:10px;padding:8px;position:relative}
+.col::before{content:"";position:absolute;left:12px;right:12px;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--c)}
+.col b{display:block;padding:4px 6px 10px;font-weight:500}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;height:64px;margin-bottom:8px}
+.me{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px}
+.avatar{width:24px;height:24px;border-radius:50%;background:#DDE3EA;display:grid;place-items:center;font-size:11px;font-weight:600;color:#3F4A5A}
+.me small{display:block;color:var(--text-3);font-size:12px}
+
+/* ---------- A: inset panel ---------- */
+.a .side{padding:10px 8px;display:flex;flex-direction:column;gap:1px}
+.a .brand{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;font-weight:600;font-size:14px;letter-spacing:-.01em}
+.a .brand .ws{margin-left:auto;color:var(--text-3)}
+.a .item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:var(--text-2)}
+.a .item.on{background:#fff;color:var(--text);font-weight:500;box-shadow:0 1px 2px rgba(24,24,27,.08),0 0 0 1px rgba(24,24,27,.04)}
+.a .item.sub{color:var(--text-3)}
+.a .sec{margin:16px 8px 4px;font-size:12px;color:var(--text-3);display:flex;align-items:center}
+.a .main{margin:8px 8px 8px 0;background:#fff;border-radius:10px;box-shadow:0 0 0 1px rgba(24,24,27,.06),0 2px 6px -2px rgba(24,24,27,.08);display:flex;flex-direction:column;overflow:hidden}
+.a .bar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px}
+.a .bar h1{font-size:15px;margin:0;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:8px}
+.a .bar h1 .n{font-weight:500;font-size:12px;color:var(--text-2);background:var(--sunken);border-radius:999px;padding:1px 8px}
+.a .chip{height:26px;padding:0 10px;border-radius:999px;background:var(--sunken);display:inline-flex;align-items:center;gap:6px;color:var(--text-2)}
+.a .board{border-top:1px solid var(--line);flex:1}
+
+/* ---------- B: dark sidebar ---------- */
+.b .side{background:#17181C;color:#C9CBD3;padding:10px 8px;display:flex;flex-direction:column;gap:1px}
+.b .brand{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;font-weight:600;font-size:14px;color:#fff}
+.b .item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:#A1A4AF}
+.b .item.on{background:#2A2C33;color:#fff;font-weight:500}
+.b .item.sub{color:#7A7D88}
+.b .sec{margin:16px 8px 4px;font-size:12px;color:#6E717C}
+.b .cnt{color:#7A7D88} .b .warn{color:#FFB547}
+.b .me{border-top:1px solid #26282E;color:#E4E5EA} .b .me small{color:#7A7D88} .b .avatar{background:#2F323A;color:#C9CBD3}
+.b .main{display:flex;flex-direction:column;background:var(--page)}
+.b .bar{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line)}
+.b .bar .crumb{color:var(--text-3)} .b .bar h1{font-size:15px;margin:0;font-weight:600}
+
+/* ---------- C: top header ---------- */
+.c{grid-template-columns:1fr;grid-template-rows:48px 1fr}
+.c .top{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:0 12px;background:#fff;border-bottom:1px solid var(--line)}
+.c .top .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;width:200px}
+.c .top .search{width:380px;margin:0 auto}
+.c .body{display:grid;grid-template-columns:212px 1fr;min-height:0}
+.c .side{padding:10px 8px;display:flex;flex-direction:column;gap:1px;border-right:1px solid var(--line)}
+.c .item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:var(--text-2)}
+.c .item.on{background:var(--selected);color:var(--text);font-weight:500}
+.c .item.sub{color:var(--text-3)}
+.c .sec{margin:16px 8px 4px;font-size:12px;color:var(--text-3)}
+.c .sub-bar{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px}
+.c .sub-bar h1{font-size:15px;margin:0;font-weight:600}
+
+/* favicon strip */
+.favs{display:flex;gap:28px;align-items:flex-end;background:#fff;border-radius:12px;padding:16px 20px;flex-wrap:wrap}
+.fav{display:flex;flex-direction:column;align-items:center;gap:6px;color:#52525B;font-size:12px}
+.tab{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:9px 9px 0 0;background:#E8E8EC;min-width:230px;font-size:12px}
+.tab img{width:16px;height:16px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="logo" viewBox="100 100 824 824">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="#18181B"/>
+    <rect x="227" y="300" width="150" height="420" rx="36" fill="#fff"/>
+    <rect x="437" y="300" width="150" height="300" rx="36" fill="#fff"/>
+    <rect x="647" y="300" width="150" height="200" rx="36" fill="#fff"/>
+    <circle cx="512" cy="525" r="42" fill="#F59E0B"/>
+  </symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M12 15h5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-bug" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="13" rx="5"/><path d="M12 7V4M4 13h3M17 13h3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></symbol>
+  <symbol id="i-side" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3.5M4 4v4h4M4 13a8 8 0 0 0 14.9 3.5M20 20v-4h-4"/></symbol>
+</svg>
+
+<template id="nav">
+  <div class="item on"><svg class="i"><use href="#i-board"/></svg>My tickets<span class="cnt">27</span></div>
+  <div class="item"><svg class="i"><use href="#i-term"/></svg>Sessions<span class="cnt warn">3 need you</span></div>
+  <div class="item sub"><svg class="i"><use href="#i-plus"/></svg>New chat</div>
+  <div class="item sub"><svg class="i"><use href="#i-bug"/></svg>New debug</div>
+  <div class="sec">Workspaces</div>
+  <div class="item"><i class="sw" style="background:#6366F1"></i>aligno<span class="cnt"><i class="dot w"></i>2</span></div>
+  <div class="item"><i class="sw" style="background:#0EA5E9"></i>bee<span class="cnt">0</span></div>
+  <div class="item"><i class="sw" style="background:#A855F7"></i>hrm<span class="cnt">0</span></div>
+  <div class="item"><i class="sw" style="background:#6366F1"></i>meonet<span class="cnt"><i class="dot w"></i>1</span></div>
+</template>
+<template id="board">
+  <div class="board">
+    <div class="col" style="--c:var(--col-1);background:var(--col-1-bg)"><b>Todo 2</b><div class="card"></div><div class="card"></div></div>
+    <div class="col" style="--c:var(--col-2);background:var(--col-2-bg)"><b>Developing 1</b><div class="card"></div></div>
+    <div class="col" style="--c:var(--col-3);background:var(--col-3-bg)"><b>Testing 0</b></div>
+  </div>
+</template>
+<template id="me">
+  <div class="me"><span class="avatar">CG</span><div>Cát Châu Gia<small>Jira connected</small></div></div>
+</template>
+
+<h2>A · Inset panel</h2>
+<p class="note">The sidebar melts into the grey page with no divider; the work area is a white panel with rounded corners floating beside it, and the header lives inside the panel. The logo is the app icon; the active item is a white pill. Like Linear and Front.</p>
+<div class="frame a">
+  <aside class="side"><div class="brand"><svg class="mark"><use href="#logo"/></svg>claude-deck<svg class="i ws"><use href="#i-side"/></svg></div><slot data-t="nav"></slot><slot data-t="me"></slot></aside>
+  <main class="main">
+    <div class="bar"><h1>My tickets <span class="n">9</span></h1><span class="chip">BO Sprint 77 <svg class="i" style="width:12px"><use href="#i-chev"/></svg></span>
+      <span style="flex:1"></span><label class="search"><svg class="i"><use href="#i-search"/></svg>Search tickets<kbd>/</kbd></label><svg class="i" style="color:#52525B"><use href="#i-refresh"/></svg><button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>New ticket</button></div>
+    <slot data-t="board"></slot>
+  </main>
+</div>
+
+<h2>B · Dark sidebar</h2>
+<p class="note">The sidebar turns dark like the app icon and the terminals; the work area stays light. The header shows the page as a breadcrumb. Strong contrast, and the sidebar no longer looks washed out.</p>
+<div class="frame b">
+  <aside class="side"><div class="brand"><svg class="mark"><use href="#logo"/></svg>claude-deck</div><slot data-t="nav"></slot><slot data-t="me"></slot></aside>
+  <main class="main">
+    <div class="bar"><span class="crumb">claude-deck /</span><h1>My tickets</h1><span style="color:var(--text-3)">9</span><button class="btn">BO Sprint 77 <svg class="i" style="width:12px"><use href="#i-chev"/></svg></button>
+      <span style="flex:1"></span><label class="search"><svg class="i"><use href="#i-search"/></svg>Search tickets<kbd>/</kbd></label><button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>New ticket</button></div>
+    <slot data-t="board"></slot>
+  </main>
+</div>
+
+<h2>C · Top header</h2>
+<p class="note">A full-width header across the top: logo on the left, search in the middle, New ticket on the right. The sidebar below it only holds navigation, and each page has its own small title row. Like Airtable and Render.</p>
+<div class="frame c">
+  <div class="top"><div class="brand"><svg class="mark"><use href="#logo"/></svg>claude-deck</div><label class="search"><svg class="i"><use href="#i-search"/></svg>Search tickets<kbd>/</kbd></label><button class="btn primary"><svg class="i"><use href="#i-plus"/></svg>New ticket</button><span class="avatar">CG</span></div>
+  <div class="body">
+    <aside class="side"><slot data-t="nav"></slot></aside>
+    <main style="display:flex;flex-direction:column"><div class="sub-bar"><h1>My tickets</h1><span style="color:var(--text-3)">9</span><button class="btn">BO Sprint 77 <svg class="i" style="width:12px"><use href="#i-chev"/></svg></button></div><slot data-t="board"></slot></main>
+  </div>
+</div>
+
+<h2>Favicon</h2>
+<p class="note">Same shape as the app icon (three white columns + an amber dot). Option: the dot follows the deck's state — amber when someone needs you, blue when something is running, no dot when idle — and the tab title gets the count.</p>
+<div class="favs">
+  <div class="fav"><img id="f-idle" width="32" height="32">Idle</div>
+  <div class="fav"><img id="f-run" width="32" height="32">Running</div>
+  <div class="fav"><img id="f-wait" width="32" height="32">Needs you</div>
+  <div class="fav"><img id="f-16" width="16" height="16">16px</div>
+  <div class="tab"><img id="f-tab">(3) claude-deck</div>
+  <div class="tab"><img id="f-tab2">claude-deck</div>
+</div>
+
+<script>
+for (const s of document.querySelectorAll('slot')) s.replaceWith(document.getElementById(s.dataset.t).content.cloneNode(true));
+const svg = (dot) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="100 100 824 824"><rect x="100" y="100" width="824" height="824" rx="185" fill="#18181B"/><rect x="227" y="300" width="150" height="420" rx="36" fill="#fff"/><rect x="437" y="300" width="150" height="300" rx="36" fill="#fff"/><rect x="647" y="300" width="150" height="200" rx="36" fill="#fff"/>${dot ? `<circle cx="760" cy="760" r="150" fill="${dot}" stroke="#18181B" stroke-width="40"/>` : ''}</svg>`;
+const url = (d) => 'data:image/svg+xml,' + encodeURIComponent(svg(d));
+const base = 'data:image/svg+xml,' + encodeURIComponent(svg(null).replace('</svg>','<circle cx="512" cy="525" r="42" fill="#F59E0B"/></svg>'));
+document.getElementById('f-idle').src = url(null);
+document.getElementById('f-run').src = url('#3B82F6');
+document.getElementById('f-wait').src = url('#F59E0B');
+document.getElementById('f-16').src = url('#F59E0B');
+document.getElementById('f-tab').src = url('#F59E0B');
+document.getElementById('f-tab2').src = url(null);
+document.getElementById('fav').href = url('#F59E0B');
+</script>
+</body>
+</html>
