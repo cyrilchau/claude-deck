@@ -27,12 +27,12 @@ Planned layout; tasks update this file as they add or move files.
 - `web/src/features/sessions/` — Sessions view
 - `web/src/features/terminal/` — xterm.js component
 - `docs/SPEC.md`, `docs/PLAN.md` — spec and task plan
-- `docs/design/mockup.html` (layout and components), `docs/design/directions.html` (style options; B is the column colour and motion reference)
+- `docs/design/mockup.html` (layout and components), `docs/design/directions.html` (style options; B is the column colour and motion reference), `docs/design/chrome.html` (header and sidebar options; A is the reference)
 - `Makefile` — dev/build/run/test/lint/check
 - `internal/jira/gateway_test.go` — scoped-token gateway fallback tests
 - `internal/server/board_test.go` — board scope: sub-task roll-up, epics dropped, sprint selection
 - `web/src/styles/` — `tokens.css` (mockup tokens, column palette, easing), `app.css` (component classes, live-state animations)
-- `web/src/components/` — Icon sprite, JiraIcons, StatePill (pill that pops on change, ticks on Ended), Tag, Sidebar, RollingNumber (count that rolls on change)
+- `web/src/components/` — Icon sprite, JiraIcons, StatePill (pill that pops on change, ticks on Ended), Tag, Sidebar, RollingNumber (count that rolls on change), Logo (app icon inline), Favicon (tab icon with a live state dot; static fallback `web/public/favicon.svg`)
 - `web/src/features/board/` — BoardView (toolbar, columns), Column, IssueCard, NeedsYou, BoardSkeleton, ErrorBanner, SprintFilter, filter.ts (search + sprint filter), moveCard.ts (move a card between cached columns ahead of Jira), ReadyForTest (one-click Developing → Ready for Test)
 - `web/src/features/card/CardPanel.tsx` — `#/card/<KEY>` side panel
 - `web/src/features/auth/SetupScreen.tsx` — missing or rejected token setup
